@@ -2431,17 +2431,19 @@ export class App {
     // moving under the bar only when the bar reaches that corner.
     let barBottom = 0;
     if (pos === 'top' && !free && (!roLayout || this.root.classList.contains('ro-keep'))) {
-      // The bar sits just below the status bar, never in its row: iPadOS lays a blurred shade over that row.
-      this.root.removeAttribute('data-tbflush');
+      // The bar touches the top edge when it stays clear of the status bar's
+      // time (left) and battery (right) on iPad / iPhone; otherwise it sits
+      // just below the status bar.
+      const W = window.innerWidth, clear = 190;
+      const clearOfStatus = mid && !stacked && left.getBoundingClientRect().left >= clear && W - right.getBoundingClientRect().right >= clear;
+      this.root.toggleAttribute('data-tbflush', clearOfStatus);
       for (const bar of [left, right]) barBottom = Math.max(barBottom, bar.getBoundingClientRect().bottom);
       const corner = this.root.querySelector('.corner') as HTMLElement | null;
       const cw = (corner?.offsetWidth ?? 120) * ui() + 24;
       const reaches = Math.max(left.getBoundingClientRect().right, right.getBoundingClientRect().right) > window.innerWidth - cw;
       this.root.style.setProperty('--corner-top', reaches ? `${Math.round(barBottom + 6)}px` : '');
       this.root.style.setProperty('--bar-end', `${Math.round(barBottom)}px`);
-      // the board itself starts below the status bar (CSS), so the clip is measured from its own top
-      const boardTop = this.root.querySelector('.board')?.getBoundingClientRect().top ?? 0;
-      this.root.style.setProperty('--board-top', `${Math.max(0, Math.round(barBottom - boardTop))}px`);
+      this.root.style.setProperty('--board-top', `${Math.round(barBottom)}px`);
     } else {
       this.root.removeAttribute('data-tbflush');
       this.root.style.removeProperty('--corner-top');
@@ -2484,8 +2486,17 @@ export class App {
 
   /** Logo and clock switch to light text on green / black boards. */
   private updateBoardTone(): void {
-    this.root.dataset.board = isDarkColor(store.page.bg) ? 'dark' : 'light';
+    const bg = store.page.bg;
+    this.root.dataset.board = isDarkColor(bg) ? 'dark' : 'light';
+    // The page behind the app and the system bars take the board's colour: iPadOS tints the status bar strip and
+    // fades it into the app from this colour (a white page made a grey shade over the top of a black board).
+    if (this.toneBg !== bg) {
+      this.toneBg = bg;
+      document.documentElement.style.background = document.body.style.background = bg;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
+    }
   }
+  private toneBg = '';
 
   /** On another page or at start: a white pen on a white page (or black on black) would write "nothing", so it switches. */
   private fixInk(): void {
