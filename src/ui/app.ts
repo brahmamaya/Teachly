@@ -456,6 +456,19 @@ export class App {
   /** What the toolbar's markup depends on; when only the active tool changed, the buttons are just re-marked. */
   private tbKey = '';
 
+  /** The pen's three recent colours, newest first; filled up with white / black, red and blue the first time. */
+  private recentInk(): string[] {
+    const dark = isDarkColor(store.page.bg);
+    // shown as they will write on this board (white on a white board would be invisible: it becomes the dark ink)
+    const list: string[] = [];
+    for (const c of store.settings.recentInk ?? []) {
+      const r = readableInk(c, store.page.bg);
+      if (!list.includes(r)) list.push(r);
+    }
+    for (const c of [dark ? '#f2f2f0' : '#111827', '#db0000', '#174ebd']) if (list.length < 3 && !list.includes(c)) list.push(c);
+    return list.slice(0, 3);
+  }
+
   private toolbarKey(): string {
     const t = store.tool;
     return JSON.stringify([store.settings.tbHidden, store.settings.tbShown, store.settings.hexItems, t.penStyle, t.color, t.hlColor, t.fillColor, t.tapeColor, isRecording(), store.index, store.doc.pages.length, store.settings.subject, this.subject.open]);
@@ -472,6 +485,7 @@ export class App {
     this.markReadOnly();
     const left = this.toolbar.querySelector('.tb-left') as HTMLElement;
     left.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === t.tool));
+    left.querySelector('.pen-pill')?.classList.toggle('open', t.tool === 'pen');
     const sl = left.querySelector<HTMLElement>('[data-act=slide]');
     if (sl) {
       sl.classList.toggle('on', !!t.slide);
@@ -504,7 +518,7 @@ export class App {
       ${show('readonly', `<button class="tb-btn tb-ro ${ro ? 'on' : ''}" data-act="readonly" title="Read only: look, slide and zoom; nothing on the page changes" aria-pressed="${ro}"><i class="tb-ro-pill" aria-hidden="true"></i>${icon('readonly', 22)}<span class="tb-ro-label">Read only</span></button><i class="tb-sep tb-ro-sep" aria-hidden="true"></i>`)}
       ${show('select', tool('select', 'select', 'Select'))}
       ${show('slide', `<button class="tb-btn tb-toggle ${t.slide ? 'on' : ''}" data-act="slide" title="Slide mode — move the board while you write" aria-pressed="${t.slide}">${icon('pan', 22)}</button>`)}
-      ${show('pen', tool('pen', 'pk_' + t.penStyle, 'Pen', `<span class="swatch-dot" style="background:${dot}"></span>`))}
+      ${show('pen', `<span class="pen-pill ${t.tool === 'pen' ? 'open' : ''}">${tool('pen', 'pk_' + t.penStyle, 'Pen', `<span class="swatch-dot" style="background:${dot}"></span>`)}<span class="pen-recents">${this.recentInk().map((c) => `<button class="pr-dot ${c === t.color ? 'cur' : ''}" data-ink="${c}" style="--c:${c}" title="Write in this colour" aria-label="Pen colour ${c}"></button>`).join('')}</span></span>`)}
       ${show('eraser', tool('eraser', 'eraser', 'Eraser'))}
       ${show('shape', tool('shape', 'shapes', 'Shapes'))}
       ${show('fill', tool('fill', 'bucket', 'Fill colour', `<span class="swatch-dot" style="background:${t.fillColor === 'none' ? 'transparent' : t.fillColor}"></span>`))}
@@ -956,6 +970,10 @@ export class App {
         // Shapes: show the picker right away, a shape must be chosen first.
         if (id === 'shape') this.togglePopover('shape', b);
       }
+    } else if (b.dataset.ink) {
+      // one of the pen's recent colours: write in it at once
+      this.closePopover();
+      store.setTool({ tool: 'pen', ...(store.tool.penStyle === 'highlighter' ? { penStyle: 'pen' as const } : {}), color: b.dataset.ink });
     } else if (b.dataset.pop) this.togglePopover(b.dataset.pop, b);
     else if (b.dataset.act) this.action(b.dataset.act);
   }
@@ -2330,6 +2348,11 @@ export class App {
       if (!b || b.hasAttribute('disabled') || e.button > 0 || handled(b)) return;
       done = { k: keyOf(b), t: performance.now() };
       this.onToolbarClick(b);
+    });
+    // the pen's colours slid open / shut: the buttons after them moved, so the teal marker follows its button
+    this.toolbar.addEventListener('transitionend', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.classList?.contains('pen-recents') && e.propertyName === 'max-width') this.moveIndicator(this.toolbar.querySelector('.tb-left') as HTMLElement);
     });
     this.toolbar.addEventListener('click', (e) => {
       const b = buttonOf(e);
