@@ -183,6 +183,17 @@ export class SubjectPanel {
     this.dock = el;
     this.bind(el, ch, false);
     this.placeDock();
+    // Its own size can change after it was placed (on an iPad the icons and the font arrive a moment later): it then
+    // grew out under the toolbar and past the screen edge. Placed again whenever its size changes, and once the fonts
+    // are ready (a frame later, and only for a real change, so this never loops).
+    let w0 = 0, pending = 0;
+    new ResizeObserver(() => {
+      const w = Math.round(el.offsetWidth);
+      if (w === w0 || pending || this.dock !== el) return;
+      w0 = w;
+      pending = requestAnimationFrame(() => ((pending = 0), this.placeDock()));
+    }).observe(el);
+    void document.fonts?.ready.then(() => this.dock === el && this.placeDock());
     window.dispatchEvent(new Event('resize')); // the colour bar moves out of its way
     this.onChange();
   }
