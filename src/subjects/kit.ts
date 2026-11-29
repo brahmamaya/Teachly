@@ -114,18 +114,9 @@ export const shade = (hex: string, f: number): string => {
   return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => ch(v).toString(16).padStart(2, '0')).join('')}`;
 };
 
-/** A block (rectangle) with its mass written inside, with a lit top and a shaded side (a light 3D look: two extra shapes). */
-export const block = (cx: number, cy: number, w: number, h: number, label: string, fill: string, ink: string, snap = false): El[] => {
-  const x0 = cx - w / 2, y0 = cy - h / 2, x1 = cx + w / 2, y1 = cy + h / 2;
-  const d = Math.min(16, w * 0.12, h * 0.18), dy = d * 0.8;
-  const face = (pts: P[], f: number): PathEl => ({ ...path(pts, true, { fill: shade(fill, f), color: ink, size: 2.5 }, ink), face: true });
-  return [
-    face([[x0, y0], [x0 + d, y0 - dy], [x1 + d, y0 - dy], [x1, y0]], 0.28),
-    face([[x1, y0], [x1 + d, y0 - dy], [x1 + d, y1 - dy], [x1, y1]], -0.3),
-    rect(x0, y0, w, h, { fill, color: ink, size: 4, surf: true, snap }, ink),
-    text(label, cx, cy, C.onBlock, Math.min(40, h * 0.45)),
-  ];
-};
+/** A block (rectangle) with its mass written inside. Flat on purpose: a 3D top and side made free-body diagrams
+ * confusing (which face do the forces act on?), owner 29 Nov. */
+export const block = (cx: number, cy: number, w: number, h: number, label: string, fill: string, ink: string, snap = false): El[] => [rect(cx - w / 2, cy - h / 2, w, h, { fill, color: ink, size: 4, surf: true, snap }, ink), text(label, cx, cy, C.onBlock, Math.min(40, h * 0.45))];
 
 /** A ball with a soft highlight (looks round, not flat): the ball plus one small light patch. */
 export const ball = (cx: number, cy: number, r: number, fill: string, ink: string): El[] => [
