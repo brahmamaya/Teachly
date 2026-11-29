@@ -3,7 +3,7 @@
 Promise: free, no login, no payment, no ads, nothing collected. Data stays on the device.
 
 ## Done in the repo
-- `PLAY=1 ./android/build.sh` builds the Play version: **no INTERNET permission, no self-updater** (Play delivers updates; downloading app files outside Play is a policy risk). Only RECORD_AUDIO remains (asked only when the teacher taps lesson recording).
+- `PLAY=1 ./android/build.sh` builds the Play version: **no INTERNET permission, no self-updater** (Play delivers updates; downloading app files outside Play is a policy risk). No permissions at all: lesson recording is switched off for now (29 Nov 2026, `RECORDING_ON` in `src/widgets/recorder.ts`), so RECORD_AUDIO is not in the manifest.
 - No camera, no CAMERA permission. `allowBackup=false`. Privacy policy / Terms in `src/ui/legal.ts` updated (20 Nov 2026).
 - The normal build (without PLAY) still has the updater for the school APK outside Play.
 - **Target SDK 36** (Android 16) is now the default in `android/build.sh`. For it the app handles back with the Android 13+ callback (apps for Android 16 no longer get `onBackPressed`; a second press within 2 s closes) and keeps the board clear of a phone's notch / camera hole (apps for Android 15+ draw under it).
@@ -33,7 +33,7 @@ is only the *upload* key: if it is ever lost or leaked, ask Google for an upload
 3. **Test on Android 16 and older**: the target-36 build was made and checked here (manifest, permissions, bundle format) but never run on a device: try back (twice to close), a phone with a notch, a tablet and a board before uploading.
 4. **Privacy policy URL**: https://physica.in/teachly-privacy.html (terms: https://physica.in/teachly-terms.html), same text as in the app. When `src/ui/legal.ts` changes, update these two pages in the Physica site repo in the same change.
 5. **Data safety form**: Data collected: *No*. Data shared: *No*. Encrypted in transit: n/a. Deletion: data is only on device, uninstall deletes it.
-6. **Permissions form**: RECORD_AUDIO is used for recording the teacher's lessons on device; nothing is uploaded.
+6. **Permissions**: none (no microphone, no camera, no internet in the Play build). If lesson recording is switched back on later, add RECORD_AUDIO and MODIFY_AUDIO_SETTINGS and explain them here.
 7. **Content rating** questionnaire (no violence/ads/purchases/user content sharing). **Target audience**: teachers/adults 18+ (avoid "children" audience: stricter rules).
 8. **Ads: No. In-app purchases: No. App access: all features open, no login.**
 9. **Listing**: name, short (80 chars) and full description, 512 icon, 1024x500 feature graphic, 2-8 screenshots (phone + tablet), category Education.

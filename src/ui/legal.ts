@@ -14,7 +14,7 @@ const PRIVACY = `
 <div class="lg-short"><b>In short</b>
   <ul>
     <li>No account, no sign-in, no ads, no tracking, no analytics.</li>
-    <li>Your lessons, notebooks and recordings stay on your own device. We never receive them.</li>
+    <li>Your lessons and notebooks stay on your own device. We never receive them.</li>
     <li>The Google Play version of the Android app has no internet permission at all. The website version uses the internet only to load Physica Notes' own files.</li>
   </ul>
 </div>
@@ -26,8 +26,7 @@ const PRIVACY = `
   <li>PDF files, PowerPoint files and pictures you open in Physica Notes (they are read on your device and are not uploaded);</li>
   <li>each picture on a page is kept on your device as a separate file, and when Physica Notes updates an older notebook to the newest format it keeps an untouched copy of the old version on your device; both are removed when the notebook is deleted for good;</li>
   <li>a copy of each PDF file you open, and pictures of its pages made when you look at them, kept with the notebook so that big books open fast and <b>Save as PDF</b> can reuse the real pages (small and sharp); they are removed when the notebooks using them are deleted for good;</li>
-  <li>while you record a lesson, the video is written to your device piece by piece (so long lessons do not fill the memory, and a recording cut off by the app closing can still be saved next time); the pieces are deleted shortly after the video is saved, or when you delete an unfinished recording;</li>
-  <li>your settings (for example pen colours, recent colours, board colour, graph settings, recording quality) and the place where you stopped, so Physica Notes can open where you left off;</li>
+  <li>your settings (for example pen colours, recent colours, board colour, graph settings) and the place where you stopped, so Physica Notes can open where you left off;</li>
   <li>names you type into the name picker, and team names and scores in the scoreboard.</li>
 </ul>
 <p>None of this is sent to us or to anyone else.</p>
@@ -44,12 +43,11 @@ const PRIVACY = `
   <li><b>Links:</b> a web link you open from Physica Notes opens in your browser.</li>
 </ul>
 
-<h2>4. Microphone</h2>
-<p>The microphone is used only for <b>Record lesson</b>, only after you start a recording and allow it. The sound goes into the video that is saved on your device. It is not sent anywhere.</p>
-<p>Physica Notes does not use the camera at all. The Android app from Google Play asks for one permission only: microphone, and only when you tap the lesson-recording feature. You can refuse the microphone, or take it back at any time in your device settings; the rest of Physica Notes keeps working.</p>
+<h2>4. Microphone and camera</h2>
+<p>Physica Notes does not use the microphone or the camera. The Android app from Google Play asks for no permissions.</p>
 
 <h2>5. Files you save</h2>
-<p>PDFs, videos and pictures you save from Physica Notes are saved on your device (on Android in Downloads / Physica Notes; on iPad through the share menu, for example Save to Files). What happens to them after that is up to you.</p>
+<p>PDFs and pictures you save from Physica Notes are saved on your device (on Android in Downloads / Physica Notes; on iPad through the share menu, for example Save to Files). What happens to them after that is up to you.</p>
 <p><b>Backups.</b> Menu ▸ Backup all makes one file with all your notebooks, saved the same way. In the Android app (Android 10 and newer) this backup file, <i>Physica Notes backup.pnbackup</i>, is also updated by itself about once a day in Downloads / Physica Notes, on your device only. Anyone who can open your device's files can open this file, and it stays there after the app is removed until you delete it.</p>
 
 <h2>6. Keeping and deleting your data</h2>
@@ -90,10 +88,9 @@ const TERMS = `
 
 <h2>2. Your content</h2>
 <ul>
-  <li>Your notebooks, writing and recordings belong to you.</li>
-  <li>You are responsible for what you put into Physica Notes. Only open, show or record PDFs, slides, pictures and other material you are allowed to use.</li>
+  <li>Your notebooks and writing belong to you.</li>
+  <li>You are responsible for what you put into Physica Notes. Only open or show PDFs, slides, pictures and other material you are allowed to use.</li>
   <li>Do not use Physica Notes for anything unlawful, harmful or abusive.</li>
-  <li>Before recording a lesson, make sure the people who can be heard are fine with being recorded, where this is required.</li>
 </ul>
 
 <h2>3. Your data is kept by you</h2>

@@ -37,6 +37,13 @@ export function onRecordingChange(fn: () => void): void {
 }
 const changed = () => listeners.forEach((f) => f());
 let hostEl: HTMLElement | null = null;
+/**
+ * Lesson recording is kept in the code but switched off (owner, 29 Nov 2026: hide the Record button for now, use it
+ * later). To bring it back: set this to true, add RECORD_AUDIO (and for the Android app MODIFY_AUDIO_SETTINGS) to
+ * android/AndroidManifest.xml, and restore the microphone part of the Privacy policy (src/ui/legal.ts and the two
+ * physica.in pages) in the same change.
+ */
+export const RECORDING_ON = false;
 
 function pickType(): string {
   // H.264 first: most devices encode it in hardware (fast, cool, no lag while writing); VP8/VP9 are done in software

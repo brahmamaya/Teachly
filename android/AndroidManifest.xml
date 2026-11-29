@@ -4,13 +4,12 @@
 
     <!-- Privacy: no storage, no location, no contacts, nothing is uploaded.
          Internet is used only to download Teachly's own newer version from
-         the Teachly website (automatic updates). The microphone is asked
-         only when the teacher records a lesson with voice. The camera is not used. -->
+         the Teachly website (automatic updates; the Google Play build has no
+         internet at all). No microphone (lesson recording is switched off for
+         now) and no camera. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
