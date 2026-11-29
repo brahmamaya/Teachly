@@ -8,8 +8,13 @@ import type { TextEl } from '../types';
 const STICKY_COLORS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#fed7aa'];
 
 /** In-place text editing using a textarea positioned over the board. */
+/** Text sizes the A− / A+ buttons step through while typing. */
+const SIZES = [14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128];
+
 export class TextEditor {
   private ta: HTMLTextAreaElement | null = null;
+  /** A small bar above the text being typed: A− · size · A+ (owner, 29 Nov: change the size while typing). */
+  private bar: HTMLDivElement | null = null;
   private editing: TextEl | null = null;
   private isNew = false;
 
@@ -42,6 +47,20 @@ export class TextEditor {
     ta.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.board.el.appendChild(ta);
     this.ta = ta;
+    const bar = document.createElement('div');
+    bar.className = 'text-sizebar';
+    bar.innerHTML = `<button type="button" data-ts="-1" aria-label="Smaller text" title="Smaller text">A<sup>−</sup></button><b data-tsv></b><button type="button" data-ts="1" aria-label="Bigger text" title="Bigger text">A<sup>+</sup></button>`;
+    // pressing a button must not take the focus from the text (that would end the typing)
+    bar.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    bar.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ts]');
+      if (b) this.resize(Number(b.dataset.ts));
+    });
+    this.board.el.appendChild(bar);
+    this.bar = bar;
     if (!isNew) {
       this.board.hiddenIds.add(el.id);
       this.board.invalidate('ink');
@@ -52,9 +71,28 @@ export class TextEditor {
     if (!isNew) ta.select();
   }
 
+  /** One step bigger (+1) or smaller (−1); new text keeps the size the teacher chose last. */
+  private resize(dir: number): void {
+    const el = this.editing;
+    if (!el) return;
+    const cur = el.fontSize;
+    const next = dir > 0 ? (SIZES.find((v) => v > cur + 0.5) ?? cur) : ([...SIZES].reverse().find((v) => v < cur - 0.5) ?? cur);
+    if (next === cur) return;
+    this.editing = { ...el, fontSize: next };
+    store.setTool({ fontSize: next / inkScale() });
+    this.position();
+    this.ta?.focus();
+  }
+
   private position(): void {
     const ta = this.ta, el = this.editing;
     if (!ta || !el) return;
+    if (this.bar) {
+      const [bx, by] = this.board.toScreen(el.x, el.y);
+      this.bar.style.left = `${bx}px`;
+      this.bar.style.top = `${Math.max(4, by - 46)}px`;
+      (this.bar.querySelector('[data-tsv]') as HTMLElement).textContent = String(Math.round(el.fontSize));
+    }
     const z = this.board.cam.z;
     const [sx, sy] = this.board.toScreen(el.x, el.y);
     const pad = el.bg ? el.fontSize * 0.5 * z : 0;
@@ -89,6 +127,8 @@ export class TextEditor {
     this.editing = null;
     const text = ta.value.replace(/\s+$/, '');
     ta.remove();
+    this.bar?.remove();
+    this.bar = null;
     this.board.hiddenIds.delete(el.id);
     this.board.invalidate('ink');
     const page = store.page;

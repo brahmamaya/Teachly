@@ -1,0 +1,44 @@
+// Text size while typing (owner, 29 Nov): a small bar above the text being typed; A+ / A− change the size at once,
+// the keyboard stays (typing goes on after the tap), the saved text has the new size, and the next new text keeps it.
+const { chromium } = require('playwright');
+const { check, finish } = require('./lib.cjs');
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true })).newPage();
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(process.env.URL || 'http://localhost:5173/');
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => { const { store } = window.__teachly; store.commit([{ ...store.page, els: [] }], 0); store.setTool({ tool: 'text' }); });
+  await p.mouse.click(400, 300);
+  await p.waitForTimeout(300);
+  check('a size bar shows above the text being typed', !!(await p.$('.text-sizebar')));
+  await p.keyboard.type('F = ma');
+  const s0 = Number(await p.textContent('.text-sizebar [data-tsv]'));
+  const fs0 = await p.$eval('.text-editor', (t) => parseFloat(getComputedStyle(t).fontSize));
+  await p.click('.text-sizebar [data-ts="1"]');
+  await p.click('.text-sizebar [data-ts="1"]');
+  await p.waitForTimeout(150);
+  const s1 = Number(await p.textContent('.text-sizebar [data-tsv]'));
+  const fs1 = await p.$eval('.text-editor', (t) => parseFloat(getComputedStyle(t).fontSize));
+  check('A+ twice makes the text bigger at once', s1 > s0 && fs1 > fs0, JSON.stringify({ s0, s1, fs0, fs1 }));
+  check('the text keeps the keyboard (still typing)', await p.evaluate(() => document.activeElement?.classList.contains('text-editor')));
+  await p.keyboard.type('!');
+  await p.click('.text-sizebar [data-ts="-1"]');
+  await p.waitForTimeout(100);
+  const s2 = Number(await p.textContent('.text-sizebar [data-tsv]'));
+  check('A− makes it one step smaller', s2 < s1, JSON.stringify({ s1, s2 }));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(200);
+  const el = await p.evaluate(() => { const e = window.__teachly.store.page.els.find((x) => x.type === 'text'); return e && { text: e.text, fs: e.fontSize }; });
+  check('the saved text has the chosen size and all the typing', el && el.text === 'F = ma!' && Math.round(el.fs) === s2, JSON.stringify(el));
+  check('the bar goes away when typing ends', !(await p.$('.text-sizebar')));
+  await p.mouse.click(400, 500);
+  await p.waitForTimeout(300);
+  const s3 = Number(await p.textContent('.text-sizebar [data-tsv]'));
+  check('new text starts at the size chosen last', s3 === s2, JSON.stringify({ s2, s3 }));
+  await p.keyboard.press('Escape');
+  check('no page errors', errs.length === 0, errs.join('|'));
+  await b.close();
+  finish();
+})();
