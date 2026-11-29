@@ -28,6 +28,7 @@ import { askPdfRange } from './pdfrange';
 import { store } from '../store';
 import { icon } from './icons';
 import { fadeOut, toast } from './panel';
+import { setTone } from './tone';
 
 // "My notebooks": every lesson saved on this device, as cover cards, sorted
 // into folders the teacher makes. Unlimited notebooks and folders, all free.
@@ -228,6 +229,7 @@ export class Library {
   private applyTheme(el: HTMLElement): void {
     const light = store.settings.libTheme === 'light';
     el.dataset.theme = light ? 'light' : 'dark';
+    setTone('library', light ? '#f3f6fc' : '#000000');
     el.querySelector('.lib-theme')?.setAttribute('aria-checked', String(!light));
   }
 
@@ -292,6 +294,7 @@ export class Library {
   }
 
   close(): void {
+    setTone('library', null);
     if (this.el) fadeOut(this.el, 180);
     this.el = null;
   }
