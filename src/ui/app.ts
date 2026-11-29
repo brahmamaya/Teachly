@@ -1981,6 +1981,8 @@ export class App {
     const btn = (s: PropSection, label: string, preview: string) =>
       `<button class="pv-btn ${sec === s ? 'on' : ''}" data-sec="${s}" title="${label}" aria-label="${label}">${preview}</button>`;
     const act = (attr: string, ic: string, label: string, cls = '') => `<button class="pv-btn ${cls}" ${attr} title="${label}" aria-label="${label}">${icon(ic, 22)}</button>`;
+    // Copy and Clone look alike at a glance: their names are written under their icons.
+    const capt = (attr: string, ic: string, name: string, label: string) => `<button class="pv-btn has-cap" ${attr} title="${label}" aria-label="${label}">${icon(ic, 22)}<span class="pv-cap">${name}</span></button>`;
     bar.classList.add('props-v');
     bar.innerHTML = `
       <div class="props-row">
@@ -1992,11 +1994,8 @@ export class App {
         ${this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
         ${els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
-        ${act('data-scale="1.18"', 'bigger', 'Bigger')}
-        ${act('data-scale="0.85"', 'smaller', 'Smaller')}
-        ${act('data-pact="copy"', 'copy', 'Copy (then Insert > Paste, on any page)')}
-        ${act('data-pact="dup"', 'plus', 'Duplicate')}
-        ${act('data-pact="moveto"', 'pages', 'Move to page')}
+        ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
+        ${capt('data-pact="dup"', 'clone', 'Clone', 'Clone: the same thing again, right beside it')}
         ${els.some((e) => e.group) ? act('data-pact="ungroup"', 'shapes', 'Ungroup') : ''}
         ${
           table

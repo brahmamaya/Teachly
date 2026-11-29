@@ -1,4 +1,4 @@
-// D. Move selected things to another page: drag onto a thumbnail (mouse + real touch), "Move to page", undo/redo, reopen.
+// D. Move selected things to another page: drag onto a thumbnail (mouse + real touch), undo/redo, reopen.
 const { chromium } = require('playwright');
 const { check, finish, settled, scr, insertPhoto } = require('./lib.cjs');
 const URL = process.env.URL || 'http://localhost:5173/';
@@ -57,27 +57,7 @@ const is = async (page, want) => JSON.stringify(await counts(page)) === JSON.str
   check('released on the board: nothing leaves the page', await is(page, [3, 0, 0]));
   await page.evaluate(() => window.__teachly.store.undo());
 
-  // --- several things at once with the picker
-  await page.evaluate(() => { const { store } = window.__teachly; store.select(store.page.els.map((e) => e.id)); });
-  await page.waitForTimeout(250);
-  await page.click('[data-pact=moveto]');
-  await page.waitForTimeout(250);
-  check('picker lists pages and a new page', (await page.$$('.mp-grid button')).length === 4);
-  await page.click('.mp-grid [data-to="1"]');
-  await page.waitForTimeout(300);
-  check('all 3 moved to page 2', await is(page, [0, 3, 0]), JSON.stringify(await counts(page)));
-  await page.evaluate(() => window.__teachly.store.undo());
-  check('undo returns all 3', await is(page, [3, 0, 0]));
-  await page.evaluate(() => { const { store } = window.__teachly; store.select(store.page.els.map((e) => e.id)); });
-  await page.waitForTimeout(250);
-  await page.click('[data-pact=moveto]');
-  await page.waitForTimeout(250);
-  await page.click('.mp-new');
-  await page.waitForTimeout(300);
-  check('"+ New" makes a page and moves things there in one step', await is(page, [0, 0, 0, 3]), JSON.stringify(await counts(page)));
-  await page.evaluate(() => window.__teachly.store.undo());
-  check('one undo removes the new page again', await is(page, [3, 0, 0]), JSON.stringify(await counts(page)));
-
+  // (The "Move to page" picker button was removed on the owner's request, 29 Nov: things move by dragging them onto a page.)
   // --- real finger drag (touch events) of the text onto page 2
   const text = await page.evaluate(() => window.__teachly.store.page.els.find((e) => e.type === 'text'));
   await page.evaluate(() => window.__teachly.store.clearSelection());

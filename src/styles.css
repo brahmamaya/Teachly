@@ -11137,3 +11137,19 @@ button,
 #app .pages-head .pg-expand:active {
   transform: scale(0.92);
 }
+
+/* Selection bar: Copy and Clone carry their names under the icon (they looked alike). */
+#app .pv-btn.has-cap {
+  height: auto;
+  padding: 5px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+#app .pv-btn .pv-cap {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
