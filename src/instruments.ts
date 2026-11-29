@@ -22,7 +22,8 @@ export interface Snapper {
 
 const CM = 40; // world units per centimetre
 const RULER_L = CM * 30;
-const RULER_W = 100;
+const RULER_W = 120;
+const RULER_PAD = 24; // a little ruler before 0 and after 30, so the end numbers are never cut
 const SQ = CM * 12;
 const PROT_R = 300;
 const KNOB = 22;
@@ -67,7 +68,7 @@ export class Instruments {
   private body(inst: Instrument): number[] {
     switch (inst.kind) {
       case 'ruler':
-        return [0, 0, RULER_L, 0, RULER_L, RULER_W, 0, RULER_W];
+        return [-RULER_PAD, 0, RULER_L + RULER_PAD, 0, RULER_L + RULER_PAD, RULER_W, -RULER_PAD, RULER_W];
       case 'setsquare':
         return [0, 0, SQ * Math.sqrt(3), 0, 0, -SQ];
       case 'setsquare45':
@@ -96,7 +97,8 @@ export class Instruments {
   private knobs(inst: Instrument): { rotate: [number, number]; close: [number, number] } {
     switch (inst.kind) {
       case 'ruler':
-        return { rotate: [RULER_L - 50, RULER_W / 2 + 12], close: [RULER_L - 50 - KNOB * 2.6, RULER_W / 2 + 12] };
+        // in the free middle band (between the numbers and the lower ticks), at the right end: rotate, then close
+        return { rotate: [RULER_L - 16 - KNOB * 2.5, 80], close: [RULER_L - 16, 80] };
       case 'setsquare':
         return { rotate: [SQ * 0.45, -SQ * 0.22], close: [SQ * 0.18, -SQ * 0.22] };
       case 'setsquare45':
@@ -264,18 +266,23 @@ export class Instruments {
       ctx.translate(inst.x, inst.y);
       ctx.rotate(inst.rot);
       const body = this.body(inst);
+      // Clear acrylic, like a real classroom ruler: light, a soft shadow, a fine edge (it read as a murky blue slab on
+      // a black board, with the scale hard to see).
       ctx.beginPath();
-      ctx.moveTo(body[0], body[1]);
-      for (let i = 2; i < body.length; i += 2) ctx.lineTo(body[i], body[i + 1]);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
-      ctx.shadowColor = 'rgba(15,23,42,0.25)';
-      ctx.shadowBlur = 16;
+      if (inst.kind === 'ruler') roundRect(ctx, -RULER_PAD, 0, RULER_L + RULER_PAD * 2, RULER_W, 10);
+      else {
+        ctx.moveTo(body[0], body[1]);
+        for (let i = 2; i < body.length; i += 2) ctx.lineTo(body[i], body[i + 1]);
+        ctx.closePath();
+      }
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+      ctx.shadowBlur = 18;
       ctx.shadowOffsetY = 6;
       ctx.fill();
       ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = 'rgba(2, 132, 199, 0.85)';
-      ctx.lineWidth = 1.5 * px;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.lineWidth = 1.2 * px;
       ctx.stroke();
       if (inst.kind === 'setsquare' || inst.kind === 'setsquare45') {
         // Cut-out
@@ -285,11 +292,11 @@ export class Instruments {
         ctx.moveTo(body[0] * k + cx * (1 - k), body[1] * k + (-SQ / 3) * (1 - k));
         for (let i = 2; i < body.length; i += 2) ctx.lineTo(body[i] * k + cx * (1 - k), body[i + 1] * k + (-SQ / 3) * (1 - k));
         ctx.closePath();
-        ctx.strokeStyle = 'rgba(2, 132, 199, 0.5)';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
         ctx.stroke();
       }
-      ctx.fillStyle = '#0c4a6e';
-      ctx.strokeStyle = '#0c4a6e';
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#334155';
       ctx.lineWidth = 1 * px;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -305,27 +312,62 @@ export class Instruments {
     return false;
   }
 
+  /** A round white button on the instrument: a drawn icon (rotate arrow or ×), never a font glyph, so it looks the same
+   *  on every device; the rotate button shows the angle beside it. */
   private knob(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, rot?: number): void {
     const px = this.board.px;
     const r = KNOB * Math.max(1, px);
+    ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(2,132,199,0.9)';
-    ctx.lineWidth = 2 * px;
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
+    ctx.lineWidth = 1 * px;
     ctx.stroke();
-    ctx.fillStyle = '#0369a1';
-    ctx.font = `700 ${r * 1.1}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, x, y + 1 * px);
+    ctx.strokeStyle = label === '×' ? '#475569' : '#0f766e';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = r * 0.14;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (label === '×') {
+      const k = r * 0.34;
+      ctx.moveTo(x - k, y - k);
+      ctx.lineTo(x + k, y + k);
+      ctx.moveTo(x + k, y - k);
+      ctx.lineTo(x - k, y + k);
+      ctx.stroke();
+    } else {
+      // a circular arrow: most of a ring, with its head pointing along the ring
+      const k = r * 0.42, a0 = -Math.PI * 0.2, a1 = Math.PI * 1.35;
+      ctx.arc(x, y, k, a0, a1);
+      ctx.stroke();
+      const ex = x + Math.cos(a1) * k, ey = y + Math.sin(a1) * k;
+      const tx = -Math.sin(a1), ty = Math.cos(a1); // direction of travel at the end
+      const nx = Math.cos(a1), ny = Math.sin(a1);
+      const h = r * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(ex + tx * h * 0.7, ey + ty * h * 0.7);
+      ctx.lineTo(ex - tx * h * 0.35 + nx * h * 0.6, ey - ty * h * 0.35 + ny * h * 0.6);
+      ctx.lineTo(ex - tx * h * 0.35 - nx * h * 0.6, ey - ty * h * 0.35 - ny * h * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    }
     if (rot !== undefined) {
       let deg = Math.round(((-rot * 180) / Math.PI) % 360);
       if (deg < 0) deg += 360;
-      ctx.font = `600 ${13 * Math.max(1, px)}px system-ui, sans-serif`;
-      ctx.fillText(`${deg}°`, x, y + r * 1.8);
+      ctx.font = `600 ${r * 0.8}px "Exo 2", system-ui, sans-serif`;
+      ctx.fillStyle = '#0f766e';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${deg}°`, x - r - 8 * Math.max(1, px), y + 1);
     }
+    ctx.restore();
   }
 
   private drawRulerTicks(ctx: CanvasRenderingContext2D, _inst: Instrument): void {
@@ -342,10 +384,12 @@ export class Instruments {
       ctx.lineTo(x, RULER_W - (i % 10 === 0 ? 14 : i % 5 === 0 ? 9 : 5));
     }
     ctx.stroke();
-    ctx.font = `600 ${15}px system-ui, sans-serif`;
-    for (let c = 0; c <= RULER_L / CM; c++) ctx.fillText(String(c), c * CM, 30);
-    ctx.font = `500 ${12}px system-ui, sans-serif`;
-    ctx.fillText('cm', RULER_L / 2, RULER_W / 2 + 6);
+    ctx.font = `600 15px "Exo 2", system-ui, sans-serif`;
+    for (let c = 0; c <= RULER_L / CM; c++) ctx.fillText(String(c), c * CM, 31);
+    ctx.font = `500 12px "Exo 2", system-ui, sans-serif`;
+    ctx.fillStyle = '#64748b';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('cm', RULER_L / 2, 80);
   }
 
   private drawSquareTicks(ctx: CanvasRenderingContext2D, body: number[]): void {
@@ -391,7 +435,7 @@ export class Instruments {
       const a = (d * Math.PI) / 180;
       const c = Math.cos(a), s = -Math.sin(a);
       ctx.font = `600 13px system-ui, sans-serif`;
-      ctx.fillStyle = '#0c4a6e';
+      ctx.fillStyle = '#1e293b';
       ctx.fillText(String(d), cx + c * (PROT_R - 40), s * (PROT_R - 40));
       ctx.font = `500 11px system-ui, sans-serif`;
       ctx.fillStyle = '#b91c1c';
@@ -414,4 +458,14 @@ export class Instruments {
     ctx.fillStyle = '#dc2626';
     ctx.fillText(`${deg}°`, cx, -PROT_R * 0.42);
   }
+}
+
+/** A rounded rectangle path (by hand: older classroom-board browsers have no ctx.roundRect). */
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
