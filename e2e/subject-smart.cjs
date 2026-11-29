@@ -132,7 +132,7 @@ const deg = (r) => (r * 180) / Math.PI;
   // colours follow the board
   const darkFill = await page.evaluate(() => window.__teachly.store.page.els.find((e) => e.snap === 'block')?.fill);
   await page.evaluate(() => { const { store } = window.__teachly; store.setPageBg ? store.setPageBg('#ffffff') : store.setBg?.('#ffffff'); });
-  check('block colours on the dark board are dark with light writing', darkFill === '#334155', String(darkFill));
+  check('block colours on the dark board are dark with light writing (textbook look)', darkFill === '#111827', String(darkFill));
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();

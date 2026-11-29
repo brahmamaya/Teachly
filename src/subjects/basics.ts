@@ -25,7 +25,7 @@ const axes = (xn: string, yn: string, ink: string, w = 260, h = 200): El[] => [
   text('O', -20, 20, ink, 26),
 ];
 /** A charge: a coloured ball with + or −. */
-const charge = (cx: number, cy: number, plus: boolean, r = 26): El[] => [...ball(cx, cy, r, plus ? C.red : C.blue, '#fff'), text(plus ? '+' : '−', cx, cy - 2, '#ffffff', r * 1.5)];
+const charge = (cx: number, cy: number, plus: boolean, r = 26): El[] => [circle(cx, cy, r, { fill: C.pulley, color: plus ? C.red : C.blue, size: 4 }, '#fff'), text(plus ? '+' : '−', cx, cy - 2, plus ? C.red : C.blue, r * 1.5)];
 /** A dashed line. */
 const dash = (x1: number, y1: number, x2: number, y2: number, ink: string, size = 3): PathEl => line(x1, y1, x2, y2, { size, dash: true }, ink);
 /** A round meter (A, V, G) with its two leads. */
@@ -195,7 +195,7 @@ export const ROTATION = chapter((add) => {
 });
 
 export const GRAVITY = chapter((add) => {
-  add('earth', 'Earth (planet)', (k) => [...ball(0, 0, 110, C.blue, k), text('M', 0, 0, '#ffffff', 40)]);
+  add('earth', 'Earth (planet)', (k) => [...ball(0, 0, 110, C.blue, k), text('M', 0, -40, k, 40), dot(0, 0, 4, k, k), line(0, 0, 110, 0, { size: 2.5, dash: true }, k), text('R', 55, 22, k, 28)]);
   add('orbit', 'Satellite in orbit', (k) => [...ball(0, 0, 70, C.blue, k), circle(0, 0, 190, { size: 3, dash: true }, k), line(0, 0, 134, -134, { size: 2.5 }, k), text('r', 60, -80, k, 28), rect(122, -146, 24, 24, { fill: C.grey, size: 3 }, k), ...vec(146, -122, 220, -50, C.teal, 'v', 26, -10, k)]);
   add('two', 'Two masses at distance r', (k) => [circle(-160, 0, 40, { fill: C.block1, size: 3 }, k), text('m₁', -160, 0, C.onBlock, 30), circle(160, 0, 30, { fill: C.block2, size: 3 }, k), text('m₂', 160, 0, C.onBlock, 26), line(-120, 70, 130, 70, { size: 3, arrow: 2 }, k), text('r', 0, 96, k, 28)]);
   add('ellipse', 'Elliptical orbit with the Sun', (k) => [ellipse(0, 0, 240, 150, { size: 3, dash: true }, k), ...ball(-120, 0, 34, C.orange, k), ...ball(240, 0, 16, C.blue, k)]);
@@ -422,7 +422,7 @@ export const NUCLEI = chapter((add) => {
     const at: P[] = [[0, 0], [-26, -10], [24, -14], [-10, 24], [18, 22], [-34, 18], [34, 8], [4, -34], [-20, -36], [28, -38]];
     return at.flatMap(([x, y], i) => ball(x, y, 17, i % 2 ? C.grey : C.red, k));
   });
-  add('p', 'Proton', (k) => [...ball(0, 0, 20, C.red, k), text('p', 0, 0, '#ffffff', 28)]);
+  add('p', 'Proton', (k) => [...ball(0, 0, 20, C.red, k), text('p', 0, 0, C.red, 28)]);
   add('n', 'Neutron', (k) => [...ball(0, 0, 20, C.grey, k), text('n', 0, 0, C.onBlock, 28)]);
   add('decay', 'Decay arrow', (k) => vec(-100, 0, 100, 0, k, 'α, β, γ', 0, -30, k));
 });

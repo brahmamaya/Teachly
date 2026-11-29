@@ -33,8 +33,10 @@ export interface Theme {
   red: string; green: string; blue: string; orange: string; purple: string; pink: string; teal: string;
   block1: string; block2: string; block3: string; grey: string; pulley: string; onBlock: string;
 }
-export const DARK: Theme = { red: '#f87171', green: '#4ade80', blue: '#60a5fa', orange: '#fbbf24', purple: '#c084fc', pink: '#f472b6', teal: '#2dd4bf', block1: '#334155', block2: '#44403c', block3: '#365314', grey: '#374151', pulley: '#1f2937', onBlock: '#ffffff' };
-export const LIGHT: Theme = { red: '#dc2626', green: '#16a34a', blue: '#2563eb', orange: '#d97706', purple: '#9333ea', pink: '#db2777', teal: '#0d9488', block1: '#e2e8f0', block2: '#fde68a', block3: '#d9f99d', grey: '#d1d5db', pulley: '#e5e7eb', onBlock: '#0f172a' };
+// Like the diagrams in a textbook: clean line art in the board's ink with light fills (white and pale greys on a
+// light board, the board's near-black on a dark one); colour only where it means something (forces, charges, heat).
+export const DARK: Theme = { red: '#f87171', green: '#4ade80', blue: '#60a5fa', orange: '#fbbf24', purple: '#c084fc', pink: '#f472b6', teal: '#2dd4bf', block1: '#111827', block2: '#1c1917', block3: '#14231a', grey: '#1f2937', pulley: '#0b0f19', onBlock: '#ffffff' };
+export const LIGHT: Theme = { red: '#dc2626', green: '#16a34a', blue: '#2563eb', orange: '#d97706', purple: '#9333ea', pink: '#db2777', teal: '#0d9488', block1: '#ffffff', block2: '#f1f5f9', block3: '#f0fdf4', grey: '#e5e7eb', pulley: '#ffffff', onBlock: '#0f172a' };
 /** The colours of the board the piece goes on (set before each piece is made, see makeAdder). */
 export const C: Theme = { ...DARK };
 export const BROWN = '#a16207';
@@ -59,14 +61,13 @@ export const path = (pts: P[], closed: boolean, o: O, ink: string): PathEl => ({
 export const line = (x1: number, y1: number, x2: number, y2: number, o: O, ink: string): PathEl => path([[x1, y1], [x2, y2]], false, o, ink);
 export const poly = (pts: P[], o: O, ink: string, closed = true): PathEl => path(pts, closed, o, ink);
 export const rect = (x: number, y: number, w: number, h: number, o: O, ink: string): PathEl => path([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, o, ink);
-export const circle = (cx: number, cy: number, r: number, o: O, ink: string): PathEl => {
-  const pts: P[] = [];
-  for (let i = 0; i < 40; i++) pts.push([cx + Math.cos((i / 40) * Math.PI * 2) * r, cy + Math.sin((i / 40) * Math.PI * 2) * r]);
-  return path(pts, true, o, ink);
-};
+/** Points round a circle / ellipse: enough for it to stay round when enlarged (about one every 4 units, 48 to 180). */
+const roundN = (r: number): number => Math.max(48, Math.min(180, Math.round((r * Math.PI * 2) / 4)));
+export const circle = (cx: number, cy: number, r: number, o: O, ink: string): PathEl => ellipse(cx, cy, r, r, o, ink);
 export const ellipse = (cx: number, cy: number, rx: number, ry: number, o: O, ink: string): PathEl => {
+  const n = roundN(Math.max(rx, ry));
   const pts: P[] = [];
-  for (let i = 0; i < 40; i++) pts.push([cx + Math.cos((i / 40) * Math.PI * 2) * rx, cy + Math.sin((i / 40) * Math.PI * 2) * ry]);
+  for (let i = 0; i < n; i++) pts.push([cx + Math.cos((i / n) * Math.PI * 2) * rx, cy + Math.sin((i / n) * Math.PI * 2) * ry]);
   return path(pts, true, o, ink);
 };
 export const dot = (cx: number, cy: number, r: number, color: string, ink: string): PathEl => circle(cx, cy, r, { color, fill: color, size: 2 }, ink);
@@ -118,10 +119,11 @@ export const shade = (hex: string, f: number): string => {
  * confusing (which face do the forces act on?), owner 29 Nov. */
 export const block = (cx: number, cy: number, w: number, h: number, label: string, fill: string, ink: string, snap = false): El[] => [rect(cx - w / 2, cy - h / 2, w, h, { fill, color: ink, size: 4, surf: true, snap }, ink), text(label, cx, cy, C.onBlock, Math.min(40, h * 0.45))];
 
-/** A ball with a soft highlight (looks round, not flat): the ball plus one small light patch. */
+/** How light a colour is (0 dark … 255 light). */
+const lum = (hex: string): number => { const n = parseInt(hex.slice(1), 16); return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+/** A ball as a textbook draws it: a pale tint of its colour inside a clear outline. */
 export const ball = (cx: number, cy: number, r: number, fill: string, ink: string): El[] => [
-  circle(cx, cy, r, { fill, color: shade(fill, -0.25), size: 2 }, ink),
-  { ...ellipse(cx - r * 0.32, cy - r * 0.38, r * 0.34, r * 0.22, { fill: shade(fill, 0.6), color: shade(fill, 0.6), size: 1 }, ink), face: true },
+  circle(cx, cy, r, { fill: ink === '#ffffff' ? shade(fill, -0.72) : shade(fill, 0.8), color: ink === '#ffffff' ? (lum(fill) < 90 ? '#9ca3af' : fill) : shade(fill, -0.35), size: 3 }, ink),
 ];
 
 /** A block lying on a slope of angle `th` (radians). The slope's lower-left end is (bx, by), the slope rises to the right. */
@@ -135,7 +137,10 @@ export const onSlope = (bx: number, by: number, th: number, t: number, w: number
 export const pulley = (cx: number, cy: number, r: number, ink: string): El[] => [circle(cx, cy, r, { fill: C.pulley, size: 4 }, ink), circle(cx, cy, r * 0.7, { color: shade(C.pulley, ink === '#ffffff' ? 0.35 : -0.25), size: 2.5 }, ink), circle(cx, cy, r * 0.2, { fill: C.grey, size: 2 }, ink), dot(cx, cy, 4, ink, ink)];
 
 /** Points on a circle's rim from angle `from` to `to` (radians, y down: -π/2 is the top). */
-export const arcPts = (cx: number, cy: number, r: number, from: number, to: number, n = 18): P[] => Array.from({ length: n + 1 }, (_, i): P => [cx + Math.cos(from + ((to - from) * i) / n) * r, cy + Math.sin(from + ((to - from) * i) / n) * r]);
+export const arcPts = (cx: number, cy: number, r: number, from: number, to: number, n = 18): P[] => {
+  n = Math.max(n, Math.ceil((Math.abs(to - from) * r) / 4)); // smooth however big it is
+  return Array.from({ length: n + 1 }, (_, i): P => [cx + Math.cos(from + ((to - from) * i) / n) * r, cy + Math.sin(from + ((to - from) * i) / n) * r]);
+};
 /** A string: one thick line (so it can be stretched or recoloured as one piece). */
 export const rope = (pts: P[], ink: string): PathEl => path(pts, false, { color: C.orange, size: 6 }, ink);
 /** A string hanging over a pulley: down the left side to `lEnd`, along the rim over the top, down the right side to `rEnd`. */
