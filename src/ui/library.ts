@@ -369,8 +369,11 @@ export class Library {
     });
     const inTrash = this.view === 'trash';
     const newCard = inTrash ? '' : `<button class="nb-card nb-new" data-lib="add"><span class="nb-cover">${icon('plus', 34)}</span><span class="nb-title">New notebook</span></button>`;
+    // A new device or the app installed again (one notebook or none): offer to bring a backup back.
+    const restoreCard = inTrash || this.list.length > 1 ? '' : `<button class="nb-card nb-new nb-restore" data-lib="restore-backup"><span class="nb-cover">${icon('download', 30)}</span><span class="nb-title">Restore a backup</span></button>`;
     (el.querySelector('.lib-grid') as HTMLElement).innerHTML =
       newCard +
+      restoreCard +
       items
         .map((m, n) => {
           const where = this.folders.find((f) => f.id === this.folderOf(m))?.name;
@@ -490,11 +493,18 @@ export class Library {
       case 'import': {
         this.closeAddMenu();
         const { pickFiles } = await import('../io/files');
-        const files = await pickFiles('application/pdf,.pdf,image/*,.pptx,.teachly,.json', true);
+        const files = await pickFiles('application/pdf,.pdf,image/*,.pptx,.teachly,.pnbackup,.json', true);
         if (!files.length) return;
         if (await this.importFiles(files)) {
           toast(files.length === 1 ? `"${files[0].name.replace(/\.\w+$/, '')}" is now a notebook` : `${files.length} files are now notebooks`, 3500);
         }
+        return this.refresh();
+      }
+      case 'restore-backup': {
+        const { pickFiles, openFile } = await import('../io/files');
+        const [file] = await pickFiles('');
+        if (!file) return;
+        await openFile(file);
         return this.refresh();
       }
       case 'theme':

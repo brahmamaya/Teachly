@@ -6,7 +6,7 @@ import { fadeOut } from './panel';
 // what is stored or sent, change these texts in the same commit and update
 // the date.
 
-const UPDATED = '22 November 2026';
+const UPDATED = '29 November 2026';
 
 const PRIVACY = `
 <h1>Privacy policy</h1>
@@ -50,11 +50,13 @@ const PRIVACY = `
 
 <h2>5. Files you save</h2>
 <p>PDFs, videos and pictures you save from Physica Notes are saved on your device (on Android in Downloads / Physica Notes; on iPad through the share menu, for example Save to Files). What happens to them after that is up to you.</p>
+<p><b>Backups.</b> Menu ▸ Backup all makes one file with all your notebooks, saved the same way. In the Android app (Android 10 and newer) this backup file, <i>Physica Notes backup.pnbackup</i>, is also updated by itself about once a day in Downloads / Physica Notes, on your device only. Anyone who can open your device's files can open this file, and it stays there after the app is removed until you delete it.</p>
 
 <h2>6. Keeping and deleting your data</h2>
 <ul>
   <li>Deleted notebooks go to the Trash; <b>Empty trash</b> removes them for good.</li>
-  <li>Uninstalling the Android app, or clearing this website's data in your browser, deletes everything Physica Notes saved on that device. The Android app keeps its data out of Android's cloud backup, so there is no copy elsewhere.</li>
+  <li>Uninstalling the Android app, or clearing this website's data in your browser, deletes the notebooks Physica Notes kept inside the app on that device. The Android app keeps its data out of Android's cloud backup. Backup files you made (and, in the Android app, the daily backup file in Downloads / Physica Notes) are not deleted: open one with <b>Open file</b> or <b>Restore a backup</b> to bring your notebooks back.</li>
+  <li>On iPad and iPhone, removing Physica Notes from the Home Screen deletes its notebooks. Make a backup first (Menu ▸ Backup all, then Save to Files).</li>
   <li>Safari on iPad and iPhone may remove the data of websites that have not been used for some time. Adding Physica Notes to the Home Screen avoids this. Save important lessons as PDF as well.</li>
   <li>Because we never receive your data, we cannot recover it for you.</li>
 </ul>

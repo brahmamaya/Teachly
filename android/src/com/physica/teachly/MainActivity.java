@@ -3,10 +3,12 @@ package com.physica.teachly;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentUris;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -371,9 +373,60 @@ public class MainActivity extends Activity {
             });
         }
 
+        /**
+         * The backup of all notebooks (pieces from saveBegin / saveChunk) goes into ONE file,
+         * Downloads/Physica Notes/<name>, rewritten each time, silently. Android keeps that folder when the app is
+         * removed, so the teacher can bring everything back after installing again (Open file). No permission is
+         * needed (Android 10+); older Android: false (the teacher makes backups from the Menu).
+         */
+        @JavascriptInterface
+        public boolean backupEnd(String id) {
+            Object[] p;
+            synchronized (parts) {
+                p = parts.remove(id);
+            }
+            if (p == null) return false;
+            File f = (File) p[0];
+            String name = (String) p[1];
+            String mime = (String) p[2];
+            try {
+                if (Build.VERSION.SDK_INT < 29) return false;
+                ContentResolver cr = getContentResolver();
+                Uri coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                String dir = Environment.DIRECTORY_DOWNLOADS + "/Physica Notes/";
+                Uri uri = null;
+                Cursor c = cr.query(coll, new String[] { MediaStore.MediaColumns._ID },
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                        new String[] { name, dir }, null);
+                if (c != null) {
+                    try {
+                        if (c.moveToFirst()) uri = ContentUris.withAppendedId(coll, c.getLong(0));
+                    } finally {
+                        c.close();
+                    }
+                }
+                if (uri == null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir);
+                    uri = cr.insert(coll, v);
+                }
+                if (uri == null) return false;
+                OutputStream os = cr.openOutputStream(uri, "wt");
+                if (os == null) return false;
+                copy(f, os);
+                return true;
+            } catch (Exception e) {
+                return false;
+            } finally {
+                f.delete();
+            }
+        }
+
         @JavascriptInterface
         public String version() {
-            return "2";
+            return "3";
         }
     }
 
