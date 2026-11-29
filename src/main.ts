@@ -19,20 +19,6 @@ if (liteDevice()) document.documentElement.classList.add('lite');
 if (/Android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) >= 700) document.documentElement.classList.add('board-panel');
 
 const root = document.getElementById('app')!;
-// iPad home-screen app: with some status-bar settings the page is laid out taller than what is visible, which cut off
-// the bottom toolbar. The visible height (visualViewport) wins whenever it is smaller; elsewhere nothing changes.
-{
-  // only the iPad / iPhone home-screen app (a keyboard elsewhere must not shrink the board)
-  const vv = (navigator as Navigator & { standalone?: boolean }).standalone ? window.visualViewport : null;
-  const fit = () => {
-    const h = vv ? Math.round(vv.height) : 0;
-    if (h && h < window.innerHeight - 2) root.style.height = `${h}px`, root.style.bottom = 'auto';
-    else root.style.height = root.style.bottom = '';
-  };
-  vv?.addEventListener('resize', fit);
-  window.addEventListener('resize', fit);
-  fit();
-}
 if (document.getElementById('splash')) root.classList.add('starting');
 const app = new App(root);
 
