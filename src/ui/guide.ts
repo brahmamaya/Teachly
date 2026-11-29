@@ -93,7 +93,6 @@ const GUIDE: Section[] = [
       { name: 'Poll A B C D', keys: 'vote quiz question', what: 'Quick hand-count of answers.', steps: ['Tools ▸ Poll and tap the counts.'], tip: 'Shows at once which wrong idea most students have.' },
       { name: 'Random picker', keys: 'name student choose dice', what: 'Picks a student at random.', steps: ['Tools ▸ Random picker and add names.'], tip: 'Fair turns: nobody feels left out.' },
       { name: 'Scoreboard', keys: 'team points game', what: 'Scores for teams.', steps: ['Tools ▸ Scoreboard.'], tip: 'Turn revision into a team quiz.' },
-      { name: 'Record lesson', keys: 'video voice microphone record', what: 'Records your page and your voice as a video on your device.', steps: ['Tap Record and allow the microphone.', 'Tap Stop to save the video.'], tip: 'Long lessons (two hours and more) are fine: the video is written to your device while you teach, and if the app closes by mistake you can still save it next time.' },
     ],
   },
   {

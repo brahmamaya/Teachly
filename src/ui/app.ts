@@ -47,7 +47,7 @@ import type { BgPattern, El, PathEl, ShapeKind, TableEl, TextEl, ToolId } from '
 import { closeSpotlight, toggleCurtain, toggleSpotlight } from '../widgets/focus';
 import { openPoll } from '../widgets/poll';
 import { openTimer } from '../widgets/timer';
-import { isRecording, onRecordingChange, recoverRecordings, toggleRecording } from '../widgets/recorder';
+import { isRecording, onRecordingChange, RECORDING_ON, recoverRecordings, toggleRecording } from '../widgets/recorder';
 import { openCalculator, openPicker, openScoreboard } from '../widgets/classroom';
 import { openGraph } from '../widgets/graph';
 import { closeMagnifier, toggleMagnifier } from '../widgets/magnifier';
@@ -162,7 +162,7 @@ const TB_ITEMS: [string, string, 'left' | 'right'][] = [
   ['timer', 'Timer', 'right'],
   ['poll', 'Poll', 'right'],
   ['graph', 'Graph', 'right'],
-  ['record', 'Record', 'right'],
+  ...(RECORDING_ON ? [['record', 'Record', 'right'] as [string, string, 'right']] : []),
   ['pagenav', 'Page arrows', 'right'],
   ['pages', 'All pages', 'right'],
 ];
@@ -187,7 +187,7 @@ const HEX_BUTTONS: Record<string, HexBtn> = {
   timer: () => [hb('data-act="timer"', 'timer', 'Timer'), false],
   poll: () => [hb('data-act="poll"', 'poll', 'Poll'), false],
   graph: () => [hb('data-act="graph"', 'graph', 'Graph'), false],
-  record: () => [hb('data-act="record"', 'rec', isRecording() ? 'Stop recording' : 'Record lesson'), isRecording()],
+  ...(RECORDING_ON ? { record: (() => [hb('data-act="record"', 'rec', isRecording() ? 'Stop recording' : 'Record lesson'), isRecording()]) as HexBtn } : {}),
   next: () => [hb('data-act="next"', 'next', 'Next page'), false],
   prev: () => [hb('data-act="prev"', 'prev', 'Previous page'), false],
   pages: () => [hb('data-act="pages"', 'pages', 'All pages'), false],
@@ -582,7 +582,7 @@ export class App {
       ${show('timer', `<button class="tb-btn" data-act="timer" title="Timer for a question">${icon('timer', 22)}</button>`)}
       ${show('poll', `<button class="tb-btn" data-act="poll" title="Poll: A B C D with a timer">${icon('poll', 22)}</button>`)}
       ${show('graph', `<button class="tb-btn" data-act="graph" title="Graph from an equation (y = …)">${icon('graph', 22)}</button>`)}
-      ${show('record', `<button class="tb-btn tb-rec ${isRecording() ? 'recording' : ''}" data-act="record" title="${isRecording() ? 'Stop recording' : 'Record lesson'}" aria-pressed="${isRecording()}">${icon('rec', 22)}<i class="tb-rec-ring" aria-hidden="true"></i></button>`)}
+      ${RECORDING_ON ? show('record', `<button class="tb-btn tb-rec ${isRecording() ? 'recording' : ''}" data-act="record" title="${isRecording() ? 'Stop recording' : 'Record lesson'}" aria-pressed="${isRecording()}">${icon('rec', 22)}<i class="tb-rec-ring" aria-hidden="true"></i></button>`) : ''}
       ${show('pagenav', `<div class="tb-pagenav">
         <button class="icon-btn" data-act="prev" title="Previous page" aria-label="Previous page">${icon('prev')}</button>
         <span class="page-label">${store.index + 1} / ${store.doc.pages.length}</span>
@@ -1428,7 +1428,7 @@ export class App {
             ${tile('open-pptx', 'slides', 'PowerPoint')}
             ${tile('export', 'download', 'Save PDF')}
             ${tile('export-png', 'image', 'Save picture')}
-            ${tile('record', 'record', 'Record')}
+            ${RECORDING_ON ? tile('record', 'record', 'Record') : ''}
             ${tile('delete-page', 'trash', 'Delete page')}
             ${tile('fullscreen', 'fullscreen', 'Full screen')}
             ${tile('share-app', 'share', 'Share')}
@@ -1882,7 +1882,7 @@ export class App {
       case 'tbedit':
         return this.togglePopover('tbedit', this.toolbar.querySelector('[data-pop=menu]') as HTMLElement);
       case 'record':
-        void toggleRecording(this.board, this.root);
+        if (RECORDING_ON || isRecording()) void toggleRecording(this.board, this.root);
         return;
       case 'open':
         void openFile();
