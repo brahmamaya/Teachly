@@ -1,5 +1,5 @@
 // Teachly service worker: works offline, but always shows the newest version
-// when online. Pages are network-first; hashed build assets are cache-first.
+// when online. Pages are network-first (the saved copy after 1.5 s); hashed build assets are cache-first.
 const CACHE = 'teachly-v4';
 // Only Teachly's own old caches are removed: other apps on the same site keep theirs.
 
@@ -40,14 +40,23 @@ self.addEventListener('fetch', (e) => {
         if (res.ok) cache.put(req, res.clone());
         return res;
       }
-      try {
-        // Skip the browser's HTTP cache so a new version shows immediately.
-        const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
+      // Skip the browser's HTTP cache so a new version shows when the network answers quickly. On slow or stuck
+      // Wi-Fi (a classroom) the saved copy opens after 1.5 s instead (the app stayed black for 10 s while it waited);
+      // the fresh copy still arrives in the background for next time.
+      const saved = async () => (await cache.match(req)) ?? (req.mode === 'navigate' ? await cache.match('./') : undefined);
+      const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
         if (res.ok) cache.put(req, res.clone());
         return res;
+      });
+      e.waitUntil(net.catch(() => {}));
+      const slow = new Promise((ok) => setTimeout(ok, 1500)).then(saved);
+      try {
+        const first = await Promise.race([net, slow]);
+        if (first) return first;
+        return await net; // nothing saved yet: wait for the network after all
       } catch {
         // Offline: serve the saved copy (the app shell for any page request).
-        return (await cache.match(req)) ?? (req.mode === 'navigate' ? await cache.match('./') : undefined) ?? Response.error();
+        return (await saved()) ?? Response.error();
       }
     }),
   );
