@@ -30,6 +30,17 @@ const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15
     await p.keyboard.press('Escape');
     await p.waitForTimeout(300);
     check(`${bg}: Esc shuts the spotlight`, !(await p.$('.spotlight')));
+    // screen cover: teal, the chosen side marked, Close removes it
+    await act('curtain');
+    await p.waitForTimeout(400);
+    const cv = await p.evaluate(() => getComputedStyle(document.querySelector('.curtain-shade')).backgroundImage);
+    check(`${bg}: the screen cover is teal`, cv.includes('17, 94, 89'), cv.slice(0, 160));
+    await p.click('.curtain-bar [data-side=left]');
+    await p.waitForTimeout(200);
+    check(`${bg}: choosing Left marks it and covers from the left`, (await p.evaluate(() => document.querySelector('.curtain').dataset.side + (document.querySelector('.curtain-bar [data-side=left]').classList.contains('on') ? '+on' : ''))) === 'left+on');
+    await p.click('.curtain .focus-close');
+    await p.waitForTimeout(400);
+    check(`${bg}: Close removes the screen cover`, !(await p.$('.curtain')));
     await act('magnifier');
     await p.waitForTimeout(400);
     check(`${bg}: the magnifier opens with its glass layer`, !!(await p.$('.magnifier .mag-wrap .mag-glass')));

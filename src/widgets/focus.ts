@@ -1,4 +1,5 @@
 import { icon } from '../ui/icons';
+import { fadeOut } from '../ui/panel';
 
 // Presentation focus tools: spotlight and screen cover (curtain).
 
@@ -12,7 +13,7 @@ export function closeSpotlight(): void {
 
 export function toggleSpotlight(host: HTMLElement): void {
   if (spotlight) {
-    spotlight.remove();
+    fadeOut(spotlight, 200);
     spotlight = null;
     return;
   }
@@ -122,15 +123,22 @@ let curtain: HTMLElement | null = null;
 /** Screen cover: an opaque shade the teacher drags to reveal content gradually. */
 export function toggleCurtain(host: HTMLElement): void {
   if (curtain) {
-    curtain.remove();
+    fadeOut(curtain, 220);
     curtain = null;
     return;
   }
   const el = document.createElement('div');
   el.className = 'curtain';
   el.dataset.side = 'top';
-  el.innerHTML = `<div class="curtain-shade"><div class="curtain-grip" title="Drag to reveal"><span></span></div>
-    <div class="focus-bar curtain-bar"><button class="chip" data-side="top">↓ Top</button><button class="chip" data-side="bottom">↑ Bottom</button><button class="chip" data-side="left">→ Left</button><button class="chip" data-side="right">← Right</button><button class="icon-btn small" data-a="close" title="Close">${icon('close', 18)}</button></div></div>`;
+  // A teal cover with a quiet "Hidden" note in the middle, a big handle on its open edge, and a bar to pick the side
+  // it comes from and to close it.
+  el.innerHTML = `<div class="curtain-shade"><div class="curtain-note">${icon('hide', 26)}<b>Hidden</b><small>Drag the handle to show more</small></div>
+    <div class="curtain-grip" title="Drag to reveal"><span></span></div>
+    <div class="focus-bar curtain-bar">${(
+      [['top', 'down', 'Top'], ['bottom', 'up', 'Bottom'], ['left', 'next', 'Left'], ['right', 'prev', 'Right']] as const
+    )
+      .map(([sd, ic, lb]) => `<button class="chip ${sd === 'top' ? 'on' : ''}" data-side="${sd}" title="Cover from the ${lb.toLowerCase()}">${icon(ic, 15)}<span>${lb}</span></button>`)
+      .join('')}<button class="focus-close" data-a="close" title="Remove the cover" aria-label="Remove the cover">${icon('close', 16)}<span>Close</span></button></div></div>`;
   host.appendChild(el);
   curtain = el;
   const shade = el.querySelector('.curtain-shade') as HTMLElement;
@@ -154,6 +162,7 @@ export function toggleCurtain(host: HTMLElement): void {
     if (b.dataset.a === 'close') toggleCurtain(host);
     if (b.dataset.side) {
       el.dataset.side = b.dataset.side;
+      el.querySelectorAll('.curtain-bar [data-side]').forEach((x) => x.classList.toggle('on', x === b));
       apply();
     }
   });
