@@ -22,7 +22,9 @@ type Mode =
   /** Dragging one end of a straight line, arrow or spring (its label follows the middle). */
   | { k: 'end'; line: PathEl; idx: 0 | 1; labels: El[]; preview: El[] | null }
   /** Bending an arc by its middle handle. */
-  | { k: 'bend'; el: PathEl; preview: PathEl | null };
+  | { k: 'bend'; el: PathEl; preview: PathEl | null }
+  /** Pulling a body on a string over a pulley: the body at the other end moves the same amount (string stays taut). */
+  | { k: 'pull'; sx: number; sy: number; side: 'a' | 'b'; els: El[]; rope: PathEl; preview: El[] | null };
 
 const HANDLE = 10;
 
@@ -178,6 +180,19 @@ export class SelectTool implements Tool {
       this.mode = { k: 'bend', el: arc, preview: null };
       return;
     }
+    // A body hanging on a string over a pulley (Atwood machine, block on a table or a wedge + hanging block):
+    // dragging it moves it along its side of the string and the other body follows. The rest of the piece moves
+    // as usual when dragged by the pulley, the table or the wedge.
+    const under = p.shift ? null : this.topHit(p.x, p.y);
+    if (under?.mech && under.mech !== 'rope' && under.group && !under.locked) {
+      const els = store.page.els.filter((e) => e.group === under.group && e.mech);
+      const rope = els.find((e) => e.mech === 'rope') as PathEl | undefined;
+      if (rope && rope.pts.length >= 12) {
+        store.clearSelection();
+        this.mode = { k: 'pull', sx: p.x, sy: p.y, side: under.mech, els, rope, preview: null };
+        return;
+      }
+    }
     const sl = this.selectedLine();
     if (sl) {
       const ends = this.lineEnds(sl.line);
@@ -316,6 +331,30 @@ export class SelectTool implements Tool {
       case 'lasso':
         for (const [x, y] of p.samples) m.pts.push(x, y);
         break;
+      case 'pull': {
+        // The string's two straight ends: each body moves along its own end (away from the pulley or towards it).
+        const q = m.rope.pts, n = q.length;
+        const dir = (x0: number, y0: number, x1: number, y1: number): [number, number, number] => {
+          const l = Math.hypot(x0 - x1, y0 - y1) || 1;
+          return [(x0 - x1) / l, (y0 - y1) / l, l];
+        };
+        const [ax, ay, la] = dir(q[0], q[1], q[3], q[4]);
+        const [bx, by, lb] = dir(q[n - 3], q[n - 2], q[n - 6], q[n - 5]);
+        const [ux, uy] = m.side === 'a' ? [ax, ay] : [bx, by];
+        // how far the pulled body moves away from the pulley (the other one comes as close by as much)
+        let s = (p.x - m.sx) * ux + (p.y - m.sy) * uy;
+        const keep = 24;
+        const own = m.side === 'a' ? la : lb, other = m.side === 'a' ? lb : la;
+        s = Math.max(-(own - keep), Math.min(other - keep, s));
+        const sa = m.side === 'a' ? s : -s, sb = -sa;
+        const pts = q.slice();
+        pts[0] += ax * sa;
+        pts[1] += ay * sa;
+        pts[n - 3] += bx * sb;
+        pts[n - 2] += by * sb;
+        m.preview = m.els.map((e) => (e.mech === 'rope' ? ({ ...e, pts } as El) : e.mech === 'a' ? translateEl(e, ax * sa, ay * sa) : translateEl(e, bx * sb, by * sb)));
+        break;
+      }
       case 'bend': {
         const q = m.el.pts, n = q.length;
         m.preview = { ...m.el, pts: pathFromPoints(arcThrough(q[0], q[1], q[n - 3], q[n - 2], p.x, p.y), false) };
@@ -373,7 +412,13 @@ export class SelectTool implements Tool {
       if (n) toast(`Moved ${n} ${n === 1 ? 'item' : 'items'} to page ${dropped + 1}. Undo brings them back.`);
       return;
     }
-    if (m.k === 'end') {
+    if (m.k === 'pull') {
+      const pv = m.preview;
+      if (pv) {
+        const by = new Map(pv.map((e) => [e.id, e]));
+        store.mapEls(new Set(by.keys()), (e) => by.get(e.id) ?? e);
+      }
+    } else if (m.k === 'end') {
       const pv = m.preview;
       if (pv) {
         const by = new Map(pv.map((e) => [e.id, e]));
@@ -430,12 +475,13 @@ export class SelectTool implements Tool {
   }
 
   hidden(): Set<string> | null {
+    if (this.mode?.k === 'pull' && this.mode.preview) return new Set(this.mode.els.map((e) => e.id));
     if ((this.mode?.k === 'bend' || this.mode?.k === 'end') && this.mode.preview) return store.selection;
     return this.mat !== IDENTITY ? store.selection : null;
   }
 
   drawInk(ctx: CanvasRenderingContext2D): void {
-    if (this.mode?.k === 'end' && this.mode.preview) return void this.mode.preview.forEach((e) => drawEl(ctx, e));
+    if ((this.mode?.k === 'end' || this.mode?.k === 'pull') && this.mode.preview) return void this.mode.preview.forEach((e) => drawEl(ctx, e));
     if (this.mode?.k === 'bend' && this.mode.preview) return drawEl(ctx, this.mode.preview);
     if (this.mat === IDENTITY) return;
     if (this.resizeArgs) {

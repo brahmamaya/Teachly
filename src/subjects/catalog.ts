@@ -1,4 +1,5 @@
 import { NLM_CATEGORIES, NLM_COMPONENTS, type Comp } from './nlm';
+import * as B from './basics';
 
 // Optional subject helpers. Pick Menu > Subject > Physics > Class > Chapter and a button for that
 // chapter appears on the toolbar; it opens a tray of ready-made pieces to drag onto the board.
@@ -56,9 +57,22 @@ const CLASS12 = [
   'Semiconductor Electronics',
 ];
 
-const c11 = soon(CLASS11, '11');
+/** Every chapter's basic pieces (see basics.ts), with the short name shown on the dock. */
+const withPieces = (chs: Chapter[], kits: [string, { cats: string[]; comps: Comp[]; quick: string[] } | null][]): Chapter[] =>
+  chs.map((c, i) => (kits[i]?.[1] ? { ...c, short: kits[i][0], ...kits[i][1] } : c));
+const c11 = withPieces(soon(CLASS11, '11'), [
+  ['Units', B.UNITS], ['Motion 1D', B.STRAIGHT], ['Motion 2D', B.PLANE], ['NLM', null], ['Work & energy', B.WORK], ['Rotation', B.ROTATION],
+  ['Gravitation', B.GRAVITY], ['Solids', B.SOLIDS], ['Fluids', B.FLUIDS], ['Heat', B.THERMAL], ['Thermodynamics', B.THERMO], ['Kinetic theory', B.KINETIC],
+  ['SHM', B.SHM], ['Waves', B.WAVES],
+]);
 // Chapter 4: Laws of Motion (Newton's laws) has its pieces ready.
-c11[3] = { id: 'phy-11-nlm', name: "Laws of Motion (Newton's laws)", short: 'NLM', cats: NLM_CATEGORIES, comps: NLM_COMPONENTS, quick: ['b1', 'w30', 'sp', 'p0', 'p1', 'ground', 'ceil', 'wall', 'rope', 'f', 'w', 'n', 't', 'fr', 'atw', 'tab', 'w37', 'mk'] };
+c11[3] = { id: 'phy-11-nlm', name: "Laws of Motion (Newton's laws)", short: 'NLM', cats: NLM_CATEGORIES, comps: NLM_COMPONENTS, quick: ['b1', 'w30', 'sp', 'p0', 'pw', 'ground', 'ceil', 'wall', 'rope', 'atw', 'tab', 'ptwo', 'elev', 'mk'] };
+
+const c12 = withPieces(soon(CLASS12, '12'), [
+  ['Charges & fields', B.CHARGES], ['Capacitance', B.CAPACITANCE], ['Current', B.CURRENT], ['Magnetic effects', B.MAG_CURRENT], ['Magnetism', B.MAGNETISM],
+  ['EMI', B.EMI], ['AC', B.AC], ['EM waves', B.EMWAVES], ['Ray optics', B.RAY], ['Wave optics', B.WAVE_OPTICS], ['Dual nature', B.DUAL], ['Atoms', B.ATOMS],
+  ['Nuclei', B.NUCLEI], ['Semiconductors', B.SEMI],
+]);
 
 export const SUBJECTS: Subject[] = [
   {
@@ -66,7 +80,7 @@ export const SUBJECTS: Subject[] = [
     name: 'Physics',
     classes: [
       { id: '11', name: 'Class 11', chapters: c11 },
-      { id: '12', name: 'Class 12', chapters: soon(CLASS12, '12') },
+      { id: '12', name: 'Class 12', chapters: c12 },
     ],
   },
 ];

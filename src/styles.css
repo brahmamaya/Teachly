@@ -11119,3 +11119,21 @@ button,
 .subj-picker .spk-item.on { box-shadow: inset 0 0 0 2px #14b8a6; }
 .subj-picker .spk-item:disabled { opacity: 0.5; }
 .spk-close { margin-top: 10px; padding: 10px 26px; }
+
+/* Pages panel: "Expand" is a small icon at the top left, next to the title (it was a tab on the panel's edge). */
+#app .pages-head .pg-expand {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-right: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: #0d9488;
+  color: #fff;
+  transition: transform 0.15s var(--ease, ease-out);
+}
+#app .pages-head .pg-expand:active {
+  transform: scale(0.92);
+}
