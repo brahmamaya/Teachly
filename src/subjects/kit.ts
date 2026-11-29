@@ -107,7 +107,31 @@ export const vec = (x1: number, y1: number, x2: number, y2: number, color: strin
 };
 
 /** A block (rectangle) with its mass written inside. */
-export const block = (cx: number, cy: number, w: number, h: number, label: string, fill: string, ink: string, snap = false): El[] => [rect(cx - w / 2, cy - h / 2, w, h, { fill, color: ink, size: 4, surf: true, snap }, ink), text(label, cx, cy, C.onBlock, Math.min(40, h * 0.45))];
+/** A colour made lighter (f > 0, towards white) or darker (f < 0, towards black): for the 3D look. */
+export const shade = (hex: string, f: number): string => {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f));
+  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => ch(v).toString(16).padStart(2, '0')).join('')}`;
+};
+
+/** A block (rectangle) with its mass written inside, with a lit top and a shaded side (a light 3D look: two extra shapes). */
+export const block = (cx: number, cy: number, w: number, h: number, label: string, fill: string, ink: string, snap = false): El[] => {
+  const x0 = cx - w / 2, y0 = cy - h / 2, x1 = cx + w / 2, y1 = cy + h / 2;
+  const d = Math.min(16, w * 0.12, h * 0.18), dy = d * 0.8;
+  const face = (pts: P[], f: number): PathEl => ({ ...path(pts, true, { fill: shade(fill, f), color: ink, size: 2.5 }, ink), face: true });
+  return [
+    face([[x0, y0], [x0 + d, y0 - dy], [x1 + d, y0 - dy], [x1, y0]], 0.28),
+    face([[x1, y0], [x1 + d, y0 - dy], [x1 + d, y1 - dy], [x1, y1]], -0.3),
+    rect(x0, y0, w, h, { fill, color: ink, size: 4, surf: true, snap }, ink),
+    text(label, cx, cy, C.onBlock, Math.min(40, h * 0.45)),
+  ];
+};
+
+/** A ball with a soft highlight (looks round, not flat): the ball plus one small light patch. */
+export const ball = (cx: number, cy: number, r: number, fill: string, ink: string): El[] => [
+  circle(cx, cy, r, { fill, color: shade(fill, -0.25), size: 2 }, ink),
+  { ...ellipse(cx - r * 0.32, cy - r * 0.38, r * 0.34, r * 0.22, { fill: shade(fill, 0.6), color: shade(fill, 0.6), size: 1 }, ink), face: true },
+];
 
 /** A block lying on a slope of angle `th` (radians). The slope's lower-left end is (bx, by), the slope rises to the right. */
 export const onSlope = (bx: number, by: number, th: number, t: number, w: number, h: number, label: string, fill: string, ink: string): El[] => {
@@ -117,7 +141,7 @@ export const onSlope = (bx: number, by: number, th: number, t: number, w: number
   return [poly([c(-w / 2, -h / 2), c(w / 2, -h / 2), c(w / 2, h / 2), c(-w / 2, h / 2)], { fill, size: 4 }, ink), text(label, cx, cy, C.onBlock, 34)];
 };
 
-export const pulley = (cx: number, cy: number, r: number, ink: string): El[] => [circle(cx, cy, r, { fill: C.pulley, size: 4 }, ink), dot(cx, cy, 5, ink, ink)];
+export const pulley = (cx: number, cy: number, r: number, ink: string): El[] => [circle(cx, cy, r, { fill: C.pulley, size: 4 }, ink), circle(cx, cy, r * 0.7, { color: shade(C.pulley, ink === '#ffffff' ? 0.35 : -0.25), size: 2.5 }, ink), circle(cx, cy, r * 0.2, { fill: C.grey, size: 2 }, ink), dot(cx, cy, 4, ink, ink)];
 
 /** Points on a circle's rim from angle `from` to `to` (radians, y down: -π/2 is the top). */
 export const arcPts = (cx: number, cy: number, r: number, from: number, to: number, n = 18): P[] => Array.from({ length: n + 1 }, (_, i): P => [cx + Math.cos(from + ((to - from) * i) / n) * r, cy + Math.sin(from + ((to - from) * i) / n) * r]);

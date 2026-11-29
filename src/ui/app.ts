@@ -24,7 +24,7 @@ import { nameControls, syncToolbarState } from './a11y';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { SubjectPanel } from './subjectpanel';
-import { blockInfo, nearest, seat, surfaces } from '../subjects/snap';
+import { blockInfo, loneBlockOf, nearest, seat, surfaces } from '../subjects/snap';
 import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
 import { importPptx } from '../io/office';
@@ -2226,9 +2226,7 @@ export class App {
 
   /** The one block (with its label) that Auto set can seat, when exactly that is selected. */
   private autoSetBlock(): PathEl | null {
-    const els = store.selectedEls();
-    const blocks = els.filter((e): e is PathEl => e.type === 'path' && e.snap === 'block');
-    return blocks.length === 1 && els.every((e) => e === blocks[0] || e.type === 'text') ? blocks[0] : null;
+    return loneBlockOf(store.selectedEls());
   }
 
   /** Auto set: the selected block turns to lie along the nearest surface and sits on it. */

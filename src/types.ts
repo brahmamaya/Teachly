@@ -43,6 +43,8 @@ export interface PathEl {
   ang?: { v: number };
   /** Bodies joined by a string over a pulley (see 'pull' in tools/select.ts): 'a' / 'b' at its two ends, the string. */
   mech?: 'a' | 'b' | 'rope';
+  /** A shaded side of a subject piece (its 3D look): carried along with the block it belongs to. */
+  face?: boolean;
 }
 
 export interface BoxBase {

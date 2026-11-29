@@ -95,6 +95,12 @@ export interface BlockInfo {
 }
 
 /** Centre, size and axes of a block drawn as a rectangle (turned or not). */
+/** The one block in these things (with only its label and its shaded 3D sides besides it), or null. */
+export function loneBlockOf(els: El[]): PathEl | null {
+  const blocks = els.filter((e): e is PathEl => e.type === 'path' && e.snap === 'block');
+  return blocks.length === 1 && els.every((e) => e === blocks[0] || e.type === 'text' || (e.type === 'path' && e.face)) ? blocks[0] : null;
+}
+
 export function blockInfo(r: PathEl): BlockInfo | null {
   const p = r.pts;
   if (p.length < 12) return null;
