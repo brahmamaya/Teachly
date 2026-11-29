@@ -73,8 +73,12 @@ export class SelectTool implements Tool {
     return { grips, rot: [r.x + r.w / 2, r.y - 40 * px] };
   }
 
+  /** The resize grip under the finger. Inside the box a grip only reaches a quarter of the box's small side in, so
+   *  the middle of even a tiny piece moves it (a finger on a small piece used to resize it); just outside, at the
+   *  sides and corners, the grips keep their full finger-size reach. */
   private gripAt(p: Ptr, r: Rect): Handle | null {
-    const hr = this.hitRadius(p);
+    const inside = p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+    const hr = inside ? Math.min(this.hitRadius(p), Math.max(4 * this.board.px, Math.min(r.w, r.h) * 0.25)) : this.hitRadius(p);
     let best: Handle | null = null;
     let bd = hr;
     for (const g of this.handles(r).grips) {
