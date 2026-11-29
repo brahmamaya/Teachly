@@ -29,7 +29,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // Random picker
 
 export function openPicker(host: HTMLElement): void {
-  const body = floatingPanel(host, { id: 'picker', title: 'Random picker', iconName: 'dice', width: 360 });
+  const body = floatingPanel(host, { id: 'picker', title: 'Random picker', iconName: 'dice', width: 360, className: 'cls-panel' });
   if (!body) return;
   const st = loadJSON('teachly.picker', { names: '', mode: 'numbers' as 'numbers' | 'names', max: 40, norepeat: true });
   let used = new Set<string>();
@@ -117,7 +117,7 @@ interface Team {
 }
 
 export function openScoreboard(host: HTMLElement): void {
-  const body = floatingPanel(host, { id: 'score', title: 'Scoreboard', iconName: 'score', width: 420 });
+  const body = floatingPanel(host, { id: 'score', title: 'Scoreboard', iconName: 'score', width: 420, className: 'cls-panel' });
   if (!body) return;
   const teams = loadJSON<Team[]>('teachly.score', [
     { name: 'Team A', score: 0 },

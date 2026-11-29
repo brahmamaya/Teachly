@@ -28,7 +28,8 @@ export function toggleMagnifier(host: HTMLElement, board: Board): void {
   el.className = 'magnifier';
   el.style.left = `${window.innerWidth / 2 - size / 2}px`;
   el.style.top = `${window.innerHeight / 2 - size / 2 - 40}px`;
-  el.innerHTML = `<canvas class="mag-lens" style="width:${size}px;height:${size}px"></canvas>
+  // the lens: the picture, then a glass layer on top (rim, shine and inner shadow; it lets touches through)
+  el.innerHTML = `<div class="mag-wrap" style="width:${size}px;height:${size}px"><canvas class="mag-lens" style="width:${size}px;height:${size}px"></canvas><span class="mag-glass"></span></div>
     <div class="mag-bar"><button class="icon-btn" data-z="-1" aria-label="Less zoom">−</button><b data-zl>2×</b><button class="icon-btn" data-z="1" aria-label="More zoom">+</button><button class="icon-btn" data-close aria-label="Close magnifier">${icon('close', 16)}</button></div>`;
   host.appendChild(el);
   makeDraggable(el, el.querySelector('.mag-lens') as HTMLElement);
