@@ -11256,3 +11256,83 @@ button,
     transition: none;
   }
 }
+
+/* The palette for one of the pen's colour buttons (a second tap on the colour in use). */
+.slot-pick {
+  position: fixed;
+  z-index: 60;
+  width: 228px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
+  animation: box-in 0.18s ease;
+}
+.slot-pick .sp-title { font-size: 13px; font-weight: 600; margin: 0 2px 10px; }
+.slot-pick .sp-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.slot-pick .sp-col {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.2);
+  transition: transform 0.12s ease;
+  cursor: pointer;
+}
+.slot-pick .sp-col.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0d9488; }
+.slot-pick .sp-col:active { transform: scale(0.88); }
+@media (prefers-reduced-motion: reduce) { .slot-pick { animation: none; } }
+
+/* "Middle" toolbar: while a pill slides open / shut, the two halves and their one background glide to the new width
+   (the same curve as the pill). Off for reduced motion. */
+#app.tb-sliding .toolbar.tb-left,
+#app.tb-sliding .toolbar.tb-right {
+  transition: left 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#app.tb-sliding[data-tbjoin] .toolbar.tb-left::before {
+  transition: width 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  #app.tb-sliding .toolbar.tb-left,
+  #app.tb-sliding .toolbar.tb-right,
+  #app.tb-sliding[data-tbjoin] .toolbar.tb-left::before { transition: none; }
+}
+
+/* Subject dock in teal (owner, 29 Nov): a teal bar with a soft depth; each piece on its own little card (in the board's
+   colour, so the drawing reads as it will on the page); the chapter name as a light chip; "All pieces" a white button. */
+body .subj-dock {
+  gap: 7px;
+  padding: 6px 7px 6px 8px;
+  background: linear-gradient(180deg, #19c2b0 0%, #0d9488 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 10px 26px rgba(13, 148, 136, 0.32), 0 2px 6px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+body .subj-dock .sd-tile {
+  border-radius: 11px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(6, 78, 72, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  transition: transform 0.15s var(--spring, ease), box-shadow 0.15s ease;
+}
+body .subj-dock .sd-tile:hover { background: #fff; box-shadow: 0 4px 10px rgba(6, 78, 72, 0.34); }
+body .subj-dock .sd-tile:active { transform: scale(0.9); }
+body .subj-dock .sd-tile .sp-prev { border-radius: 11px; }
+body .subj-dock .sd-name {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  letter-spacing: 0.02em;
+  transition: transform 0.15s var(--spring, ease);
+}
+body .subj-dock .sd-name:active { transform: scale(0.94); }
+body .subj-dock .sd-more {
+  background: #fff;
+  color: #0d9488;
+  box-shadow: 0 3px 10px rgba(6, 78, 72, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  body .subj-dock .sd-tile, body .subj-dock .sd-name { transition: none; }
+}

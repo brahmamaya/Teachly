@@ -459,21 +459,49 @@ export class App {
   private tbKey = '';
 
   /** The pen's three recent colours, newest first; filled up with white / black, red and blue the first time. */
-  private recentInk(): string[] {
+  /** The pen's three colour buttons, as the teacher set them (white on a white board is shown and written as the dark
+   * ink, so a button never writes invisibly). Until the teacher changes one: dark/white ink, red, blue. */
+  private penSlots(): string[] {
     const dark = isDarkColor(store.page.bg);
-    // shown as they will write on this board (white on a white board would be invisible: it becomes the dark ink)
-    const list: string[] = [];
-    for (const c of store.settings.recentInk ?? []) {
-      const r = readableInk(c, store.page.bg);
-      if (!list.includes(r)) list.push(r);
-    }
-    for (const c of [dark ? '#f2f2f0' : '#111827', '#db0000', '#174ebd']) if (list.length < 3 && !list.includes(c)) list.push(c);
-    return list.slice(0, 3);
+    const def = [dark ? '#f2f2f0' : '#111827', '#db0000', '#174ebd'];
+    return def.map((d, i) => readableInk(store.settings.penSlots?.[i] ?? d, store.page.bg));
+  }
+
+  /** A second tap on the chosen colour button: a small palette above it to put another colour on that button. */
+  private pickSlot(b: HTMLElement, i: number): void {
+    document.querySelector('.slot-pick')?.remove();
+    const box = document.createElement('div');
+    box.className = 'slot-pick';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Colour for this button');
+    const cols = [...new Set([...BAR_COLORS, ...PEN_COLORS])].slice(0, 18); // three even rows of six
+    box.innerHTML = `<div class="sp-title">Colour for this button</div><div class="sp-grid">${cols.map((c) => `<button class="sp-col ${c === b.dataset.ink ? 'on' : ''}" data-c="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>`;
+    document.body.appendChild(box);
+    const r = b.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+    const up = r.top > h + 16;
+    box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+    box.style.top = `${up ? r.top - h - 10 : r.bottom + 10}px`;
+    const close = () => {
+      document.removeEventListener('pointerdown', away, true);
+      fadeOut(box);
+    };
+    const away = (e: Event) => !box.contains(e.target as Node) && close();
+    setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+    box.addEventListener('click', (e) => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>('[data-c]')?.dataset.c;
+      if (!c) return;
+      const slots = [0, 1, 2].map((k) => store.settings.penSlots?.[k] ?? this.penSlots()[k]);
+      slots[i] = c;
+      store.setSettings({ penSlots: slots });
+      close();
+      store.setTool({ tool: 'pen', ...(store.tool.penStyle === 'highlighter' ? { penStyle: 'pen' as const } : {}), color: readableInk(c, store.page.bg) });
+      this.renderToolbar();
+    });
   }
 
   private toolbarKey(): string {
     const t = store.tool;
-    return JSON.stringify([store.settings.tbHidden, store.settings.tbShown, store.settings.hexItems, t.penStyle, t.color, t.hlColor, t.fillColor, t.tapeColor, isRecording(), store.index, store.doc.pages.length, store.settings.subject, this.subject.open]);
+    return JSON.stringify([store.settings.tbHidden, store.settings.tbShown, store.settings.hexItems, t.penStyle, t.color, t.hlColor, t.fillColor, t.tapeColor, isRecording(), store.index, store.doc.pages.length, store.settings.subject, this.subject.open, store.settings.penSlots, isDarkColor(store.page.bg)]);
   }
 
   /** Quick path: only mark the active tool and the slide switch (no markup rebuild, a few class changes). */
@@ -487,9 +515,22 @@ export class App {
     this.markReadOnly();
     const left = this.toolbar.querySelector('.tb-left') as HTMLElement;
     left.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === t.tool));
-    // 'unfold', not 'open': closing a menu takes 'open' off every toolbar button, and the pill folded shut with it
-    left.querySelector('.pen-pill')?.classList.toggle('unfold', t.tool === 'pen');
-    left.querySelector('.shape-pill')?.classList.toggle('unfold', t.tool === 'shape');
+    // 'unfold', not 'open': closing a menu takes 'open' off every toolbar button, and the pill folded shut with it.
+    // The toolbar half grows / shrinks by what the pills will be once their slide is done: the "Middle" bar is placed
+    // for that width now and glides there with them (it kept the old width: a gap, or the next buttons over the pill).
+    // (Measured before the change: on a lite board the pills open at once, with no slide.)
+    let grow = 0, L0 = 0;
+    for (const [sel, on] of [['.pen-pill', t.tool === 'pen'], ['.shape-pill', t.tool === 'shape']] as const) {
+      const pill = left.querySelector(sel);
+      if (!pill || pill.classList.contains('unfold') === on) continue;
+      const items = pill.querySelector('.pill-items') as HTMLElement;
+      L0 ||= left.offsetWidth;
+      const was = items.offsetWidth;
+      pill.classList.toggle('unfold', on);
+      const kids = [...items.children] as HTMLElement[];
+      grow += (on ? kids.reduce((a, k) => a + k.offsetWidth, 0) + 8 * (kids.length - 1) + 14 : 0) - was;
+    }
+    if (grow) this.placeMiddle(L0 + grow, true);
     left.querySelectorAll<HTMLElement>('.ps-btn').forEach((b) => b.classList.toggle('cur', b.dataset.qshape === t.shape));
     const sl = left.querySelector<HTMLElement>('[data-act=slide]');
     if (sl) {
@@ -523,7 +564,7 @@ export class App {
       ${show('readonly', `<button class="tb-btn tb-ro ${ro ? 'on' : ''}" data-act="readonly" title="Read only: look, slide and zoom; nothing on the page changes" aria-pressed="${ro}"><i class="tb-ro-pill" aria-hidden="true"></i>${icon('readonly', 22)}<span class="tb-ro-label">Read only</span></button><i class="tb-sep tb-ro-sep" aria-hidden="true"></i>`)}
       ${show('select', tool('select', 'select', 'Select'))}
       ${show('slide', `<button class="tb-btn tb-toggle ${t.slide ? 'on' : ''}" data-act="slide" title="Slide mode — move the board while you write" aria-pressed="${t.slide}">${icon('pan', 22)}</button>`)}
-      ${show('pen', `<span class="tb-pill pen-pill ${t.tool === 'pen' ? 'unfold' : ''}">${tool('pen', 'pk_' + t.penStyle, 'Pen', `<span class="swatch-dot" style="background:${dot}"></span>`)}<span class="pill-items pen-recents">${this.recentInk().map((c) => `<button class="pr-dot ${c === t.color ? 'cur' : ''}" data-ink="${c}" style="--c:${c}" title="Write in this colour" aria-label="Pen colour ${c}"></button>`).join('')}</span></span>`)}
+      ${show('pen', `<span class="tb-pill pen-pill ${t.tool === 'pen' ? 'unfold' : ''}">${tool('pen', 'pk_' + t.penStyle, 'Pen', `<span class="swatch-dot" style="background:${dot}"></span>`)}<span class="pill-items pen-recents">${this.penSlots().map((c, i) => `<button class="pr-dot ${c === t.color ? 'cur' : ''}" data-ink="${c}" data-slot="${i}" style="--c:${c}" title="Write in this colour (tap again to change it)" aria-label="Pen colour ${c}"></button>`).join('')}</span></span>`)}
       ${show('eraser', tool('eraser', 'eraser', 'Eraser'))}
       ${show('shape', `<span class="tb-pill shape-pill ${t.tool === 'shape' ? 'unfold' : ''}">${tool('shape', 'shapes', 'Shapes')}<span class="pill-items shape-quick">${QUICK_SHAPES.map(([k, n, svg]) => `<button class="ps-btn ${t.shape === k ? 'cur' : ''}" data-qshape="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${svg}</svg></button>`).join('')}</span></span>`)}
       ${show('fill', tool('fill', 'bucket', 'Fill colour', `<span class="swatch-dot" style="background:${t.fillColor === 'none' ? 'transparent' : t.fillColor}"></span>`))}
@@ -552,6 +593,7 @@ export class App {
     this.renderHex();
     this.updateUndo();
     this.markReadOnly();
+    this.placeMiddle();
     this.moveIndicator(left);
     this.syncA11y();
     if (this.popover) {
@@ -979,8 +1021,9 @@ export class App {
       this.closePopover();
       store.setTool({ tool: 'shape', shape: b.dataset.qshape as ShapeKind });
     } else if (b.dataset.ink) {
-      // one of the pen's recent colours: write in it at once
+      // one of the pen's three colour buttons: write in it at once; a tap on the one already in use changes its colour
       this.closePopover();
+      if (store.tool.tool === 'pen' && store.tool.color === b.dataset.ink && store.tool.penStyle !== 'highlighter') return this.pickSlot(b, Number(b.dataset.slot));
       store.setTool({ tool: 'pen', ...(store.tool.penStyle === 'highlighter' ? { penStyle: 'pen' as const } : {}), color: b.dataset.ink });
     } else if (b.dataset.pop) this.togglePopover(b.dataset.pop, b);
     else if (b.dataset.act) this.action(b.dataset.act);
@@ -2370,7 +2413,10 @@ export class App {
     // the pen's colours slid open / shut: the buttons after them moved, so the teal marker follows its button
     this.toolbar.addEventListener('transitionend', (e) => {
       const el = e.target as HTMLElement;
-      if (el.classList?.contains('pill-items') && e.propertyName === 'max-width') this.moveIndicator(this.toolbar.querySelector('.tb-left') as HTMLElement);
+      if (el.classList?.contains('pill-items') && e.propertyName === 'max-width') {
+        this.placeMiddle(); // exact width once the slide is done (no change when the guess was right)
+        this.moveIndicator(this.toolbar.querySelector('.tb-left') as HTMLElement);
+      }
     });
     this.toolbar.addEventListener('click', (e) => {
       const b = buttonOf(e);
@@ -2398,6 +2444,25 @@ export class App {
     const label = this.root.querySelector('.page-label') as HTMLElement | null;
     if (label) label.textContent = `${store.index + 1} / ${store.doc.pages.length}`;
   }
+
+  /** "Middle" on one line: centre the two halves again for the tool half's width `L` (now, or where a pill's slide
+   *  will end, then gliding there with it). Only when the width really changed; nothing else is measured or redrawn. */
+  private placeMiddle(L?: number, soft = false): void {
+    if (this.root.dataset.tbalign !== 'middle' || this.root.classList.contains('tb-stacked') || !this.root.hasAttribute('data-tbjoin')) return;
+    const left = this.toolbar.querySelector('.tb-left') as HTMLElement;
+    const right = this.toolbar.querySelector('.tb-right') as HTMLElement;
+    const w = L ?? left.offsetWidth, R = right.offsetWidth, k = ui();
+    const lx = Math.max(0, (window.innerWidth - (w + R) * k) / 2);
+    const to = `${lx}px`;
+    if (left.style.left === to && left.style.getPropertyValue('--tbj-w') === `${w + R}px`) return;
+    clearTimeout(this.slideT);
+    this.root.classList.toggle('tb-sliding', soft);
+    if (soft) this.slideT = window.setTimeout(() => this.root.classList.remove('tb-sliding'), 320);
+    left.style.left = to;
+    right.style.left = `${lx + w * k}px`;
+    left.style.setProperty('--tbj-w', `${w + R}px`);
+  }
+  private slideT = 0;
 
   /** "Middle" on one line: ONE background is drawn behind both halves (the left half's ::before, as wide as both), so
    *  no seam or colour step shows where they meet (an iPad drew the two scaled backgrounds side by side with a hairline). */

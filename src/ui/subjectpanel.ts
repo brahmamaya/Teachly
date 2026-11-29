@@ -458,8 +458,8 @@ export class SubjectPanel {
     const scroll = (el.querySelector('.sp-body') as HTMLElement | null)?.scrollTop ?? 0;
     el.innerHTML = `
       <header class="sp-head">
+        <button class="icon-btn small sp-back" data-sp="change" aria-label="Back to the chapters" title="Change chapter">${icon('prev', 20)}</button>
         <div class="sp-title"><b>${esc(subject)} · ${esc(ch.short)}</b><small>${esc(cls?.name ?? '')} · ${esc(ch.name)}</small></div>
-        <button class="icon-btn small" data-sp="change" aria-label="Change subject" title="Change subject">${icon('settings', 18)}</button>
         <button class="icon-btn small" data-sp="close" aria-label="Close">${icon('close', 20)}</button>
       </header>
       <p class="sp-hint">Tap a piece to put it on the board, or drag it where you want it. Double-tap a label to change it.</p>
@@ -506,7 +506,11 @@ export class SubjectPanel {
     el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sp]');
       if (b?.dataset.sp === 'close') this.closeSheet();
-      if (b?.dataset.sp === 'change') this.openPicker();
+      if (b?.dataset.sp === 'change') {
+        // Back: the chapter list of this class, to pick another chapter
+        this.closeSheet();
+        this.openPicker(true);
+      }
       if (b?.dataset.sp === 'hide') this.toggle();
       if (b?.dataset.sp === 'more') this.sheet ? this.closeSheet() : this.openSheet();
     });
@@ -596,7 +600,7 @@ export class SubjectPanel {
   }
 
   /** Physics > Class > Chapter, one step at a time. */
-  openPicker(): void {
+  openPicker(atChapters = false): void {
     this.picker?.remove();
     const box = document.createElement('div');
     box.className = 'subj-picker';
@@ -606,6 +610,9 @@ export class SubjectPanel {
     this.picker = box;
     // straight to the classes of Physics (the subject step and "No subject" are gone: the menu button turns it off)
     let step: { k: 'class'; s: string } | { k: 'chapter'; s: string; c: string } = { k: 'class', s: 'physics' };
+    const now = chapterById(store.settings.subject);
+    const nowCls = now && now.subject.classes.find((c) => c.chapters.includes(now.chapter));
+    if (atChapters && now && nowCls) step = { k: 'chapter', s: now.subject.id, c: nowCls.id };
     const current = store.settings.subject;
     const close = () => {
       document.removeEventListener('pointerdown', away, true);

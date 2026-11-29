@@ -24,7 +24,8 @@ export interface Settings {
   /** Show the little colour and thickness bar next to the toolbar while a pen or shape is chosen (Edit toolbar). Off unless chosen. */
   quickBar?: boolean;
   /** The pen's last three colours, newest first (shown beside the pen button while the pen is chosen). */
-  recentInk?: string[];
+  /** The pen's three colour buttons on the toolbar, chosen by the teacher (not the last used ones). */
+  penSlots?: string[];
   /** Draw the line a little ahead of the pen using the browser's predicted points (less trailing on slow boards). Off unless chosen. */
   inkPredict?: boolean;
   /** A quick scribble over writing erases it. */
@@ -492,16 +493,6 @@ export class Store {
     Object.assign(this.tool, patch);
     if (patch.color !== undefined && this.tool.penStyle !== 'highlighter') {
       this.tool.penColors = { ...this.tool.penColors, [this.tool.penStyle]: patch.color };
-      // remembered quietly (no settings event: the toolbar is redrawn for the new colour anyway)
-      const recent = [patch.color, ...(this.settings.recentInk ?? []).filter((c) => c !== patch.color)].slice(0, 3);
-      if (recent.join() !== (this.settings.recentInk ?? []).join()) {
-        this.settings.recentInk = recent;
-        try {
-          localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
-        } catch {
-          /* ignore */
-        }
-      }
     }
     this.emit('tool');
   }
