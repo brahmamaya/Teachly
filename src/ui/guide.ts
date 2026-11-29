@@ -25,7 +25,7 @@ const GUIDE: Section[] = [
     items: [
       { name: 'Toolbar', keys: 'bar buttons bottom top', what: 'All your tools sit in the bar at the edge of the screen.', steps: ['Tap a tool to use it.', 'Tap the same tool again to see its options.'], tip: 'Hide buttons you never use: Menu ▸ Edit toolbar. You can also move the bar to the top.' },
       { name: 'Notebooks', keys: 'library folder cover favourite trash', what: 'Every topic lives in a notebook, like a real copy.', steps: ['Menu ▸ Notebooks.', 'Tap New, give it a name and pick a cover.', 'Star a notebook to keep it in Favourites; make folders for each subject or class.'], tip: 'One notebook per chapter keeps a whole year easy to find. Deleted notebooks wait in Trash until you empty it.' },
-      { name: 'Saving', keys: 'autosave saved backup', what: 'Physica Notes saves by itself while you work. Nothing leaves your device.', steps: ['Just write: the small “Saved” sign shows it is done.'], tip: 'For a backup, Menu ▸ Save notebook makes a file you can keep anywhere and open later with Open file.' },
+      { name: 'Saving', keys: 'autosave saved backup', what: 'Physica Notes saves by itself while you work. Nothing leaves your device.', steps: ['Just write: the small “Saved” sign shows it is done.'], tip: 'Menu ▸ Backup all makes one file with every notebook; Open file (or Restore a backup in My notebooks) brings them all back, even after the app was removed. The Android app also keeps that file up to date by itself in Downloads / Physica Notes.' },
     ],
   },
   {
@@ -120,7 +120,7 @@ const GUIDE: Section[] = [
     items: [
       { name: 'Edit toolbar', keys: 'customise buttons top bottom hexagon', what: 'Choose which buttons show, and where the bar sits.', steps: ['Menu ▸ Edit toolbar.'], tip: 'Put your six favourite tools on the floating hexagon to reach them anywhere.' },
       { name: 'Large buttons', keys: 'big board fingers', what: 'Bigger buttons for classroom boards.', steps: ['Menu ▸ Settings ▸ Large buttons.'], tip: 'Easier to hit from a step away from the board.' },
-      { name: 'Your privacy', keys: 'privacy data safe', what: 'No account, no tracking. Everything stays on your device.', steps: ['Menu ▸ Privacy to read the full policy.'], tip: 'Clearing the app’s data or uninstalling removes your notebooks, so keep backups.' },
+      { name: 'Your privacy', keys: 'privacy data safe', what: 'No account, no tracking. Everything stays on your device.', steps: ['Menu ▸ Privacy to read the full policy.'], tip: 'Clearing the app’s data or uninstalling removes the notebooks inside the app: keep a backup (Menu ▸ Backup all).' },
     ],
   },
 ];

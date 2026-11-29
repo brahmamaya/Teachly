@@ -1338,7 +1338,7 @@ export class App {
         // Compact: board colour + pattern sketches, actions as icon tiles,
         // switches tucked under Settings, legal links small at the bottom.
         // each action in its own colour: the icon sits in a soft tile of that colour (clear at a glance, no clutter)
-        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', 'share-app': '#818cf8', tbedit: '#2dd4bf', install: '#2dd4bf' };
+        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf' };
         const tile = (act: string, ic: string, label: string, extra = '') => `<button class="mt-tile" data-act="${act}" title="${label}" style="--c:${TILE_C[act] ?? '#94a3b8'}"><i class="mt-ic">${icon(ic, 22)}</i><span>${label}</span>${extra}</button>`;
         const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
         pop.className = 'popover pop-menu';
@@ -1354,6 +1354,7 @@ export class App {
             ${tile('new', 'new', 'New')}
             ${tile('save', 'save', 'Save notebook')}
             ${tile('open', 'open', 'Open file')}
+            ${tile('backup', 'download', 'Backup all')}
             ${tile('open-pdf', 'pdf', 'PDF')}
             ${tile('open-pptx', 'slides', 'PowerPoint')}
             ${tile('export', 'download', 'Save PDF')}
@@ -1807,6 +1808,15 @@ export class App {
       case 'open':
         void openFile();
         return;
+      case 'backup':
+        // Every notebook in one file (keep it safe: opening it later brings everything back, even after an uninstall).
+        void this.withProgress('Making backup', async () => {
+          await saveNow();
+          const { backupNow } = await import('../io/backup');
+          const n = await backupNow();
+          toast(n ? `Backup of ${n} notebook${n === 1 ? '' : 's'} made. Keep the file safe: Open file brings everything back.` : 'No notebooks to back up yet', 5000);
+        });
+        return;
       case 'save':
         // Name it (and pick a folder): kept in My notebooks on this device.
         void saveNotebookDialog(this.root);
@@ -1855,7 +1865,7 @@ export class App {
     let opened = false;
     for (const f of files) {
       const name = f.name.replace(/\.\w+$/, '') || 'Notebook';
-      const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : /\.pptx?$/i.test(f.name) ? 'pptx' : /\.(teachly|json)$/i.test(f.name) ? 'nb' : '';
+      const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : /\.pptx?$/i.test(f.name) ? 'pptx' : /\.(teachly|json|pnbackup)$/i.test(f.name) ? 'nb' : '';
       if (!kind) {
         toast(`"${f.name}" cannot be opened here (PDF, pictures, PowerPoint and Physica Notes files can)`, 4500);
         continue;

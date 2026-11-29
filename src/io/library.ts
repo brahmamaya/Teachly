@@ -411,6 +411,16 @@ export async function renameFolder(id: string, name: string): Promise<void> {
   });
 }
 
+/** Add folders (from a backup) that are not here yet, keeping their ids so notebooks find them again. */
+export async function mergeFolders(add: Folder[]): Promise<void> {
+  return serial(async () => {
+    const all = (await get<Folder[]>(FOLDERS)) ?? [];
+    const ids = new Set(all.map((f) => f.id));
+    const extra = add.filter((f) => f && typeof f.id === 'string' && typeof f.name === 'string' && !ids.has(f.id));
+    if (extra.length) await put([[FOLDERS, [...all, ...extra]]]);
+  });
+}
+
 /** Remove a folder. Its notebooks are kept: they go back to My notebooks. */
 export async function deleteFolder(id: string): Promise<void> {
   return serial(async () => {

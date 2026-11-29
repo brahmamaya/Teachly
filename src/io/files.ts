@@ -40,6 +40,8 @@ interface AndroidBridge {
   saveBegin?(name: string, mime: string): string;
   saveChunk?(id: string, base64: string): boolean;
   saveEnd?(id: string): void;
+  /** App version 3+: write the pieces into the one backup file in Downloads/Physica Notes, silently (true = done). */
+  backupEnd?(id: string): boolean;
 }
 
 /** One piece of a file as base64 (no data: prefix). */
@@ -53,7 +55,7 @@ function base64Of(blob: Blob): Promise<string> {
 }
 
 /** Android app: send a big file in 3 MB pieces, one after another, letting the screen breathe between them. */
-async function saveInPieces(app: AndroidBridge, blob: Blob, name: string, mime: string): Promise<boolean> {
+export async function saveInPieces(app: AndroidBridge, blob: Blob, name: string, mime: string, quiet = false): Promise<boolean> {
   const id = app.saveBegin?.(name, mime);
   if (!id) return false;
   const PIECE = 3 * 1024 * 1024;
@@ -61,6 +63,7 @@ async function saveInPieces(app: AndroidBridge, blob: Blob, name: string, mime: 
     if (!app.saveChunk!(id, await base64Of(blob.slice(at, at + PIECE)))) return false;
     await new Promise((r) => setTimeout(r, 0));
   }
+  if (quiet) return app.backupEnd!(id);
   app.saveEnd!(id);
   return true;
 }
@@ -349,10 +352,17 @@ export async function saveFile(): Promise<void> {
 
 export async function openFile(file?: File): Promise<void> {
   // iPad / iPhone do not know the .teachly type and would grey the file out.
-  file ??= (await pickFiles(isAppleTouch() ? '' : '.teachly,.json,application/json'))[0];
+  file ??= (await pickFiles(isAppleTouch() ? '' : '.teachly,.pnbackup,.json,application/json,application/octet-stream'))[0];
   if (!file) return;
   try {
     const raw = JSON.parse(await file.text()) as Doc;
+    // A backup of all notebooks: bring back every one that is not on this device yet.
+    const bk = await import('./backup');
+    if (bk.isBackup(raw)) {
+      const { added, kept } = await bk.restoreBackup(raw);
+      toast(added ? `${added} notebook${added === 1 ? '' : 's'} brought back${kept ? ` (${kept} already here)` : ''}. They are in My notebooks.` : 'Every notebook in this backup is already here', 5000);
+      return;
+    }
     if (!Array.isArray(raw.pages)) throw new Error('Not a Physica Notes file');
     // A file made by an older version is brought up to the current format the same safe way.
     const { doc } = migrateDoc({ ...raw, pages: raw.pages.length ? raw.pages : [newPage()] });

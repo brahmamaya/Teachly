@@ -52,6 +52,10 @@ if (splash) {
   );
 }
 (window as unknown as { teachly: App }).teachly = app;
+// Android app: the daily backup file in Downloads/Physica Notes (kept when the app is removed); only when the board
+// has been quiet for a while, never while the teacher writes.
+if ('TeachlyAndroid' in window)
+  window.setTimeout(() => void import('./io/backup').then((m) => m.startAutoBackup(() => !app.board.busyInput && performance.now() - app.board.lastInput > 20000)), 20000);
 // A small handle for the browser checks in e2e/ (they must see the app's own objects, not new copies).
 (window as unknown as { __teachly: object }).__teachly = { store, autosave, library, page, showUpdatePill, pictures: imageCacheSize };
 
