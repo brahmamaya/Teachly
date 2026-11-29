@@ -18,9 +18,16 @@ export function toggleSpotlight(host: HTMLElement): void {
   }
   const el = document.createElement('div');
   el.className = 'spotlight';
-  el.innerHTML = `<canvas></canvas><div class="focus-bar"><button class="chip" data-s="circle">● Circle</button><button class="chip" data-s="rect">■ Rectangle</button><input type="range" min="0.4" max="0.97" step="0.01" value="0.86" title="Darkness"><button class="icon-btn small" data-a="close" title="Close">${icon('close', 18)}</button></div>`;
+  el.innerHTML = `<canvas></canvas><div class="focus-bar"><button class="chip" data-s="circle">● Circle</button><button class="chip" data-s="rect">■ Rectangle</button><input type="range" min="0.4" max="0.97" step="0.01" value="0.86" title="Darkness"><button class="focus-close" data-a="close" title="Close spotlight" aria-label="Close spotlight">${icon('close', 16)}<span>Close</span></button></div>`;
   host.appendChild(el);
   spotlight = el;
+  // Esc closes it too
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    if (spotlight === el) toggleSpotlight(host);
+    window.removeEventListener('keydown', onKey);
+  };
+  window.addEventListener('keydown', onKey);
   const c = el.querySelector('canvas')!;
   const ctx = c.getContext('2d')!;
   const range = el.querySelector('input') as HTMLInputElement;
@@ -36,7 +43,7 @@ export function toggleSpotlight(host: HTMLElement): void {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = `rgba(2,6,23,${range.value})`;
+    ctx.fillStyle = `rgba(1,20,18,${range.value})`;
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'destination-out';
     ctx.beginPath();
@@ -44,7 +51,7 @@ export function toggleSpotlight(host: HTMLElement): void {
     else ctx.roundRect(cx - rw / 2, cy - rh / 2, rw, rh, 16);
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.strokeStyle = 'rgba(94,234,212,0.85)';
     ctx.lineWidth = 3;
     ctx.stroke();
     // Resize handle
@@ -54,6 +61,9 @@ export function toggleSpotlight(host: HTMLElement): void {
     ctx.arc(hx, hy, 12, 0, Math.PI * 2);
     ctx.fillStyle = '#fff';
     ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#14b8a6';
+    ctx.stroke();
     return [hx, hy];
   };
   let handle = draw();
