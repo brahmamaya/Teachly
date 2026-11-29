@@ -24,7 +24,6 @@ import { nameControls, syncToolbarState } from './a11y';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { SubjectPanel } from './subjectpanel';
-import { setTone } from './tone';
 import { blockInfo, nearest, seat, surfaces } from '../subjects/snap';
 import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
@@ -342,7 +341,7 @@ export class App {
     this.grid = new PagesGrid(root, () => this.renderToolbar());
     this.pages = new PagesPanel(root, () => { this.renderToolbar(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
-    this.library = new Library(root, (files, step) => this.importAsNotebooks(files, step));
+    this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
@@ -1852,10 +1851,9 @@ export class App {
    * shape (an A4 PDF makes A4 pages); slides open as a notebook too; a Physica Notes file opens as it was saved.
    * The last one stays open behind My notebooks. False if nothing could be opened.
    */
-  /** Each file becomes its own notebook. step (from My notebooks) shows the progress on the file's card, not a toast. */
-  async importAsNotebooks(files: File[], step?: (i: number, done: number, total: number) => void): Promise<boolean> {
+  async importAsNotebooks(files: File[]): Promise<boolean> {
     let opened = false;
-    for (const [i, f] of files.entries()) {
+    for (const f of files) {
       const name = f.name.replace(/\.\w+$/, '') || 'Notebook';
       const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : /\.pptx?$/i.test(f.name) ? 'pptx' : /\.(teachly|json)$/i.test(f.name) ? 'nb' : '';
       if (!kind) {
@@ -1866,13 +1864,12 @@ export class App {
       if (kind === 'nb') await openFile(f);
       else {
         store.loadDoc(await saveNotebook(blankNotebook(name, '#ffffff')));
-        if (kind === 'pdf') await this.withProgress(`Opening ${name}`, (p) => importPdf(this.board, f, p, undefined, true), step && ((d, t) => step(i, d, t)));
+        if (kind === 'pdf') await this.withProgress(`Opening ${name}`, (p) => importPdf(this.board, f, p, undefined, true));
         else if (kind === 'img') await importImagePage(this.board, f);
         else await this.openSlides(f);
       }
       await saveNow();
       opened = true;
-      step?.(i, -1, 0);
     }
     return opened;
   }
@@ -1914,14 +1911,13 @@ export class App {
     return this.withProgress('Opening PDF', (p) => importPdf(this.board, f, p, at));
   }
 
-  /** Runs fn with a progress toast, or with quiet (a card shows the progress) instead of the toast. */
-  private async withProgress(label: string, fn: (p: (d: number, t: number) => void) => Promise<void>, quiet?: (d: number, t: number) => void): Promise<void> {
+  private async withProgress(label: string, fn: (p: (d: number, t: number) => void) => Promise<void>): Promise<void> {
     const el = document.createElement('div');
     el.className = 'progress-toast';
     el.textContent = `${label}…`;
-    if (!quiet) this.root.appendChild(el);
+    this.root.appendChild(el);
     try {
-      await fn(quiet ?? ((d, t) => (el.textContent = `${label}… ${d}/${t}`)));
+      await fn((d, t) => (el.textContent = `${label}… ${d}/${t}`));
     } catch (e) {
       // Physica Notes was updated while this page stayed open: the part that opens
       // PDF / PowerPoint / files is a newer file now. Save, reload once (the
@@ -2432,17 +2428,19 @@ export class App {
     // moving under the bar only when the bar reaches that corner.
     let barBottom = 0;
     if (pos === 'top' && !free && (!roLayout || this.root.classList.contains('ro-keep'))) {
-      // The bar sits just below the status bar, never in its row: iPadOS lays a blurred shade over that row.
-      this.root.removeAttribute('data-tbflush');
+      // The bar touches the top edge when it stays clear of the status bar's
+      // time (left) and battery (right) on iPad / iPhone; otherwise it sits
+      // just below the status bar.
+      const W = window.innerWidth, clear = 190;
+      const clearOfStatus = mid && !stacked && left.getBoundingClientRect().left >= clear && W - right.getBoundingClientRect().right >= clear;
+      this.root.toggleAttribute('data-tbflush', clearOfStatus);
       for (const bar of [left, right]) barBottom = Math.max(barBottom, bar.getBoundingClientRect().bottom);
       const corner = this.root.querySelector('.corner') as HTMLElement | null;
       const cw = (corner?.offsetWidth ?? 120) * ui() + 24;
       const reaches = Math.max(left.getBoundingClientRect().right, right.getBoundingClientRect().right) > window.innerWidth - cw;
       this.root.style.setProperty('--corner-top', reaches ? `${Math.round(barBottom + 6)}px` : '');
       this.root.style.setProperty('--bar-end', `${Math.round(barBottom)}px`);
-      // the board itself starts below the status bar (CSS), so the clip is measured from its own top
-      const boardTop = this.root.querySelector('.board')?.getBoundingClientRect().top ?? 0;
-      this.root.style.setProperty('--board-top', `${Math.max(0, Math.round(barBottom - boardTop))}px`);
+      this.root.style.setProperty('--board-top', `${Math.round(barBottom)}px`);
     } else {
       this.root.removeAttribute('data-tbflush');
       this.root.style.removeProperty('--corner-top');
@@ -2485,9 +2483,7 @@ export class App {
 
   /** Logo and clock switch to light text on green / black boards. */
   private updateBoardTone(): void {
-    const bg = store.page.bg;
-    this.root.dataset.board = isDarkColor(bg) ? 'dark' : 'light';
-    setTone('board', bg); // the colour behind the app and the iPad status bar matches the board
+    this.root.dataset.board = isDarkColor(store.page.bg) ? 'dark' : 'light';
   }
 
   /** On another page or at start: a white pen on a white page (or black on black) would write "nothing", so it switches. */
