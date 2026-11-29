@@ -11,7 +11,7 @@ const { check, finish } = require('./lib.cjs');
   await p.goto(process.env.URL || 'http://localhost:5173/');
   await p.waitForTimeout(1800);
   const ids = await p.evaluate(async () => (await import('/src/subjects/nlm.ts')).NLM_COMPONENTS.map((c) => c.id));
-  const keep = ['ground', 'wall', 'ceil', 'rope', 'b1', 'b2', 'bb', 'b12', 'cart', 'elev', 'sp', 'spu', 'spw', 'spv', 'sp2', 'p0', 'pw', 'atw', 'tab', 'ptwo', 'w30', 'mk', 'mkr', 'mkp', 'mkb'];
+  const keep = ['ground', 'wall', 'ceil', 'rope', 'b1', 'b2', 'bb', 'b12', 'cart', 'elev', 'sp', 'spu', 'spw', 'spv', 'sp2', 'p0', 'pw', 'atw', 'tab', 'ptwo', 'w30', 'mk'];
   check('the catalogue has exactly the kept pieces (plus the elevator)', ids.length === keep.length && keep.every((k) => ids.includes(k)), ids.join(','));
   for (const id of ['ptwo', 'atw', 'tab']) {
     const r = await p.evaluate(async (id) => {
