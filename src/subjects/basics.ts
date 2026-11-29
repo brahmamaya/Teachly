@@ -1,5 +1,5 @@
 import type { El, PathEl } from '../types';
-import { C, arcPts, block, circle, dot, ellipse, line, makeAdder, poly, rect, spring, support, text, vec, type Comp, type O, type P } from './kit';
+import { C, arcPts, ball, block, circle, dot, ellipse, line, makeAdder, poly, rect, spring, support, text, vec, type Comp, type O, type P } from './kit';
 
 // A few basic pieces for every Physics chapter (Class 11 and 12): only what a teacher needs to build the usual
 // diagrams of that chapter by hand. Each piece is plain lines, shapes and text (see kit.ts), so it can be moved,
@@ -25,7 +25,7 @@ const axes = (xn: string, yn: string, ink: string, w = 260, h = 200): El[] => [
   text('O', -20, 20, ink, 26),
 ];
 /** A charge: a coloured ball with + or −. */
-const charge = (cx: number, cy: number, plus: boolean, r = 26): El[] => [circle(cx, cy, r, { fill: plus ? C.red : C.blue, color: plus ? C.red : C.blue, size: 2 }, '#fff'), text(plus ? '+' : '−', cx, cy - 2, '#ffffff', r * 1.5)];
+const charge = (cx: number, cy: number, plus: boolean, r = 26): El[] => [...ball(cx, cy, r, plus ? C.red : C.blue, '#fff'), text(plus ? '+' : '−', cx, cy - 2, '#ffffff', r * 1.5)];
 /** A dashed line. */
 const dash = (x1: number, y1: number, x2: number, y2: number, ink: string, size = 3): PathEl => line(x1, y1, x2, y2, { size, dash: true }, ink);
 /** A round meter (A, V, G) with its two leads. */
@@ -142,7 +142,7 @@ export const STRAIGHT = chapter((add) => {
     circle(-60, 24, 22, { fill: C.pulley, size: 4 }, k),
     circle(60, 24, 22, { fill: C.pulley, size: 4 }, k),
   ]);
-  add('ball', 'Ball', (k) => [circle(0, 0, 30, { fill: C.blue, size: 3 }, k)]);
+  add('ball', 'Ball', (k) => [...ball(0, 0, 30, C.blue, k)]);
   add('v', 'Velocity v', (k) => vec(-90, 0, 90, 0, C.teal, 'v', 0, -34, k));
   add('a', 'Acceleration a', (k) => vec(-90, 0, 90, 0, C.pink, 'a', 0, -34, k));
 });
@@ -161,7 +161,7 @@ export const PLANE = chapter((add) => {
     return [
       ...support(-280, 0, 280, 0, 1, k),
       poly(pts, { size: 3, dash: true }, k, false),
-      circle(-240, -18, 16, { fill: C.blue, size: 2 }, k),
+      ...ball(-240, -18, 16, C.blue, k),
       ...vec(-240, -18, -160, -120, C.teal, 'u', -28, -10, k),
       text('θ', -192, -34, k, 28),
       dash(0, -220, 0, 0, k),
@@ -170,7 +170,7 @@ export const PLANE = chapter((add) => {
       text('R', 0, 72, k, 30),
     ];
   });
-  add('circ', 'Circular path', (k) => [circle(0, 0, 150, { size: 3, dash: true }, k), dot(0, 0, 6, k, k), line(0, 0, 150, 0, { size: 3 }, k), text('r', 75, -24, k, 30), circle(150, 0, 18, { fill: C.blue, size: 2 }, k), ...vec(150, -20, 150, -130, C.teal, 'v', 32, 0, k), ...vec(128, 24, 60, 24, C.pink, 'a', 0, 28, k)]);
+  add('circ', 'Circular path', (k) => [circle(0, 0, 150, { size: 3, dash: true }, k), dot(0, 0, 6, k, k), line(0, 0, 150, 0, { size: 3 }, k), text('r', 75, -24, k, 30), ...ball(150, 0, 18, C.blue, k), ...vec(150, -20, 150, -130, C.teal, 'v', 32, 0, k), ...vec(128, 24, 60, 24, C.pink, 'a', 0, 28, k)]);
   add('river', 'River (two banks)', (k) => [...support(-260, -120, 260, -120, -1, k), ...support(-260, 120, 260, 120, 1, k), ...vec(-60, 0, 60, 0, C.blue, 'vᵣ', 0, -30, k)]);
 });
 
@@ -180,9 +180,9 @@ export const WORK = chapter((add) => {
   add('spring', 'Spring', (k) => [spring(-120, 0, 120, 0, 8, 22, {}, k)]);
   add('track', 'Curved track (height h)', (k) => {
     const pts: P[] = Array.from({ length: 41 }, (_, i): P => { const x = -260 + i * 13; return [x, -160 * Math.exp(-(((x + 120) / 90) ** 2)) - 60 * Math.exp(-(((x - 140) / 70) ** 2))]; });
-    return [poly(pts, { size: 5, surf: true }, k, false), circle(-120, -184, 22, { fill: C.blue, size: 2 }, k), ...vec(-180, 0, -180, -160, k, 'h', -26, 0, k)];
+    return [poly(pts, { size: 5, surf: true }, k, false), ...ball(-120, -184, 22, C.blue, k), ...vec(-180, 0, -180, -160, k, 'h', -26, 0, k)];
   });
-  add('vcirc', 'Vertical circle (string + ball)', (k) => [circle(0, 0, 150, { size: 3, dash: true }, k), dot(0, 0, 7, k, k), line(0, 0, 0, 150, { color: C.orange, size: 4 }, k), circle(0, 150, 20, { fill: C.blue, size: 2 }, k), ...vec(20, 150, 120, 150, C.teal, 'u', 0, 28, k)]);
+  add('vcirc', 'Vertical circle (string + ball)', (k) => [circle(0, 0, 150, { size: 3, dash: true }, k), dot(0, 0, 7, k, k), line(0, 0, 0, 150, { color: C.orange, size: 4 }, k), ...ball(0, 150, 20, C.blue, k), ...vec(20, 150, 120, 150, C.teal, 'u', 0, 28, k)]);
 });
 
 export const ROTATION = chapter((add) => {
@@ -195,10 +195,10 @@ export const ROTATION = chapter((add) => {
 });
 
 export const GRAVITY = chapter((add) => {
-  add('earth', 'Earth (planet)', (k) => [circle(0, 0, 110, { fill: C.blue, size: 3 }, k), text('M', 0, 0, '#ffffff', 40)]);
-  add('orbit', 'Satellite in orbit', (k) => [circle(0, 0, 70, { fill: C.blue, size: 3 }, k), circle(0, 0, 190, { size: 3, dash: true }, k), line(0, 0, 134, -134, { size: 2.5 }, k), text('r', 60, -80, k, 28), rect(122, -146, 24, 24, { fill: C.grey, size: 3 }, k), ...vec(146, -122, 220, -50, C.teal, 'v', 26, -10, k)]);
-  add('two', 'Two masses at distance r', (k) => [circle(-160, 0, 40, { fill: C.block1, size: 3 }, k), text('m₁', -160, 0, C.onBlock, 30), circle(160, 0, 30, { fill: C.block2, size: 3 }, k), text('m₂', 160, 0, C.onBlock, 26), line(-120, 70, 130, 70, { size: 3, arrow: 2 }, k), text('r', 0, 96, k, 28)]);
-  add('ellipse', 'Elliptical orbit with the Sun', (k) => [ellipse(0, 0, 240, 150, { size: 3, dash: true }, k), circle(-120, 0, 34, { fill: C.orange, size: 2 }, k), circle(240, 0, 16, { fill: C.blue, size: 2 }, k)]);
+  add('earth', 'Earth (planet)', (k) => [...ball(0, 0, 110, C.blue, k), text('M', 0, 0, '#ffffff', 40)]);
+  add('orbit', 'Satellite in orbit', (k) => [...ball(0, 0, 70, C.blue, k), circle(0, 0, 190, { size: 3, dash: true }, k), line(0, 0, 134, -134, { size: 2.5 }, k), text('r', 60, -80, k, 28), rect(122, -146, 24, 24, { fill: C.grey, size: 3 }, k), ...vec(146, -122, 220, -50, C.teal, 'v', 26, -10, k)]);
+  add('two', 'Two masses at distance r', (k) => [...ball(-160, 0, 40, C.block1, k), text('m₁', -160, 0, C.onBlock, 30), ...ball(160, 0, 30, C.block2, k), text('m₂', 160, 0, C.onBlock, 26), line(-120, 70, 130, 70, { size: 3, arrow: 2 }, k), text('r', 0, 96, k, 28)]);
+  add('ellipse', 'Elliptical orbit with the Sun', (k) => [ellipse(0, 0, 240, 150, { size: 3, dash: true }, k), ...ball(-120, 0, 34, C.orange, k), ...ball(240, 0, 16, C.blue, k)]);
 });
 
 export const SOLIDS = chapter((add) => {
@@ -258,7 +258,7 @@ export const KINETIC = chapter((add) => {
 });
 
 export const SHM = chapter((add) => {
-  add('pend', 'Simple pendulum', (k) => [...support(-80, -200, 80, -200, -1, k), dash(0, -200, 0, 60, k), line(0, -200, 100, 40, { color: C.orange, size: 4 }, k), circle(100, 40, 24, { fill: C.blue, size: 3 }, k), text('θ', 22, -130, k, 26), text('L', 70, -90, k, 28)]);
+  add('pend', 'Simple pendulum', (k) => [...support(-80, -200, 80, -200, -1, k), dash(0, -200, 0, 60, k), line(0, -200, 100, 40, { color: C.orange, size: 4 }, k), ...ball(100, 40, 24, C.blue, k), text('θ', 22, -130, k, 26), text('L', 70, -90, k, 28)]);
   add('sblock', 'Spring and block', (k) => [...support(-250, -60, -250, 90, -1, k), ...support(-250, 45, 260, 45, 1, k).slice(0, 1), spring(-250, 0, -80, 0, 7, 20, {}, k), ...block(0, 0, 160, 90, 'm', C.block1, k), text('k', -165, -40, k, 32)]);
   add('hang', 'Hanging spring with mass', (k) => [...support(-80, -170, 80, -170, -1, k), spring(0, -170, 0, 0, 8, 20, {}, k), ...block(0, 50, 130, 100, 'm', C.block1, k)]);
   add('xt', 'Displacement – time (sine)', (k) => [...axes('t', 'x', k, 300, 120), line(0, 0, 0, 110, { size: 4 }, k), sine(0, 280, 0, 80, 1.5, { color: C.red, size: 4 }, k)]);
@@ -398,7 +398,7 @@ export const WAVE_OPTICS = chapter((add) => {
 export const DUAL = chapter((add) => {
   add('photon', 'Photon (hν)', (k) => [poly(Array.from({ length: 41 }, (_, i): P => [-140 + i * 6, Math.sin(i / 2.2) * 14]), { color: C.orange, size: 4 }, k, false), line(100, 0, 150, 0, { color: C.orange, size: 4, arrow: 1 }, k), text('hν', 0, -40, C.orange, 30)]);
   add('metal', 'Metal surface', (k) => [rect(-180, 0, 360, 40, { fill: C.grey, size: 3 }, k)]);
-  add('e', 'Electron (e⁻)', (k) => [circle(0, 0, 18, { fill: C.blue, size: 2 }, k), text('e⁻', 34, -20, C.blue, 26)]);
+  add('e', 'Electron (e⁻)', (k) => [...ball(0, 0, 18, C.blue, k), text('e⁻', 34, -20, C.blue, 26)]);
   add('tube', 'Photoelectric tube', (k) => [
     ellipse(0, 0, 220, 110, { size: 4 }, k),
     rect(-150, -60, 20, 120, { fill: C.grey, size: 3 }, k),
@@ -413,17 +413,17 @@ export const DUAL = chapter((add) => {
 export const ATOMS = chapter((add) => {
   add('bohr', 'Bohr atom (orbits)', (k) => [dot(0, 0, 18, C.red, k), ...[60, 110, 160].map((r) => circle(0, 0, r, { size: 3, dash: true }, k)), dot(110, 0, 9, C.blue, k), text('n=1', 0, -76, k, 26), text('n=2', 0, -126, k, 26), text('n=3', 0, -176, k, 26)]);
   add('levels', 'Energy levels', (k) => [...[[160, 'n=1'], [40, 'n=2'], [-40, 'n=3'], [-90, 'n=4']].flatMap(([y, n]) => [line(-150, y as number, 150, y as number, { size: 4 }, k), text(n as string, 200, y as number, k, 28)]), line(-60, -40, -60, 160, { color: C.orange, size: 3, arrow: 1 }, k)]);
-  add('e', 'Electron (e⁻)', (k) => [circle(0, 0, 18, { fill: C.blue, size: 2 }, k), text('e⁻', 34, -20, C.blue, 26)]);
+  add('e', 'Electron (e⁻)', (k) => [...ball(0, 0, 18, C.blue, k), text('e⁻', 34, -20, C.blue, 26)]);
   add('photon', 'Photon (hν)', (k) => [poly(Array.from({ length: 41 }, (_, i): P => [-140 + i * 6, Math.sin(i / 2.2) * 14]), { color: C.orange, size: 4 }, k, false), line(100, 0, 150, 0, { color: C.orange, size: 4, arrow: 1 }, k), text('hν', 0, -40, C.orange, 30)]);
 });
 
 export const NUCLEI = chapter((add) => {
   add('nucleus', 'Nucleus', (k) => {
     const at: P[] = [[0, 0], [-26, -10], [24, -14], [-10, 24], [18, 22], [-34, 18], [34, 8], [4, -34], [-20, -36], [28, -38]];
-    return at.map(([x, y], i) => circle(x, y, 17, { fill: i % 2 ? C.grey : C.red, size: 2 }, k));
+    return at.flatMap(([x, y], i) => ball(x, y, 17, i % 2 ? C.grey : C.red, k));
   });
-  add('p', 'Proton', (k) => [circle(0, 0, 20, { fill: C.red, size: 2 }, k), text('p', 0, 0, '#ffffff', 28)]);
-  add('n', 'Neutron', (k) => [circle(0, 0, 20, { fill: C.grey, size: 2 }, k), text('n', 0, 0, C.onBlock, 28)]);
+  add('p', 'Proton', (k) => [...ball(0, 0, 20, C.red, k), text('p', 0, 0, '#ffffff', 28)]);
+  add('n', 'Neutron', (k) => [...ball(0, 0, 20, C.grey, k), text('n', 0, 0, C.onBlock, 28)]);
   add('decay', 'Decay arrow', (k) => vec(-100, 0, 100, 0, k, 'α, β, γ', 0, -30, k));
 });
 

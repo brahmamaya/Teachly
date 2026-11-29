@@ -609,7 +609,7 @@ export class SubjectPanel {
         const c = s.classes.find((x) => x.id === st.c)!;
         html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">‹</button>${esc(s.name)} · ${esc(c.name)}</div>
           <div class="spk-list">${c.chapters
-            .map((ch, i) => `<button class="spk-item spk-ch ${ch.comps ? 'ready' : ''} ${current === ch.id ? 'on' : ''}" data-ch="${ch.id}" ${ch.comps ? '' : 'disabled'}><b class="spk-n">${i + 1}</b><span>${esc(ch.name)}</span>${ch.comps ? '<i>Ready</i>' : '<i>Soon</i>'}</button>`)
+            .map((ch, i) => `<button class="spk-item spk-ch ${ch.comps ? 'ready' : ''} ${current === ch.id ? 'on' : ''}" data-ch="${ch.id}" ${ch.comps ? '' : 'disabled'}><b class="spk-n">${i + 1}</b><span>${esc(ch.name)}</span>${ch.comps ? '' : '<i>Soon</i>'}</button>`)
             .join('')}</div>`;
       }
       box.innerHTML = html + `<button class="spk-close" data-close="1">Close</button>`;

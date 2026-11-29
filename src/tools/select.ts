@@ -3,7 +3,7 @@ import { applyMat, bbox, hitTest, IDENTITY, insideLasso, type Mat, pathFromPoint
 import { drawEl, isDarkColor } from '../renderer';
 import { ui } from '../ui/scale';
 import { dragCancel, dragEnd, dragOver, dropAvailable } from '../ui/pagedrop';
-import { blockInfo, nearest, seat, surfaces, type Surface } from '../subjects/snap';
+import { blockInfo, loneBlockOf, nearest, seat, surfaces, type Surface } from '../subjects/snap';
 import { toast } from '../ui/panel';
 import { toggleTape } from './tape';
 import { store } from '../store';
@@ -96,9 +96,7 @@ export class SelectTool implements Tool {
 
   /** The one block (plus its labels) that seats itself on a surface, when exactly that is selected. */
   private loneBlock(): PathEl | null {
-    const els = store.selectedEls();
-    const blocks = els.filter((e): e is PathEl => e.type === 'path' && e.snap === 'block');
-    return blocks.length === 1 && els.every((e) => e === blocks[0] || e.type === 'text') ? blocks[0] : null;
+    return loneBlockOf(store.selectedEls());
   }
 
   /** One straight line, arrow or spring (plus its text labels) is selected: its two ends can be dragged. */
