@@ -43,6 +43,9 @@ export interface PathEl {
   ang?: { v: number };
   /** Bodies joined by a string over a pulley (see 'pull' in tools/select.ts): 'a' / 'b' at its two ends, the string. */
   mech?: 'a' | 'b' | 'rope';
+  /** The string (mech 'rope'): how much of its straight part must stay at end a and end b (page units), so a block
+   *  stops where its surface ends (the top of a wedge, the edge of a table) instead of running into the pulley. */
+  keep?: [number, number];
   /** A shaded side of a subject piece (its 3D look): carried along with the block it belongs to. */
   face?: boolean;
 }

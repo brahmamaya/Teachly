@@ -341,9 +341,10 @@ export class SelectTool implements Tool {
         const [ux, uy] = m.side === 'a' ? [ax, ay] : [bx, by];
         // how far the pulled body moves away from the pulley (the other one comes as close by as much)
         let s = (p.x - m.sx) * ux + (p.y - m.sy) * uy;
-        const keep = 24;
-        const own = m.side === 'a' ? la : lb, other = m.side === 'a' ? lb : la;
-        s = Math.max(-(own - keep), Math.min(other - keep, s));
+        // each end keeps some straight string (more where the body's surface ends before the pulley: a wedge's top)
+        const [ka, kb] = m.rope.keep ?? [24, 24];
+        const own = m.side === 'a' ? la - ka : lb - kb, other = m.side === 'a' ? lb - kb : la - ka;
+        s = Math.max(-Math.max(0, own), Math.min(Math.max(0, other), s));
         const sa = m.side === 'a' ? s : -s, sb = -sa;
         const pts = q.slice();
         pts[0] += ax * sa;
