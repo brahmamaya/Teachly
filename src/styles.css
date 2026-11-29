@@ -11182,9 +11182,9 @@ button,
   transition: max-width 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease, padding 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 #app .tb-pill.unfold .pill-items {
-  max-width: 132px;
+  max-width: 140px;
   opacity: 1;
-  padding: 4px 10px 4px 4px;
+  padding: 4px 10px 4px 10px; /* a little room between the pen (or Shapes) and the first colour */
 }
 #app .pr-dot {
   flex: none;
@@ -11336,3 +11336,11 @@ body .subj-dock .sd-more {
 @media (prefers-reduced-motion: reduce) {
   body .subj-dock .sd-tile, body .subj-dock .sd-name { transition: none; }
 }
+
+/* Pages panel: the open page stands a little bigger than the others (they step back a touch). Uses 'scale', so the
+   drag-to-sort moves (transform) are untouched. */
+#app .pages-list .page-thumb {
+  transition: box-shadow 0.2s var(--ease), transform 0.15s var(--ease), scale 0.22s var(--ease);
+}
+#app .pages-list .page-thumb:not(.on) { scale: 0.93; }
+@media (prefers-reduced-motion: reduce) { #app .pages-list .page-thumb { transition: none; } }
