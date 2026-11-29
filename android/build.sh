@@ -50,7 +50,14 @@ rm -f "$OUT/assets/www/Teachly.html" "$OUT/assets/www/Teachly.apk" "$OUT/assets/
 MANIFEST="$HERE/AndroidManifest.xml"
 if [ "$PLAY" = 1 ]; then
   MANIFEST="$OUT/AndroidManifest.xml"
-  grep -v 'android.permission.INTERNET' "$HERE/AndroidManifest.xml" > "$MANIFEST"
+  # The Google Play app is in.physica.notes (the app made in the Play Console, matching physica.in); the APK shared
+  # outside Play keeps com.physica.teachly, so a copy installed before keeps its notebooks. The code stays in
+  # com.physica.teachly: the activity is named in full so it is found under either app id.
+  grep -v 'android.permission.INTERNET' "$HERE/AndroidManifest.xml" \
+    | sed -e 's/package="com.physica.teachly"/package="in.physica.notes"/' \
+          -e 's/android:name="\.MainActivity"/android:name="com.physica.teachly.MainActivity"/' > "$MANIFEST"
+  grep -q 'package="in.physica.notes"' "$MANIFEST" && grep -q 'com.physica.teachly.MainActivity' "$MANIFEST" \
+    || { echo "Play manifest: app id or activity name not set" >&2; exit 1; }
 fi
 "$AAPT2" link -I "$FRAMEWORK" --manifest "$MANIFEST" \
   --min-sdk-version 24 --target-sdk-version "$TARGET_SDK" \
