@@ -24,6 +24,7 @@ import { nameControls, syncToolbarState } from './a11y';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { SubjectPanel } from './subjectpanel';
+import { setTone } from './tone';
 import { blockInfo, nearest, seat, surfaces } from '../subjects/snap';
 import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
@@ -2486,15 +2487,8 @@ export class App {
   private updateBoardTone(): void {
     const bg = store.page.bg;
     this.root.dataset.board = isDarkColor(bg) ? 'dark' : 'light';
-    // The page behind the app and the system bars take the board's colour: iPadOS tints the status bar strip and
-    // fades it into the app from this colour (a white page made a grey shade over the top of a black board).
-    if (this.toneBg !== bg) {
-      this.toneBg = bg;
-      document.documentElement.style.background = document.body.style.background = bg;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
-    }
+    setTone('board', bg); // the colour behind the app and the iPad status bar matches the board
   }
-  private toneBg = '';
 
   /** On another page or at start: a white pen on a white page (or black on black) would write "nothing", so it switches. */
   private fixInk(): void {
