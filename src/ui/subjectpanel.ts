@@ -588,7 +588,14 @@ export class SubjectPanel {
 
   // ------------------------------------------------------------------ choosing the subject
 
-  /** Subject > Class > Chapter, one step at a time. Optional: "No subject" removes the toolbar button. */
+  /** Physics shapes off: the toolbar button and the pieces go away (the menu button turns white again). */
+  turnOff(): void {
+    store.setSettings({ subject: null });
+    this.sync();
+    toast('Physics shapes off');
+  }
+
+  /** Physics > Class > Chapter, one step at a time. */
   openPicker(): void {
     this.picker?.remove();
     const box = document.createElement('div');
@@ -597,7 +604,8 @@ export class SubjectPanel {
     box.setAttribute('aria-label', 'Subject');
     this.host.appendChild(box);
     this.picker = box;
-    let step: { k: 'subject' } | { k: 'class'; s: string } | { k: 'chapter'; s: string; c: string } = { k: 'subject' };
+    // straight to the classes of Physics (the subject step and "No subject" are gone: the menu button turns it off)
+    let step: { k: 'class'; s: string } | { k: 'chapter'; s: string; c: string } = { k: 'class', s: 'physics' };
     const current = store.settings.subject;
     const close = () => {
       document.removeEventListener('pointerdown', away, true);
@@ -609,18 +617,9 @@ export class SubjectPanel {
     };
     const draw = () => {
       let html = '';
-      if (step.k === 'subject') {
-        // each subject with its own coloured symbol (physics: an atom in teal, the next ones in their own colours)
-        const LOOK: Record<string, [string, string]> = { physics: ['atom', '#14b8a6'], chemistry: ['flask', '#f59e0b'], maths: ['graph', '#6366f1'], biology: ['magic', '#22c55e'] };
-        html = `<div class="spk-title"><span class="spk-badge">${icon('atom', 18)}</span>Choose a subject <small>optional</small></div>
-          ${SUBJECTS.map((s) => {
-            const [ic, c] = LOOK[s.id] ?? ['atom', '#14b8a6'];
-            return `<button class="spk-item spk-subj" data-s="${s.id}" style="--c:${c}"><span class="spk-ic">${icon(ic, 22)}</span><span>${esc(s.name)}</span><i>›</i></button>`;
-          }).join('')}
-          <button class="spk-item spk-none ${current ? '' : 'on'}" data-s="none"><span class="spk-ic">${icon('close', 18)}</span><span>No subject</span></button>`;
-      } else if (step.k === 'class') {
+      if (step.k === 'class') {
         const s = SUBJECTS.find((x) => x.id === (step as { s: string }).s)!;
-        html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">‹</button>${esc(s.name)}</div>
+        html = `<div class="spk-title"><span class="spk-badge">${icon('atom', 18)}</span>${esc(s.name)} shapes</div>
           ${s.classes.map((c) => `<button class="spk-item spk-subj" data-c="${c.id}" style="--c:#6366f1"><span class="spk-ic spk-num">${esc(c.id)}</span><span>${esc(c.name)}</span><i>›</i></button>`).join('')}`;
       } else {
         const st = step;
@@ -638,18 +637,7 @@ export class SubjectPanel {
       if (!b || b.hasAttribute('disabled')) return;
       if (b.dataset.close) return close();
       if (b.dataset.back) {
-        step = step.k === 'chapter' ? { k: 'class', s: step.s } : { k: 'subject' };
-        return draw();
-      }
-      if (b.dataset.s === 'none') {
-        store.setSettings({ subject: null });
-        this.sync();
-        close();
-        toast('Subject removed from the toolbar');
-        return;
-      }
-      if (b.dataset.s) {
-        step = { k: 'class', s: b.dataset.s };
+        step = { k: 'class', s: step.s };
         return draw();
       }
       if (b.dataset.c && step.k === 'class') {

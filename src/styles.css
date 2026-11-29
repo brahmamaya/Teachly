@@ -10892,15 +10892,21 @@ button,
 /* the board colours and page patterns: lighter frames */
 .pop-menu .mt-patterns { background: rgba(127, 127, 127, 0.08); border-radius: 14px; }
 .pop-menu .mt-pat.on { background: #0d9488; color: #fff; }
-/* Subject: a soft teal chip; Settings: a quiet row */
-.pop-menu .mt-wide[data-act='subject'] {
+/* Physics shapes, an on / off button: white when off, teal when on; Settings: a quiet row */
+#app .pop-menu .mt-wide[data-act='subject'] {
   min-height: 44px;
   border-radius: 14px;
-  color: #5eead4;
-  background: linear-gradient(135deg, rgba(20, 184, 166, 0.16), rgba(99, 102, 241, 0.14));
-  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.18);
+  color: #0f766e;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(13, 148, 136, 0.35);
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.12s ease;
 }
-#app:not([data-board='dark']) .pop-menu .mt-wide[data-act='subject'] { color: #0f766e; }
+#app .pop-menu .mt-wide[data-act='subject'].on {
+  color: #fff;
+  background: #0d9488;
+  box-shadow: none;
+}
+#app .pop-menu .mt-wide[data-act='subject']:active { transform: scale(0.97); }
 .pop-menu .mt-settings { background: none; box-shadow: inset 0 1px 0 rgba(127, 127, 127, 0.14); border-radius: 0; }
 .pop-menu .mt-foot { opacity: 0.6; }
 

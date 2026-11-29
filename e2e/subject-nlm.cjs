@@ -13,11 +13,10 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   check('no subject button on the toolbar at first (optional)', !(await page.$('.tb-subject')) && !(await page.$('.subj-dock')));
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
+  check('the menu button is "Physics shapes", white (off) at first', (await page.$eval('[data-act=subject]', (e) => [e.textContent.trim(), e.classList.contains('on'), getComputedStyle(e).backgroundColor].join('|'))) === 'Physics shapes|false|rgb(255, 255, 255)');
   await page.click('[data-act=subject]');
   await page.waitForTimeout(400);
-  check('Subject picker lists No subject and Physics', !!(await page.$('.spk-item[data-s=none]')) && !!(await page.$('.spk-item[data-s=physics]')));
-  await page.click('.spk-item[data-s=physics]');
-  await page.waitForTimeout(200);
+  check('tapping it opens the classes of Physics straight away (no subject step, no "No subject")', !!(await page.$('.spk-item[data-c="11"]')) && !!(await page.$('.spk-item[data-c="12"]')) && !(await page.$('.spk-item[data-s]')));
   await page.click('.spk-item[data-c="11"]');
   await page.waitForTimeout(200);
   check('chapters: every Class 11 chapter is ready (none says Soon)', !!(await page.$('.spk-item.ready[data-ch="phy-11-nlm"]')) && (await page.$$('.spk-item.ready')).length === 14 && (await page.$$('.spk-item[disabled]')).length === 0);
@@ -84,11 +83,10 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   check('after reload the chapter and its dock are still there', (await page.$eval('.sd-name', (e) => e.textContent).catch(() => '')) === 'NLM' && !!(await page.$('.subj-dock')));
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
+  check('while on, the menu button is teal', (await page.$eval('[data-act=subject]', (e) => e.classList.contains('on') && getComputedStyle(e).backgroundColor)) === 'rgb(13, 148, 136)');
   await page.click('[data-act=subject]');
-  await page.waitForTimeout(300);
-  await page.click('.spk-item[data-s=none]');
   await page.waitForTimeout(500);
-  check('"No subject" removes the subject name, the toolbar button and the dock', !(await page.$('.tb-subject')) && !(await page.$('.sd-name')) && !(await page.$('.subj-dock')));
+  check('one more tap turns Physics shapes off: no picker, the button turns white, the dock goes', !(await page.$('.subj-picker')) && (await page.$eval('[data-act=subject]', (e) => !e.classList.contains('on') && getComputedStyle(e).backgroundColor)) === 'rgb(255, 255, 255)' && !(await page.$('.tb-subject')) && !(await page.$('.sd-name')) && !(await page.$('.subj-dock')));
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();
