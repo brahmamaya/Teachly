@@ -27,7 +27,9 @@ interface Live {
   /** Last real finger position (the steadied line catches up to it on lift). */
   rawX?: number;
   rawY?: number;
-  /** Where the wet line has been drawn up to (midpoint of the last two samples). */
+  /** Marker: the smoothed points that will not change any more (the finished line's points, see settle()). */
+  sm: number[];
+  /** Where the wet line has been drawn up to (midpoint of the last two smoothed points). */
   midX: number;
   midY: number;
   drawnTo: number;
@@ -68,6 +70,7 @@ export class PenTool implements Tool {
       predicted: [],
       t0: performance.now(),
       marker: !snapper && isMarker({ style, sim: p.type !== 'pen' }),
+      sm: [x, y, p.p],
       midX: x,
       midY: y,
       drawnTo: 0,
@@ -114,16 +117,33 @@ export class PenTool implements Tool {
     return ctx;
   }
 
+  /**
+   * The finished line is lightly smoothed (smoothPts: two [1 2 1] passes; the pen's tiny shake and the corners
+   * between samples showed as wobbles and kinks when zoomed in). A smoothed point only depends on the samples up
+   * to two after it, so while writing every point but the last two is already final: those go on the wet layer,
+   * and the line being written is exactly the finished line.
+   */
+  private settle(l: Live): void {
+    const raw = l.pts, n = raw.length / 3;
+    if (n < 4) return;
+    const p1 = (j: number, c: number) => (j === 0 ? raw[c] : (raw[(j - 1) * 3 + c] + 2 * raw[j * 3 + c] + raw[(j + 1) * 3 + c]) / 4);
+    for (let i = l.sm.length / 3; i <= n - 3; i++) {
+      for (const c of [0, 1]) l.sm.push((p1(i - 1, c) + 2 * p1(i, c) + p1(i + 1, c)) / 4);
+      l.sm.push(raw[i * 3 + 2]);
+    }
+  }
+
   /** Add only the new part of a marker line to the wet layer (cheap per move). */
   private drawWet(l: Live): void {
-    const n = l.pts.length / 3;
+    this.settle(l);
+    const P = l.sm, n = P.length / 3;
     if (n - 1 <= l.drawnTo) return;
     const ctx = this.wetStyle(l);
     ctx.beginPath();
     ctx.moveTo(l.midX, l.midY);
     for (let k = Math.max(1, l.drawnTo + 1); k < n; k++) {
-      const px = l.pts[(k - 1) * 3], py = l.pts[(k - 1) * 3 + 1];
-      const x = l.pts[k * 3], y = l.pts[k * 3 + 1];
+      const px = P[(k - 1) * 3], py = P[(k - 1) * 3 + 1];
+      const x = P[k * 3], y = P[k * 3 + 1];
       const mx = (px + x) / 2, my = (py + y) / 2;
       if (k === 1) ctx.lineTo(mx, my);
       else ctx.quadraticCurveTo(px, py, mx, my);
@@ -172,7 +192,10 @@ export class PenTool implements Tool {
     ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(l.midX, l.midY);
-    ctx.lineTo(l.pts[n - 3], l.pts[n - 2]);
+    // through the last settled point, then the newest samples up to the pen tip
+    const s = l.sm.length;
+    if (s >= 6) ctx.lineTo(l.sm[s - 3], l.sm[s - 2]);
+    for (let i = s >= 6 ? s : 3; i < n; i += 3) ctx.lineTo(l.pts[i], l.pts[i + 1]);
     ctx.stroke();
     if (l.predicted.length) {
       ctx.strokeStyle = l.color;
@@ -195,12 +218,13 @@ export class PenTool implements Tool {
       ctx.lineWidth = look.width;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.stroke(markerPath(l.pts));
-      l.drawnTo = l.pts.length / 3 - 1;
-      const n = l.pts.length;
+      this.settle(l);
+      ctx.stroke(markerPath(l.sm));
+      l.drawnTo = l.sm.length / 3 - 1;
+      const n = l.sm.length;
       if (n >= 6) {
-        l.midX = (l.pts[n - 6] + l.pts[n - 3]) / 2;
-        l.midY = (l.pts[n - 5] + l.pts[n - 2]) / 2;
+        l.midX = (l.sm[n - 6] + l.sm[n - 3]) / 2;
+        l.midY = (l.sm[n - 5] + l.sm[n - 2]) / 2;
       }
       any = true;
     }
@@ -315,8 +339,8 @@ export class PenTool implements Tool {
         id: uid(),
         type: 'path',
         style: l.snapper ? 'shape' : l.style,
-        // Pen: exactly where the hand went. Brush / calligraphy: lightly smoothed.
-        pts: l.snapper ? [l.pts[0], l.pts[1], 0.5, l.pts[l.pts.length - 3], l.pts[l.pts.length - 2], 0.5] : isMarker(l) || l.style === 'highlighter' ? l.pts : smoothPts(l.pts),
+        // Lightly smoothed (pens: the same points the wet line was drawn with, see settle()). Highlighter: exact.
+        pts: l.snapper ? [l.pts[0], l.pts[1], 0.5, l.pts[l.pts.length - 3], l.pts[l.pts.length - 2], 0.5] : l.style === 'highlighter' ? l.pts : smoothPts(l.pts),
         color: l.color,
         size: l.size,
         opacity: l.snapper && l.style === 'highlighter' ? 0.4 : 1,
