@@ -27,7 +27,7 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   check('the subject name (NLM) sits with its pieces, not in the toolbar', label === 'NLM' && !(await page.$('.tb-subject')), label);
   check('a dock of small symbols shows at the toolbar (not a big window)', !!(await page.$('.subj-dock')) && !(await page.$('.subj-panel')));
   const tiles = await page.$$eval('.subj-dock .sd-tile', (a) => a.map((x) => x.getAttribute('aria-label')));
-  const need = ['Block m', 'Wedge 30°', 'Spring', 'Pulley (empty)', 'Pulley with string', 'Ground', 'Ceiling', 'Wall', 'String / rope'];
+  const need = ['Block m', 'Wedge 30°', 'Spring', 'Pulley (empty)', 'Pulley wheel only', 'Ground', 'Ceiling', 'Wall', 'String / rope'];
   check('the dock has pulley, block, wedge, spring, ground, roof, wall, rope', need.every((x) => tiles.includes(x)), tiles.join());
   const dockBox = await page.$eval('.subj-dock', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; });
   const barBox = await page.$eval('.tb-left', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; });
@@ -43,10 +43,10 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   await page.waitForTimeout(500);
   check('+ opens the big window', !!(await page.$('.subj-panel')));
   const n = (await page.$$('.subj-panel .sp-tile')).length;
-  check('it has all the pieces (40+)', n >= 40, String(n));
+  check('it has the pieces the owner kept (25, with the elevator)', n === 25, String(n));
   const names = await page.$$eval('.subj-panel .sp-name', (a) => a.map((x) => x.textContent));
-  const more = ['Force F', 'Weight mg', 'Tension T', 'Friction f', 'Atwood machine (m₁, m₂)', 'Wedge 37°', 'Monkey', 'Block on table + hanging block', 'Movable pulley with load'];
-  check('with the vectors, pulley setups, wedges and monkey', more.every((x) => names.includes(x)), more.filter((x) => !names.includes(x)).join());
+  const more = ['Atwood machine (m₁, m₂)', 'Wedge 30°', 'Monkey', 'Block on table + hanging block', 'Block on wedge + hanging block', 'Elevator (lift) with block', 'Trolley with block'];
+  check('with the pulley setups, the elevator, the wedge and the monkey', more.every((x) => names.includes(x)), more.filter((x) => !names.includes(x)).join());
   await page.screenshot({ path: d + 'subj-sheet.png' });
   await page.click('.subj-panel .sp-tile[data-comp="atw"]');
   await page.waitForTimeout(500);

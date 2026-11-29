@@ -41,6 +41,8 @@ export interface PathEl {
   spring?: { coils: number; amp: number; lead: number };
   /** An angle mark (the arc): redrawn when the triangle in its group is stretched, so it always shows the real angle at corner `v`. */
   ang?: { v: number };
+  /** Bodies joined by a string over a pulley (see 'pull' in tools/select.ts): 'a' / 'b' at its two ends, the string. */
+  mech?: 'a' | 'b' | 'rope';
 }
 
 export interface BoxBase {
@@ -54,6 +56,8 @@ export interface BoxBase {
   /** Pieces with the same group id are selected and moved together. */
   group?: string;
   locked?: boolean;
+  /** A label riding on one end of a string over a pulley (see PathEl.mech). */
+  mech?: 'a' | 'b' | 'rope';
 }
 
 export interface TextEl extends BoxBase {

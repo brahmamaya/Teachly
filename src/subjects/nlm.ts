@@ -144,83 +144,61 @@ const wedge = (deg: number, ink: string, withBlock: boolean, label = 'm'): El[] 
 const hyp = (a: number, b: number): number => Math.hypot(a, b);
 
 const monkey = (cx: number, cy: number, ink: string): El[] => {
-  // about 190 units tall, centre of the body at (cx, cy)
+  // A monkey climbing a string at x = cx: both hands on it one above the other (about 230 units tall, body centre
+  // at (cx, cy)). Brown fur, a light heart-shaped face, round ears, eyes, a smile and a curled tail.
   const X = (x: number) => cx + x, Y = (y: number) => cy + y;
+  const fur = { fill: BROWN, color: ink, size: 3 }, face = { fill: FACE, color: FACE, size: 1 };
+  const eye = '#1f2937';
   return [
-    // tail
-    poly([[X(18), Y(10)], [X(48), Y(20)], [X(62), Y(0)], [X(52), Y(-26)], [X(40), Y(-30)]], { color: BROWN, size: 7 }, ink, false),
-    // legs
-    line(X(-10), Y(30), X(-22), Y(78), { color: BROWN, size: 10 }, ink),
-    line(X(10), Y(30), X(22), Y(78), { color: BROWN, size: 10 }, ink),
-    // arms reaching up
-    line(X(-16), Y(-30), X(-10), Y(-90), { color: BROWN, size: 9 }, ink),
-    line(X(16), Y(-30), X(10), Y(-90), { color: BROWN, size: 9 }, ink),
-    // body and head
-    ellipse(X(0), Y(0), 26, 38, { fill: BROWN, color: ink, size: 3 }, ink),
-    ellipse(X(0), Y(8), 14, 22, { fill: FACE, color: FACE, size: 1 }, ink),
-    circle(X(-26), Y(-62), 10, { fill: BROWN, color: ink, size: 3 }, ink),
-    circle(X(26), Y(-62), 10, { fill: BROWN, color: ink, size: 3 }, ink),
-    circle(X(0), Y(-60), 26, { fill: BROWN, color: ink, size: 3 }, ink),
-    ellipse(X(0), Y(-52), 16, 13, { fill: FACE, color: FACE, size: 1 }, ink),
-    dot(X(-8), Y(-66), 3.5, C.onBlock, ink),
-    dot(X(8), Y(-66), 3.5, C.onBlock, ink),
-    poly([[X(-6), Y(-48)], [X(0), Y(-45)], [X(6), Y(-48)]], { color: C.onBlock, size: 2.5 }, ink, false),
+    // curled tail
+    poly([[X(18), Y(40)], [X(46), Y(52)], [X(70), Y(38)], [X(74), Y(12)], [X(60), Y(-2)], [X(46), Y(6)], [X(52), Y(20)]], { color: BROWN, size: 8 }, ink, false),
+    // legs, bent, feet on the string
+    poly([[X(-14), Y(44)], [X(-38), Y(70)], [X(-8), Y(96)]], { color: BROWN, size: 13 }, ink, false),
+    poly([[X(14), Y(44)], [X(38), Y(70)], [X(8), Y(96)]], { color: BROWN, size: 13 }, ink, false),
+    ellipse(X(-4), Y(98), 12, 8, face, ink),
+    ellipse(X(4), Y(98), 12, 8, face, ink),
+    // body and belly
+    ellipse(X(0), Y(14), 30, 42, fur, ink),
+    ellipse(X(0), Y(22), 18, 28, face, ink),
+    // arms up to the string (behind the head)
+    line(X(-24), Y(-14), X(-6), Y(-104), { color: BROWN, size: 12 }, ink),
+    line(X(24), Y(-14), X(6), Y(-124), { color: BROWN, size: 12 }, ink),
+    // ears, head, face
+    circle(X(-32), Y(-54), 12, fur, ink),
+    circle(X(32), Y(-54), 12, fur, ink),
+    circle(X(-32), Y(-54), 6, face, ink),
+    circle(X(32), Y(-54), 6, face, ink),
+    circle(X(0), Y(-50), 31, fur, ink),
+    circle(X(-10), Y(-54), 12, face, ink),
+    circle(X(10), Y(-54), 12, face, ink),
+    ellipse(X(0), Y(-38), 18, 13, face, ink),
+    dot(X(-10), Y(-55), 4.5, eye, ink),
+    dot(X(10), Y(-55), 4.5, eye, ink),
+    dot(X(-8.5), Y(-57), 1.6, '#ffffff', ink),
+    dot(X(11.5), Y(-57), 1.6, '#ffffff', ink),
+    dot(X(-3.5), Y(-42), 1.8, eye, ink),
+    dot(X(3.5), Y(-42), 1.8, eye, ink),
+    poly([[X(-8), Y(-34)], [X(-3), Y(-30)], [X(3), Y(-30)], [X(8), Y(-34)]], { color: eye, size: 2.5 }, ink, false),
+    // hands gripping the string
+    circle(X(-3), Y(-106), 9, { fill: FACE, color: ink, size: 2.5 }, ink),
+    circle(X(3), Y(-126), 9, { fill: FACE, color: ink, size: 2.5 }, ink),
   ];
 };
+
+/** Bodies joined by a string over a pulley: pulling one end moves the other (see the Select tool). */
+const on = (role: 'a' | 'b', els: El[]): El[] => els.map((e) => ({ ...e, mech: role }) as El);
+const str = (e: PathEl): PathEl => ({ ...e, mech: 'rope' });
 
 const comps: Comp[] = [];
 const add = (cat: string, id: string, name: string, make: Comp['make'], snap = false): void =>
   void comps.push({ id, cat, name, snap, make: (ink) => ((C = ink === '#ffffff' ? DARK : LIGHT), make(ink)) });
-
-// ---------------------------------------------------------------- Vectors (forces and motion)
-add('Vectors', 'f', 'Force F', (k) => vec(-90, 0, 90, 0, C.red, 'F', 0, -34, k));
-add('Vectors', 'w', 'Weight mg', (k) => vec(0, -70, 0, 70, C.green, 'mg', 52, 0, k));
-add('Vectors', 'n', 'Normal N', (k) => vec(0, 70, 0, -70, C.blue, 'N', 36, 0, k));
-add('Vectors', 't', 'Tension T', (k) => vec(-90, 0, 90, 0, C.orange, 'T', 0, -34, k));
-add('Vectors', 'fr', 'Friction f', (k) => vec(90, 0, -90, 0, C.purple, 'f', 0, -34, k));
-add('Vectors', 'a', 'Acceleration a', (k) => vec(-90, 0, 90, 0, C.pink, 'a', 0, -34, k));
-add('Vectors', 'v', 'Velocity v', (k) => vec(-90, 0, 90, 0, C.teal, 'v', 0, -34, k));
-add('Vectors', 'vec', 'Vector (blank)', (k) => [line(-90, 0, 90, 0, { size: 6, arrow: 1 }, k)]);
-add('Vectors', 'vec2', 'Vector with components', (k) => [
-  ...vec(-100, 80, 100, -50, C.red, 'F', -6, -40, k),
-  ...vec(-100, 80, 100, 80, C.orange, 'Fx', 0, 34, k, true),
-  ...vec(100, 80, 100, -50, C.teal, 'Fy', 46, 0, k, true),
-  path(Array.from({ length: 12 }, (_, n): P => [-100 + Math.cos((-Math.atan2(130, 200) * n) / 11) * 46, 80 + Math.sin((-Math.atan2(130, 200) * n) / 11) * 46]), false, { size: 3 }, k),
-  text('θ', -100 + Math.cos(Math.atan2(130, 200) / 2) * 76, 80 - Math.sin(Math.atan2(130, 200) / 2) * 76, k, 28),
-]);
-add('Vectors', 'axes', 'Axes x – y', (k) => [line(-90, 0, 100, 0, { size: 4, arrow: 1 }, k), line(0, 90, 0, -100, { size: 4, arrow: 1 }, k), text('x', 112, 0, k, 30), text('y', 0, -114, k, 30)]);
-add('Vectors', 'axesi', 'Axes along a slope', (k) => {
-  const th = Math.PI / 6;
-  const ux = Math.cos(th), uy = -Math.sin(th), nx = uy, ny = -ux;
-  return [line(-90 * ux, -90 * uy, 100 * ux, 100 * uy, { size: 4, arrow: 1 }, k), line(0, 0, 100 * nx, 100 * ny, { size: 4, arrow: 1 }, k), text('x', 114 * ux, 114 * uy, k, 30), text('y', 114 * nx, 114 * ny, k, 30)];
-});
-add('Vectors', 'dot', 'Point mass', (k) => [dot(0, 0, 14, k, k), text('m', 0, -34, k, 32)]);
-
-// The same arrows pointing the other ways, so nothing has to be turned: right (the first set above), left, up, down.
-const FORCES: [string, string, () => string][] = [
-  ['Force F', 'F', () => C.red],
-  ['Tension T', 'T', () => C.orange],
-  ['Friction f', 'f', () => C.purple],
-  ['Acceleration a', 'a', () => C.pink],
-  ['Velocity v', 'v', () => C.teal],
-];
-const DIRS: [string, string, (l: string, c: string, k: string) => El[]][] = [
-  ['←', 'l', (l, c, k) => vec(90, 0, -90, 0, c, l, 0, -34, k)],
-  ['↑', 'u', (l, c, k) => vec(0, 70, 0, -70, c, l, 36, 0, k)],
-  ['↓', 'd', (l, c, k) => vec(0, -70, 0, 70, c, l, 36, 0, k)],
-];
-for (const [name, label, color] of FORCES) for (const [arrow, id, mk] of DIRS) add('Vectors', `${label}_${id}`, `${name} ${arrow}`, (k) => mk(label, color(), k));
 
 // ---------------------------------------------------------------- Surfaces, ropes
 add('Surfaces & ropes', 'ground', 'Ground', (k) => support(-250, 0, 250, 0, 1, k));
 add('Surfaces & ropes', 'wall', 'Wall', (k) => support(0, -160, 0, 160, -1, k));
 add('Surfaces & ropes', 'ceil', 'Ceiling', (k) => support(-250, 0, 250, 0, -1, k));
 add('Surfaces & ropes', 'rope', 'String / rope', (k) => [line(-150, 0, 150, 0, { color: C.orange, size: 6 }, k)]);
-add('Surfaces & ropes', 'rod', 'Rigid rod', (k) => [line(-150, 0, 150, 0, { color: C.grey, size: 12 }, k)]);
 
-add('Surfaces & ropes', 'wall2', 'Wall (other side)', (k) => support(0, -160, 0, 160, 1, k));
-add('Surfaces & ropes', 'ropev', 'String (up-down)', (k) => [line(0, -150, 0, 150, { color: C.orange, size: 6 }, k)]);
-add('Surfaces & ropes', 'rodv', 'Rigid rod (up-down)', (k) => [line(0, -150, 0, 150, { color: C.grey, size: 12 }, k)]);
 
 // ---------------------------------------------------------------- Blocks
 add('Blocks', 'b1', 'Block m', (k) => block(0, 0, 140, 90, 'm', C.block1, k, true), true);
@@ -233,13 +211,6 @@ add('Blocks', 'b12', 'Blocks m₁ and m₂ with string', (k) => [
   ...block(110, 0, 150, 90, 'm₂', C.block2, k),
   ...vec(185, 0, 265, 0, C.red, 'F', 0, -30, k),
 ]);
-add('Blocks', 'b3', 'Three blocks', (k) => [
-  ...support(-330, 45, 330, 45, 1, k),
-  ...block(-190, 0, 110, 90, 'm₁', C.block1, k),
-  ...block(-30, 0, 150, 90, 'm₂', C.block2, k),
-  ...block(150, 0, 190, 90, 'm₃', C.block3, k),
-  ...vec(245, 0, 325, 0, C.red, 'F', 0, -30, k),
-]);
 add('Blocks', 'cart', 'Trolley with block', (k) => [
   rect(-130, -10, 260, 40, { fill: C.grey, size: 4, surf: true }, k),
   circle(-80, 48, 18, { fill: C.pulley, size: 4 }, k),
@@ -247,12 +218,23 @@ add('Blocks', 'cart', 'Trolley with block', (k) => [
   ...block(0, -60, 110, 80, 'm', C.block1, k),
   ...vec(130, 10, 215, 10, C.red, 'F', 0, -30, k),
 ]);
-add('Blocks', 'lift', 'Lift with block', (k) => [
-  rect(-100, -110, 200, 230, { size: 5 }, k),
-  line(0, -110, 0, -230, { color: C.orange, size: 4 }, k),
-  ...block(0, 70, 110, 80, 'm', C.block1, k),
-  ...vec(0, -60, 0, -140, C.pink, 'a', 34, 0, k),
-  text('T', 28, -170, C.orange, 34),
+add('Blocks', 'elev', 'Elevator (lift) with block', (k) => [
+  ...support(-110, -300, 110, -300, -1, k),
+  // the shaft's guide rails
+  line(-150, -300, -150, 190, { color: C.grey, size: 5, dash: true }, k),
+  line(150, -300, 150, 190, { color: C.grey, size: 5, dash: true }, k),
+  // the cable and its hook
+  line(0, -300, 0, -196, { color: C.orange, size: 5 }, k),
+  circle(0, -188, 9, { size: 4 }, k),
+  text('T', 30, -250, C.orange, 34),
+  // the car: roof, walls, a floor a block can stand on, sliding doors
+  rect(-120, -178, 240, 296, { size: 6 }, k),
+  line(-120, -178, 120, -178, { size: 10 }, k),
+  line(-120, 118, 120, 118, { size: 10, surf: true }, k),
+  line(0, -168, 0, 110, { size: 2.5, dash: true }, k),
+  ...block(0, 68, 110, 90, 'm', C.block1, k, true),
+  // the car's acceleration
+  ...vec(195, -20, 195, -120, C.pink, 'a', 34, 0, k),
 ]);
 
 // ---------------------------------------------------------------- Springs
@@ -282,30 +264,21 @@ add('Springs', 'sp2', 'Two blocks with spring', (k) => [
 // ---------------------------------------------------------------- Pulleys
 add('Pulleys', 'p0', 'Pulley (empty)', (k) => [...support(-60, -110, 60, -110, -1, k), line(0, -110, 0, -40, { size: 5 }, k), ...pulley(0, 0, 42, k)]);
 add('Pulleys', 'pw', 'Pulley wheel only', (k) => pulley(0, 0, 42, k));
-add('Pulleys', 'p1', 'Pulley with string', (k) => [...support(-70, -170, 70, -170, -1, k), line(0, -170, 0, -110, { size: 5 }, k), ...pulley(0, -80, 40, k), ropeOver(0, -80, 40, 10, 100, k)]);
 add('Pulleys', 'atw', 'Atwood machine (m₁, m₂)', (k) => [
   ...support(-90, -200, 90, -200, -1, k),
   line(0, -200, 0, -150, { size: 5 }, k),
   ...pulley(0, -100, 58, k),
-  ropeOver(0, -100, 58, 40, 130, k),
-  ...block(-58, 82, 100, 84, 'm₁', C.block1, k),
-  ...block(58, 172, 110, 84, 'm₂', C.block2, k),
+  str(ropeOver(0, -100, 58, 40, 130, k)),
+  ...on('a', block(-58, 82, 100, 84, 'm₁', C.block1, k)),
+  ...on('b', block(58, 172, 110, 84, 'm₂', C.block2, k)),
 ]);
 add('Pulleys', 'tab', 'Block on table + hanging block', (k) => [
   rect(-340, 0, 470, 34, { fill: C.grey, size: 4, surf: true }, k),
   rect(130, -4, 22, 56, { fill: C.grey, size: 3 }, k),
   ...pulley(172, -10, 30, k),
-  rope([[-30, -40], [172, -40], ...arcPts(172, -10, 30, -Math.PI / 2, 0, 10), [202, 130]], k),
-  ...block(-100, -45, 140, 90, 'm₁', C.block1, k),
-  ...block(202, 172, 110, 84, 'm₂', C.block2, k),
-]);
-add('Pulleys', 'mov', 'Movable pulley with load', (k) => [
-  ...support(-100, -200, 100, -200, -1, k),
-  ...pulley(0, -10, 40, k),
-  rope([[-40, -200], [-40, -10], ...arcPts(0, -10, 40, Math.PI, 0), [40, -200]], k),
-  ...vec(40, -200, 40, -290, C.red, 'F', 36, 0, k),
-  line(0, 30, 0, 80, { size: 4 }, k),
-  ...block(0, 130, 130, 100, 'M', C.block2, k),
+  str(rope([[-30, -40], [172, -40], ...arcPts(172, -10, 30, -Math.PI / 2, 0, 10), [202, 130]], k)),
+  ...on('a', block(-100, -45, 140, 90, 'm₁', C.block1, k)),
+  ...on('b', block(202, 172, 110, 84, 'm₂', C.block2, k)),
 ]);
 add('Pulleys', 'ptwo', 'Block on wedge + hanging block', (k) => {
   const deg = 30, th = (deg * Math.PI) / 180, { pts, w, h } = wedgePts(deg, 400);
@@ -317,30 +290,19 @@ add('Pulleys', 'ptwo', 'Block on wedge + hanging block', (k) => {
   return [
     poly(pts, { fill: C.grey, size: 5, surf: true }, k),
     line(tx, ty, px, py, { color: C.grey, size: 8 }, k),
-    ...onSlope(bx, by, th, t, 120, 70, 'm₁', C.block1, k),
+    ...on('a', onSlope(bx, by, th, t, 120, 70, 'm₁', C.block1, k)),
     ...pulley(px, py, pr, k),
-    rope([[cx + ux * 60, cy + uy * 60], ...arcPts(px, py, pr, -Math.PI / 2, 0, 10), [px + pr, ty + h * 0.55]], k),
-    ...block(px + pr, ty + h * 0.55 + 45, 100, 80, 'm₂', C.block2, k),
+    str(rope([[cx + ux * 60, cy + uy * 60], ...arcPts(px, py, pr, -Math.PI / 2, 0, 10), [px + pr, ty + h * 0.55]], k)),
+    ...on('b', block(px + pr, ty + h * 0.55 + 45, 100, 80, 'm₂', C.block2, k)),
   ];
 });
 
-// ---------------------------------------------------------------- Wedges (inclined planes)
-for (const deg of [30, 37, 45, 53, 60]) add('Wedges', `w${deg}`, `Wedge ${deg}°`, (k) => wedge(deg, k, false));
-add('Wedges', 'wb', 'Block on wedge 30°', (k) => wedge(30, k, true));
-add('Wedges', 'wb37', 'Block on wedge 37°', (k) => wedge(37, k, true));
-/** The same pieces turned over left-right (a wedge rising to the left): lines are mirrored, writing stays upright and readable. */
-const mirrored = (els: El[]): El[] =>
-  els.map((e) => {
-    if (e.type === 'path') return { ...e, pts: e.pts.map((v, i) => (i % 3 === 0 ? -v : v)) } as El;
-    if (e.type === 'text') return { ...e, x: -(e.x + e.w) } as El;
-    return e;
-  });
-for (const deg of [30, 37, 45, 53, 60]) add('Wedges', `w${deg}m`, `Wedge ${deg}° (left)`, (k) => mirrored(wedge(deg, k, false)));
-add('Wedges', 'wbm', 'Block on wedge 30° (left)', (k) => mirrored(wedge(30, k, true)));
-add('Wedges', 'wb37m', 'Block on wedge 37° (left)', (k) => mirrored(wedge(37, k, true)));
+// ---------------------------------------------------------------- Wedge
+add('Wedges', 'w30', 'Wedge 30°', (k) => wedge(30, k, false));
+
 // ---------------------------------------------------------------- Monkey problems
 add('Monkey', 'mk', 'Monkey', (k) => monkey(0, 0, k));
-add('Monkey', 'mkr', 'Monkey on a rope', (k) => [...support(-80, -190, 80, -190, -1, k), line(0, -190, 0, 40, { color: C.orange, size: 4 }, k), ...monkey(0, 70, k)]);
+add('Monkey', 'mkr', 'Monkey on a rope', (k) => [...support(-80, -220, 80, -220, -1, k), line(0, -220, 0, 190, { color: C.orange, size: 5 }, k), ...monkey(0, 70, k)]);
 add('Monkey', 'mkp', 'Monkey and block over a pulley', (k) => [
   ...support(-80, -230, 80, -230, -1, k),
   line(0, -230, 0, -184, { size: 5 }, k),
@@ -354,13 +316,13 @@ add('Monkey', 'mkb', 'Monkey climbing, two equal blocks', (k) => [
   ...support(-80, -230, 80, -230, -1, k),
   line(0, -230, 0, -184, { size: 5 }, k),
   ...pulley(0, -140, 44, k),
-  ropeOver(0, -140, 44, 58, 90, k),
-  ...monkey(-44, -30, k),
-  ...block(-44, 100, 80, 84, 'M', C.block2, k),
-  ...block(44, 132, 80, 84, 'M', C.block2, k),
+  ropeOver(0, -140, 44, 128, 128, k),
+  ...monkey(-44, 10, k),
+  ...block(-44, 170, 68, 84, 'M', C.block2, k),
+  ...block(44, 170, 68, 84, 'M', C.block2, k),
   ...vec(112, -20, 112, -100, C.teal, 'v', 30, 0, k),
 ]);
 
 /** Parts of the catalogue, in the order shown in the panel. */
-export const NLM_CATEGORIES = ['Vectors', 'Surfaces & ropes', 'Blocks', 'Springs', 'Pulleys', 'Wedges', 'Monkey'];
+export const NLM_CATEGORIES = ['Surfaces & ropes', 'Blocks', 'Springs', 'Pulleys', 'Wedges', 'Monkey'];
 export const NLM_COMPONENTS: Comp[] = comps;
