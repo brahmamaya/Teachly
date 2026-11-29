@@ -52,7 +52,11 @@ const monkey = (cx: number, cy: number, ink: string): El[] => {
 
 /** Bodies joined by a string over a pulley: pulling one end moves the other (see the Select tool). */
 const on = (role: 'a' | 'b', els: El[]): El[] => els.map((e) => ({ ...e, mech: role }) as El);
-const str = (e: PathEl): PathEl => ({ ...e, mech: 'rope' });
+/** The string; `travelA`: how far the body at end a may move towards the pulley before its surface ends. */
+const str = (e: PathEl, travelA?: number): PathEl => {
+  const q = e.pts, la = Math.hypot(q[0] - q[3], q[1] - q[4]);
+  return { ...e, mech: 'rope', ...(travelA !== undefined ? { keep: [Math.max(24, la - travelA), 24] as [number, number] } : {}) };
+};
 
 const { comps, add } = makeAdder();
 
@@ -139,7 +143,7 @@ add('Pulleys', 'tab', 'Block on table + hanging block', (k) => [
   rect(-340, 0, 470, 34, { fill: C.grey, size: 4, surf: true }, k),
   rect(130, -4, 22, 56, { fill: C.grey, size: 3 }, k),
   ...pulley(172, -10, 30, k),
-  str(rope([[-30, -40], [172, -40], ...arcPts(172, -10, 30, -Math.PI / 2, 0, 10), [202, 130]], k)),
+  str(rope([[-30, -40], [172, -40], ...arcPts(172, -10, 30, -Math.PI / 2, 0, 10), [202, 130]], k), 130 - -30 - 4),
   ...on('a', block(-100, -45, 140, 90, 'm₁', C.block1, k)),
   ...on('b', block(202, 172, 110, 84, 'm₂', C.block2, k)),
 ]);
@@ -155,7 +159,7 @@ add('Pulleys', 'ptwo', 'Block on wedge + hanging block', (k) => {
     line(tx, ty, px, py, { color: C.grey, size: 8 }, k),
     ...on('a', onSlope(bx, by, th, t, 120, 70, 'm₁', C.block1, k)),
     ...pulley(px, py, pr, k),
-    str(rope([[cx + ux * 60, cy + uy * 60], ...arcPts(px, py, pr, -Math.PI / 2, 0, 10), [px + pr, ty + h * 0.55]], k)),
+    str(rope([[cx + ux * 60, cy + uy * 60], ...arcPts(px, py, pr, -Math.PI / 2, 0, 10), [px + pr, ty + h * 0.55]], k), hyp(w, h) - (t + 60) - 4),
     ...on('b', block(px + pr, ty + h * 0.55 + 45, 100, 80, 'm₂', C.block2, k)),
   ];
 });

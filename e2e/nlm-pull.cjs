@@ -46,6 +46,34 @@ const { check, finish } = require('./lib.cjs');
     check(`${id}: m₁ moves by the same amount along its side of the string`, Math.abs(da - db) < 1.5, `m₁ ${da.toFixed(1)}, m₂ ${db.toFixed(1)}`);
     check(`${id}: the wedge / table / pulley stay where they are`, JSON.stringify(after.still) === JSON.stringify(r.still), '');
   }
+  // pulled far: m1 stops where its surface ends (the top of the wedge, the edge of the table), never in the pulley
+  for (const [id, surfIs] of [['ptwo', (e) => e.type === 'path' && e.closed && e.surf && !e.mech], ['tab', (e) => e.type === 'path' && e.closed && e.surf && !e.mech]]) {
+    const r2 = await p.evaluate(async (id) => {
+      const { store } = window.__teachly;
+      const { NLM_COMPONENTS } = await import('/src/subjects/nlm.ts');
+      const { translateEl } = await import('/src/geometry.ts');
+      store.commit([{ ...store.page, els: [], bg: '#000000' }], 0);
+      const [cx, cy] = window.teachly.board.toWorld(500, 300);
+      store.addEls(NLM_COMPONENTS.find((x) => x.id === id).make('#ffffff').map((e) => ({ ...translateEl(e, cx, cy), group: 'g' })));
+      store.setTool({ tool: 'select' });
+      const e = store.page.els.find((x) => x.mech === 'b' && x.type === 'path');
+      const xs = [], ys = []; for (let i = 0; i < e.pts.length; i += 3) { xs.push(e.pts[i]); ys.push(e.pts[i + 1]); }
+      return window.teachly.board.toScreen((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
+    }, id);
+    await p.mouse.move(r2[0], r2[1]);
+    await p.mouse.down();
+    for (let i = 1; i <= 12; i++) await p.mouse.move(r2[0], r2[1] + i * 50);
+    await p.mouse.up();
+    await p.waitForTimeout(200);
+    const m = await p.evaluate((src) => {
+      const surfIs = eval(src);
+      const els = window.__teachly.store.page.els;
+      const maxX = (e) => { let x = -1e9; for (let i = 0; i < e.pts.length; i += 3) x = Math.max(x, e.pts[i]); return x; };
+      const a = els.find((x) => x.mech === 'a' && x.type === 'path'), surf = els.filter(surfIs).sort((u, v) => maxX(v) - maxX(u))[0];
+      return { block: Math.round(maxX(a)), surface: Math.round(maxX(surf)) };
+    }, surfIs.toString());
+    check(`${id}: pulled far, m₁ stops where its surface ends (not in the pulley)`, m.block <= m.surface + 8, JSON.stringify(m));
+  }
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();
