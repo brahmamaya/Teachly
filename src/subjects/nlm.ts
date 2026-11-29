@@ -169,26 +169,6 @@ add('Wedges', 'w30', 'Wedge 30°', (k) => wedge(30, k, false));
 
 // ---------------------------------------------------------------- Monkey problems
 add('Monkey', 'mk', 'Monkey', (k) => monkey(0, 0, k));
-add('Monkey', 'mkr', 'Monkey on a rope', (k) => [...support(-80, -220, 80, -220, -1, k), line(0, -220, 0, 190, { color: C.orange, size: 5 }, k), ...monkey(0, 70, k)]);
-add('Monkey', 'mkp', 'Monkey and block over a pulley', (k) => [
-  ...support(-80, -230, 80, -230, -1, k),
-  line(0, -230, 0, -184, { size: 5 }, k),
-  ...pulley(0, -140, 44, k),
-  ropeOver(0, -140, 44, -20, 90, k),
-  ...monkey(-44, 50, k),
-  ...block(44, 140, 120, 100, 'M', C.block2, k),
-  text('m', -112, 50, k, 34),
-]);
-add('Monkey', 'mkb', 'Monkey climbing, two equal blocks', (k) => [
-  ...support(-80, -230, 80, -230, -1, k),
-  line(0, -230, 0, -184, { size: 5 }, k),
-  ...pulley(0, -140, 44, k),
-  ropeOver(0, -140, 44, 128, 128, k),
-  ...monkey(-44, 10, k),
-  ...block(-44, 170, 68, 84, 'M', C.block2, k),
-  ...block(44, 170, 68, 84, 'M', C.block2, k),
-  ...vec(112, -20, 112, -100, C.teal, 'v', 30, 0, k),
-]);
 
 /** Parts of the catalogue, in the order shown in the panel. */
 export const NLM_CATEGORIES = ['Surfaces & ropes', 'Blocks', 'Springs', 'Pulleys', 'Wedges', 'Monkey'];

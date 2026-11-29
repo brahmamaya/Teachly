@@ -43,7 +43,7 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   await page.waitForTimeout(500);
   check('+ opens the big window', !!(await page.$('.subj-panel')));
   const n = (await page.$$('.subj-panel .sp-tile')).length;
-  check('it has the pieces the owner kept (25, with the elevator)', n === 25, String(n));
+  check('it has the pieces the owner kept (22, with the elevator)', n === 22, String(n));
   const names = await page.$$eval('.subj-panel .sp-name', (a) => a.map((x) => x.textContent));
   const more = ['Atwood machine (m₁, m₂)', 'Wedge 30°', 'Monkey', 'Block on table + hanging block', 'Block on wedge + hanging block', 'Elevator (lift) with block', 'Trolley with block'];
   check('with the pulley setups, the elevator, the wedge and the monkey', more.every((x) => names.includes(x)), more.filter((x) => !names.includes(x)).join());
