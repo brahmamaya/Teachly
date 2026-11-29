@@ -11351,3 +11351,166 @@ body .subj-dock .sd-more {
   font-weight: 700;
   letter-spacing: 0;
 }
+
+/* ======== Graph, clean calculator look (owner, 29 Nov: wanted a calm, smooth tool instead of the neon one):
+   a white sheet, a list of numbered equations with a colour dot each, a light keypad, a quiet toolbar. No glows,
+   gradients or wide display type. ======== */
+body .panel.g-panel {
+  background: #fff;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --text: #1f2937;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --surface: #fff;
+  --surface-2: #f3f4f6;
+  --accent-soft: rgba(13, 148, 136, 0.12);
+}
+body .panel.g-panel .panel-head {
+  font-family: 'Exo 2', 'Noto Sans', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #111827;
+  border-color: #eef0f3;
+}
+body .panel.g-panel .panel-head span { font-family: inherit; letter-spacing: 0; }
+body .panel.g-panel .panel-head svg { color: #0d9488; }
+
+/* examples: quiet grey pills */
+body .panel.g-panel .gx-ex {
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  color: #374151;
+  font-weight: 600;
+  transition: background-color 0.15s, transform 0.12s;
+}
+body .panel.g-panel .gx-ex:active { background: #eef2f7; transform: scale(0.95); }
+
+/* the equation list: one card, rows split by hairlines, a grey gutter with the number and the colour dot */
+body .panel.g-panel .gx-list {
+  gap: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+}
+body .panel.g-panel .gx-row {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  border-bottom: 1px solid #eef0f3;
+  transition: background-color 0.15s;
+}
+body .panel.g-panel .gx-row:last-child { border-bottom: 0; }
+body .panel.g-panel .gx-row.on { background: #fff; box-shadow: inset 3px 0 0 var(--c); }
+body .panel.g-panel .gx-gut {
+  flex: none;
+  align-self: stretch;
+  width: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: #f5f6f8;
+  border-right: 1px solid #eef0f3;
+}
+body .panel.g-panel .gx-row.on .gx-gut { background: color-mix(in srgb, var(--c) 10%, #f5f6f8); }
+body .panel.g-panel .gx-n { font: 600 10px 'Exo 2', system-ui, sans-serif; color: #9ca3af; line-height: 1; }
+body .panel.g-panel .gx-dot {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--c);
+  background: var(--c);
+  box-shadow: none;
+  transition: background-color 0.15s, transform 0.12s;
+}
+body .panel.g-panel .gx-dot:active { transform: scale(0.88); }
+body .panel.g-panel .gx-dot.off { background: #fff; opacity: 1; }
+body .panel.g-panel .gx-y {
+  margin-left: 12px;
+  font: italic 400 19px 'Times New Roman', Georgia, serif;
+  color: #6b7280;
+}
+body .panel.g-panel .gx-row input {
+  color: #111827 !important;
+  font: 400 20px 'Times New Roman', Georgia, serif !important;
+  padding: 12px 8px !important;
+}
+body .panel.g-panel .gx-row input::placeholder { color: #b6bcc6; font-style: italic; }
+body .panel.g-panel .gx-x { color: #9ca3af; margin-right: 4px; transition: background-color 0.15s, color 0.15s; }
+body .panel.g-panel .gx-x:active { background: #f3f4f6; color: #374151; }
+body .panel.g-panel .gx-add {
+  border: 0;
+  background: transparent;
+  color: #0d9488;
+  text-align: left;
+  padding: 6px 4px;
+  font-weight: 700;
+  transition: opacity 0.15s;
+}
+body .panel.g-panel .gx-add:active { opacity: 0.6; }
+
+/* sliders */
+body .panel.g-panel .gx-sliders { background: #f9fafb; border: 1px solid #eef0f3; }
+body .panel.g-panel .gx-slider b { color: #0d9488; font-family: 'Times New Roman', Georgia, serif; }
+body .panel.g-panel .gx-slider input { accent-color: #0d9488; }
+body .panel.g-panel .gx-slider span { font-family: 'Exo 2', system-ui, sans-serif; color: #374151; }
+
+/* keypad: light grey tray, white keys with a soft edge */
+body .panel.g-panel .mk { background: #f3f4f6; border: 1px solid #e5e7eb; }
+body .panel.g-panel .mk-tabs { background: #e5e7eb; }
+body .panel.g-panel .mk-tab { color: #6b7280; }
+body .panel.g-panel .mk-tab.on { background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14); }
+body .panel.g-panel .mk-key {
+  background: #fff;
+  border: 0;
+  color: #1f2937;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  font-weight: 500;
+}
+body .panel.g-panel .mk-key:active { background: #e6f5f3; transform: scale(0.94); }
+body .panel.g-panel .mk-key.op,
+body .panel.g-panel .mk-bottom .mk-key { background: #e9ebef; }
+body .panel.g-panel .mk-key.var { color: #0d9488; }
+
+/* the graph area */
+body .panel.g-panel .gx-stage { border-radius: 12px; box-shadow: inset 0 0 0 1px #e5e7eb; }
+body .panel.g-panel .gx-zoom button {
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #374151;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: background-color 0.15s, transform 0.12s;
+}
+body .panel.g-panel .gx-zoom button:active { background: #f3f4f6; transform: scale(0.92); }
+body .panel.g-panel .gx-hint { color: #9ca3af; }
+
+/* bottom bar */
+body .panel.g-panel .gx-chip {
+  border: 1px solid #e5e7eb;
+  color: #4b5563;
+  background: #fff;
+  font-weight: 600;
+  box-shadow: none;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+body .panel.g-panel .gx-chip.on { border-color: #99d8d0; background: #e6f5f3; color: #0f766e; box-shadow: none; }
+body .panel.g-panel .gx-bg { border-color: #d1d5db; }
+body .panel.g-panel .gx-bg.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0d9488; }
+body .panel.g-panel .gx-err { color: #dc2626; }
+body .panel.g-panel .gx-put {
+  background: #0d9488;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.3);
+}
+body .panel.g-panel .gx-put:active { background: #0f766e; transform: scale(0.96); }
+body .panel.g-panel:not(.g-wide) .gx-bar { background: #fff; }

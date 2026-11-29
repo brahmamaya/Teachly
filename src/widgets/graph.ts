@@ -278,24 +278,24 @@ export function buildGraph(spec: Spec, box: Rect, theme: Theme): El[] {
   // Legend first (top-left), so nothing else lands on it.
   fs.forEach((q, i) => place(q.label, [[gx0 + 8 * u, gy0 + 8 * u + i * fontSize * 2.2]], q.color, Math.round(fontSize * 1.15), 'exo', T.label, true));
   // Axis letters.
-  place('x', [[gx1 - fontSize * 1.4, ay - fontSize * 2.1], [gx1 - fontSize * 1.4, ay + 6 * u]], T.axis, Math.round(fontSize * 1.2), 'orbitron');
-  place('y', [[ax + 8 * u, gy0 + 2 * u], [ax - fontSize * 1.6, gy0 + 2 * u]], T.axis, Math.round(fontSize * 1.2), 'orbitron');
+  place('x', [[gx1 - fontSize * 1.4, ay - fontSize * 2.1], [gx1 - fontSize * 1.4, ay + 6 * u]], T.axis, Math.round(fontSize * 1.2), 'exo');
+  place('y', [[ax + 8 * u, gy0 + 2 * u], [ax - fontSize * 1.6, gy0 + 2 * u]], T.axis, Math.round(fontSize * 1.2), 'exo');
   // Numbers along the axes (skipped where they would collide).
   const below = ay + 6 * u < gy1 - fontSize * 2;
   for (let x = Math.ceil(x0 / sx) * sx; x <= x1 + 1e-9; x += sx) {
     if (Math.abs(x) < sx / 2) continue;
     const t = fmtNum(+x.toPrecision(10)), px = X(x);
-    const w = measureText(t, fontSize, true, 999, false, 'orbitron').w;
-    place(t, [below ? [px - w / 2, ay + 5 * u] : [px - w / 2, ay - fontSize * 1.6 - 5 * u]], T.tick, fontSize, 'orbitron');
+    const w = measureText(t, fontSize, true, 999, false, 'exo').w;
+    place(t, [below ? [px - w / 2, ay + 5 * u] : [px - w / 2, ay - fontSize * 1.6 - 5 * u]], T.tick, fontSize, 'exo');
   }
   const left = ax - 60 * u > gx0;
   for (let y = Math.ceil(y0 / sy) * sy; y <= y1 + 1e-9; y += sy) {
     if (Math.abs(y) < sy / 2) continue;
     const t = fmtNum(+y.toPrecision(10)), py = Y(y);
-    const w = measureText(t, fontSize, true, 999, false, 'orbitron').w;
-    place(t, [left ? [ax - w - 7 * u, py - fontSize * 0.65] : [ax + 7 * u, py - fontSize * 0.65]], T.tick, fontSize, 'orbitron');
+    const w = measureText(t, fontSize, true, 999, false, 'exo').w;
+    place(t, [left ? [ax - w - 7 * u, py - fontSize * 0.65] : [ax + 7 * u, py - fontSize * 0.65]], T.tick, fontSize, 'exo');
   }
-  if (X(0) === ax && Y(0) === ay) place('0', [[ax - fontSize - 4 * u, ay + 4 * u]], T.tick, fontSize, 'orbitron');
+  if (X(0) === ax && Y(0) === ay) place('0', [[ax - fontSize - 4 * u, ay + 4 * u]], T.tick, fontSize, 'exo');
 
   // Curves: one clean, solid line each, clipped to the panel.
   const span = y1 - y0;
@@ -415,8 +415,8 @@ export function openGraph(host: HTMLElement, board: Board): void {
   const renderList = () => {
     list.innerHTML = fns
       .map(
-        (f, i) => `<div class="gx-row ${i === active ? 'on' : ''}" data-row="${i}" style="--c:${CURVES[i % CURVES.length]}">
-          <button class="gx-dot ${hidden[i] ? 'off' : ''}" data-hide="${i}" title="Show / hide" aria-label="Show or hide"></button>
+        (f, i) => `<div class="gx-row ${i === active ? 'on' : ''}" data-row="${i}" style="--c:${(theme === 'light' ? CURVES_LIGHT : CURVES)[i % CURVES.length]}">
+          <span class="gx-gut"><span class="gx-n">${i + 1}</span><button class="gx-dot ${hidden[i] ? 'off' : ''}" data-hide="${i}" title="Show / hide" aria-label="Show or hide"></button></span>
           <span class="gx-y">y =</span>
           <input data-f="${i}" value="${f.replace(/"/g, '&quot;')}" placeholder="${i === 0 ? 'tap an example or the keys' : 'another equation'}" autocomplete="off" spellcheck="false" ${touch ? 'inputmode="none"' : ''}>
           <button class="gx-x" data-del="${i}" aria-label="Remove">×</button>
@@ -695,6 +695,8 @@ export function openGraph(host: HTMLElement, board: Board): void {
       } catch {
         /* ignore */
       }
+      // the colour dots follow the curves' colours for this background
+      list.querySelectorAll<HTMLElement>('.gx-row').forEach((r, i) => r.style.setProperty('--c', (theme === 'light' ? CURVES_LIGHT : CURVES)[i % CURVES.length]));
       redraw();
     } else if (d.tog) {
       if (d.tog === 'grid') grid = !grid;
@@ -736,6 +738,6 @@ export function openGraph(host: HTMLElement, board: Board): void {
   renderList();
   syncSliders();
   // Fonts first, so labels are measured with the right typeface.
-  void document.fonts?.load('700 16px "Orbitron"').then(() => document.fonts.load('700 16px "Exo 2"')).finally(redraw);
+  void document.fonts?.load('700 16px "Exo 2"').finally(redraw);
   redraw();
 }
