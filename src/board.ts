@@ -612,6 +612,8 @@ export class Board {
 
   // ---- input -----------------------------------------------------------------
 
+  /** Time of the newest sample used, per pointer (older repeats are dropped). */
+  private sampleT = new Map<number, number>();
   /** Board position on screen, measured on resize (not on every pointer event). */
   private rect = { left: 0, top: 0 };
 
@@ -623,8 +625,16 @@ export class Board {
     };
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
     const [x, y] = this.toWorld(sx, sy);
-    const co = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    const all = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
     const pr = typeof e.getPredictedEvents === 'function' ? e.getPredictedEvents() : [];
+    // Each pen / touch sample is used once and in order: iPad Safari sometimes hands the same (older) samples to
+    // the next move again, and the line then stepped back and forward (a notch, a straight bit, a corner).
+    if (e.type === 'pointerdown') this.sampleT.delete(e.pointerId);
+    const since = this.sampleT.get(e.pointerId) ?? -Infinity;
+    const co = all.filter((c) => c.timeStamp > since);
+    const fresh = co.length > 0 || all.length === 0 && e.timeStamp > since;
+    this.sampleT.set(e.pointerId, Math.max(since, e.timeStamp, ...co.map((c) => c.timeStamp)));
+    if (e.type === 'pointerup' || e.type === 'pointercancel') this.sampleT.delete(e.pointerId);
     return {
       id: e.pointerId,
       x,
@@ -639,7 +649,7 @@ export class Board {
       alt: e.altKey,
       ctrl: e.ctrlKey || e.metaKey,
       button: e.button,
-      samples: co.length ? co.map(conv) : [[x, y, this.pressure(e)]],
+      samples: co.length ? co.map(conv) : fresh ? [[x, y, this.pressure(e)]] : [],
       predicted: pr.map(conv),
       time: e.timeStamp,
     };
