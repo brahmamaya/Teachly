@@ -8,7 +8,7 @@ import { fadeOut, toast } from './panel';
 
 // Pages (side panel): every page as a thumbnail in a vertical list.
 // Tap a page to open it; the buttons below act on the open page. The
-// "Expand" tab on its edge opens the full-screen page grid (pagegrid.ts).
+// The expand icon at the top left of the panel opens the full-screen page grid (pagegrid.ts).
 
 /** Drag data type for a page dragged out of the page sorter. */
 export const PAGE_DRAG = 'application/x-teachly-page';
@@ -100,8 +100,7 @@ export class PagesPanel {
     const thumb = (k: number) => `<button class="page-thumb ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}" aria-label="Page ${k + 1}">
             <img alt="" draggable="false"><span>${k + 1}</span></button>`;
     el.innerHTML = `
-      <button class="pages-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}<span>Expand</span></button>
-      <header class="pages-head"><b>Pages</b><span>${pages.length}</span><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>
+      <header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>
       <div class="pages-list ${big ? 'windowed' : ''}">${big ? '<i class="pv-pad top"></i><div class="pv-items"></div><i class="pv-pad bottom"></i>' : pages.map((_p, k) => thumb(k)).join('')}</div>
       <div class="pages-actions">
         <button data-pg="up" ${i === 0 ? 'disabled' : ''}>${icon('up', 20)}<span>Up</span></button>
@@ -446,7 +445,8 @@ export class PagesPanel {
         store.deletePage(i);
         return toast('Page deleted — tap Undo to bring it back');
       case 'add':
-        store.addPage(store.doc.pages.length - 1);
+        // right after the page that is chosen (the teacher picks where the new page goes)
+        store.addPage(i);
         return;
     }
   }
