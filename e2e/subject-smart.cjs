@@ -113,11 +113,11 @@ const deg = (r) => (r * 180) / Math.PI;
   await page.waitForTimeout(250);
   const sp2 = (await lastGroup())[0];
   check('spring: squeezing it packs the coils closer, coil height unchanged', len(sp2.pts) < len(sp1.pts) - 150 && Math.abs(amp(sp2.pts) - amp(sp0.pts)) < 0.5 && sp2.pts.length === sp0.pts.length, `${len(sp2.pts).toFixed(0)}`);
-  // line ends: a vector gets longer only, thickness and arrow head stay, its label follows
+  // line ends: a string gets longer only, its thickness stays (the NLM vectors were removed, 29 Nov)
   await page.evaluate(() => window.__teachly.store.clearSelection());
-  await drag('f', 700, 700);
+  await drag('rope', 700, 700);
   const v0 = await lastGroup();
-  const line0 = v0.find((e) => e.type === 'path'), lab0 = v0.find((e) => e.type === 'text');
+  const line0 = v0.find((e) => e.type === 'path');
   const tip = await scr(line0.pts[3], line0.pts[4]);
   await page.mouse.move(tip[0], tip[1]);
   await page.mouse.down();
@@ -126,9 +126,8 @@ const deg = (r) => (r * 180) / Math.PI;
   await page.mouse.up();
   await page.waitForTimeout(250);
   const v1 = await lastGroup();
-  const line1 = v1.find((e) => e.type === 'path'), lab1 = v1.find((e) => e.type === 'text');
-  check('vector: pulling its tip lengthens only the line', len(line1.pts) > len(line0.pts) + 150 && line1.size === line0.size && line1.arrow === 1 && lab1.fontSize === lab0.fontSize, `${len(line0.pts).toFixed(0)} -> ${len(line1.pts).toFixed(0)}`);
-  check('vector: the label stays over the middle', Math.abs((lab1.x + lab1.w / 2) - ((line1.pts[0] + line1.pts[3]) / 2)) < 6);
+  const line1 = v1.find((e) => e.type === 'path');
+  check('string: pulling its end lengthens only the line', len(line1.pts) > len(line0.pts) + 150 && line1.size === line0.size, `${len(line0.pts).toFixed(0)} -> ${len(line1.pts).toFixed(0)}`);
 
   // colours follow the board
   const darkFill = await page.evaluate(() => window.__teachly.store.page.els.find((e) => e.snap === 'block')?.fill);

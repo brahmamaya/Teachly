@@ -20,7 +20,7 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   await page.waitForTimeout(200);
   await page.click('.spk-item[data-c="11"]');
   await page.waitForTimeout(200);
-  check('chapters: Laws of Motion is ready, others say Soon', !!(await page.$('.spk-item.ready[data-ch="phy-11-nlm"]')) && (await page.$$('.spk-item[disabled]')).length === 13);
+  check('chapters: every Class 11 chapter is ready (none says Soon)', !!(await page.$('.spk-item.ready[data-ch="phy-11-nlm"]')) && (await page.$$('.spk-item.ready')).length === 14 && (await page.$$('.spk-item[disabled]')).length === 0);
   await page.click('.spk-item[data-ch="phy-11-nlm"]');
   await page.waitForTimeout(700);
   const label = await page.$eval('.sd-name', (e) => e.textContent);
