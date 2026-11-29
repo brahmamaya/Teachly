@@ -496,6 +496,10 @@ export class SubjectPanel {
       drag?.ghost?.remove();
       drag = null;
       el.classList.remove('sp-dragging');
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onCancel, true);
+      window.removeEventListener('pointerdown', onOther, true);
     };
     el.addEventListener('pointerdown', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('.sp-tile');
@@ -503,7 +507,14 @@ export class SubjectPanel {
       if (!t || !c || e.button > 0) return;
       drag = { c, id: e.pointerId, x: e.clientX, y: e.clientY, started: false, ghost: null, touch: e.pointerType === 'touch' };
     });
-    el.addEventListener('pointermove', (e) => {
+    // While a piece is carried, the page itself also listens: the finger's "up" must always end the drag, even when
+    // the dock moves or is redrawn under it (the carried picture stayed stuck on the screen on an iPad).
+    const onMove = (e: PointerEvent) => move(e);
+    const onUp = (e: PointerEvent) => end(e, false);
+    const onCancel = (e: PointerEvent) => end(e, true);
+    // another touch or the pen somewhere else while a piece is carried: the carrying stops (nothing is placed)
+    const onOther = (e: PointerEvent) => drag && e.pointerId !== drag.id && cleanup();
+    const move = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.started) {
@@ -519,10 +530,15 @@ export class SubjectPanel {
         document.body.appendChild(ghost);
         drag.ghost = ghost;
         el.classList.add('sp-dragging');
+        window.addEventListener('pointermove', onMove, true);
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('pointercancel', onCancel, true);
+        window.addEventListener('pointerdown', onOther, true);
       }
       e.preventDefault();
       if (drag.ghost) drag.ghost.style.transform = `translate(${e.clientX - 80}px, ${e.clientY - 60}px)`;
-    });
+    };
+    el.addEventListener('pointermove', move);
     const end = (e: PointerEvent, cancel: boolean) => {
       if (!drag || e.pointerId !== drag.id) return;
       const d = drag;
