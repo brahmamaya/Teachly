@@ -1,0 +1,39 @@
+APP NAME (max 30)
+Physica Notes
+
+SHORT DESCRIPTION (max 80)
+Smooth digital board for teaching: pen, physics diagrams, graphs and PDFs.
+
+FULL DESCRIPTION (max 4000)
+Physica Notes is a smooth digital board for teaching and learning. Write and draw on a phone, tablet, iPad-size screen or a big classroom board, exactly as you would on a whiteboard, and keep every lesson as a notebook.
+
+WRITE AND DRAW
+• Smooth, sharp ink that keeps up with fast writing, at any zoom
+• Pens, highlighter, eraser and your own three favourite colours one tap away
+• Shapes: circle, line, rectangle, arrows, triangles, 3D solids and more
+• Text with size control while you type
+• Select, move, resize, rotate, copy and clone anything you wrote
+
+PHYSICS, READY TO DRAW
+• Physics shapes for Class 11 and 12 chapters: blocks, pulleys, strings, springs, inclines, circuits, lenses and more, drawn like a textbook
+• Strings over pulleys move like the real thing when you drag a block
+• Graph y = f(x): type an equation, see the curve, put it on the board
+• Ruler, set squares, protractor and a compass for constructions
+• Scientific calculator that writes the answer on the board
+
+TEACH THE CLASS
+• Pages you can add, reorder, copy and open full screen
+• Open PDFs and PowerPoint slides and write on them
+• Timer, ABCD poll, random student picker and team scoreboard
+• Spotlight, screen cover and magnifier to focus attention
+• Laser pointer and tape to hide answers until you reveal them
+• Read-only mode while you explain, so nothing changes by mistake
+• Save pages as PDF or picture
+
+YOUR DATA STAYS WITH YOU
+• No account, no sign-in, no ads, no tracking
+• Everything stays on your device; nothing is sent anywhere
+• Backup all your notebooks into one file and bring them back any time
+• Works fully offline
+
+Made for teachers, tutors and students who want a calm, fast board that just works.
