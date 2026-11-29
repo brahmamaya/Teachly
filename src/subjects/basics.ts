@@ -26,6 +26,14 @@ const axes = (xn: string, yn: string, ink: string, w = 260, h = 200): El[] => [
 ];
 /** A charge: a coloured ball with + or −. */
 const charge = (cx: number, cy: number, plus: boolean, r = 26): El[] => [circle(cx, cy, r, { fill: C.pulley, color: plus ? C.red : C.blue, size: 4 }, '#fff'), text(plus ? '+' : '−', cx, cy - 2, plus ? C.red : C.blue, r * 1.5)];
+/**
+ * An angle as a textbook marks it: a small arc at the corner (vx, vy) between the directions a1 and a2 (radians,
+ * y down), and its name in the middle of the opening, just outside the arc.
+ */
+const angleMark = (vx: number, vy: number, a1: number, a2: number, label: string, ink: string, r = 44): El[] => {
+  const mid = (a1 + a2) / 2, d = r + 22;
+  return [poly(arcPts(vx, vy, r, a1, a2, 12), { size: 2.5 }, ink, false), text(label, vx + Math.cos(mid) * d, vy + Math.sin(mid) * d, ink, 28)];
+};
 /** A dashed line. */
 const dash = (x1: number, y1: number, x2: number, y2: number, ink: string, size = 3): PathEl => line(x1, y1, x2, y2, { size, dash: true }, ink);
 /** A round meter (A, V, G) with its two leads. */
@@ -154,7 +162,7 @@ export const PLANE = chapter((add) => {
     ...vec(0, 0, 200, -140, C.red, 'A', -20, -40, k),
     ...vec(0, 0, 200, 0, C.blue, 'Aₓ', 0, 30, k, true),
     ...vec(200, 0, 200, -140, C.green, 'Ay', 40, 0, k, true),
-    text('θ', 56, -18, k, 26),
+    ...angleMark(0, 0, Math.atan2(-140, 200), 0, 'θ', k),
   ]);
   add('proj', 'Projectile path', (k) => {
     const pts: P[] = Array.from({ length: 31 }, (_, i): P => { const x = -240 + i * 16; const t = (x + 240) / 480; return [x, -4 * 220 * t * (1 - t)]; });
@@ -163,7 +171,8 @@ export const PLANE = chapter((add) => {
       poly(pts, { size: 3, dash: true }, k, false),
       ...ball(-240, -18, 16, C.blue, k),
       ...vec(-240, -18, -160, -120, C.teal, 'u', -28, -10, k),
-      text('θ', -192, -34, k, 28),
+      dash(-240, -18, -140, -18, k),
+      ...angleMark(-240, -18, Math.atan2(-102, 80), 0, 'θ', k, 40),
       dash(0, -220, 0, 0, k),
       text('H', 26, -110, k, 30),
       line(-240, 44, 240, 44, { size: 3, arrow: 2 }, k),
@@ -176,11 +185,12 @@ export const PLANE = chapter((add) => {
 
 export const WORK = chapter((add) => {
   add('blk', 'Block on ground', (k) => [...support(-220, 45, 220, 45, 1, k), ...block(0, 0, 140, 90, 'm', C.block1, k)]);
-  add('fang', 'Force at an angle', (k) => [...vec(0, 0, 170, -100, C.red, 'F', -10, -36, k), dash(0, 0, 200, 0, k), text('θ', 60, -18, k, 26)]);
+  add('fang', 'Force at an angle', (k) => [...vec(0, 0, 170, -100, C.red, 'F', -10, -36, k), dash(0, 0, 200, 0, k), ...angleMark(0, 0, Math.atan2(-100, 170), 0, 'θ', k, 50)]);
   add('spring', 'Spring', (k) => [spring(-120, 0, 120, 0, 8, 22, {}, k)]);
   add('track', 'Curved track (height h)', (k) => {
     const pts: P[] = Array.from({ length: 41 }, (_, i): P => { const x = -260 + i * 13; return [x, -160 * Math.exp(-(((x + 120) / 90) ** 2)) - 60 * Math.exp(-(((x - 140) / 70) ** 2))]; });
-    return [poly(pts, { size: 5, surf: true }, k, false), ...ball(-120, -184, 22, C.blue, k), ...vec(-180, 0, -180, -160, k, 'h', -26, 0, k)];
+    // h measured straight down from the ball at the top to the ground the track starts from
+    return [...support(-280, 0, 280, 0, 1, k), poly(pts, { size: 5, surf: true }, k, false), ...ball(-120, -184, 22, C.blue, k), line(-120, -160, -120, -2, { size: 3, arrow: 2, dash: true }, k), text('h', -94, -80, k, 30)];
   });
   add('vcirc', 'Vertical circle (string + ball)', (k) => [circle(0, 0, 150, { size: 3, dash: true }, k), dot(0, 0, 7, k, k), line(0, 0, 0, 150, { color: C.orange, size: 4 }, k), ...ball(0, 150, 20, C.blue, k), ...vec(20, 150, 120, 150, C.teal, 'u', 0, 28, k)]);
 });
@@ -189,7 +199,7 @@ export const ROTATION = chapter((add) => {
   add('rod', 'Rod with pivot', (k) => [rect(-200, -10, 400, 20, { fill: C.grey, size: 3 }, k), dot(0, 0, 8, C.red, k)]);
   add('ring', 'Ring', (k) => [circle(0, 0, 110, { size: 8 }, k), dot(0, 0, 5, k, k)]);
   add('disc', 'Disc', (k) => [circle(0, 0, 110, { fill: C.grey, size: 4 }, k), dot(0, 0, 6, k, k), text('R', 50, -18, k, 26), line(0, 0, 110, 0, { size: 2.5 }, k)]);
-  add('wheel', 'Wheel rolling on ground', (k) => [...support(-240, 100, 240, 100, 1, k), circle(0, 0, 100, { fill: C.grey, size: 4 }, k), dot(0, 0, 6, k, k), ...vec(0, 0, 140, 0, C.teal, 'v', 0, -30, k), poly(arcPts(0, 0, 70, -2.7, -1.2, 14), { color: C.pink, size: 5, arrow: 1 }, k, false), text('ω', -70, -78, C.pink, 34)]);
+  add('wheel', 'Wheel rolling on ground', (k) => [...support(-240, 100, 240, 100, 1, k), circle(0, 0, 100, { fill: C.grey, size: 4 }, k), dot(0, 0, 6, k, k), ...vec(0, 0, 140, 0, C.teal, 'v', 0, -30, k), poly(arcPts(0, 0, 70, -2.7, -1.2, 14), { color: C.pink, size: 5, arrow: 1 }, k, false), text('ω', Math.cos(-1.95) * 40, Math.sin(-1.95) * 40, C.pink, 34)]);
   add('axis', 'Axis of rotation', (k) => [dash(0, -190, 0, 190, k, 4), poly(Array.from({ length: 23 }, (_, i): P => { const a = 0.35 + (i / 22) * (Math.PI * 2 - 0.9); return [Math.cos(a) * 70, -120 + Math.sin(a) * 20]; }), { color: C.pink, size: 5, arrow: 1 }, k, false), text('ω', 96, -140, C.pink, 34)]);
   add('torque', 'Force on a rod (torque)', (k) => [rect(-200, -10, 400, 20, { fill: C.grey, size: 3 }, k), dot(-200, 0, 8, C.red, k), ...vec(160, 0, 160, -120, C.red, 'F', 30, 0, k), text('r', 0, 34, k, 28)]);
 });
@@ -258,14 +268,14 @@ export const KINETIC = chapter((add) => {
 });
 
 export const SHM = chapter((add) => {
-  add('pend', 'Simple pendulum', (k) => [...support(-80, -200, 80, -200, -1, k), dash(0, -200, 0, 60, k), line(0, -200, 100, 40, { color: C.orange, size: 4 }, k), ...ball(100, 40, 24, C.blue, k), text('θ', 22, -130, k, 26), text('L', 70, -90, k, 28)]);
+  add('pend', 'Simple pendulum', (k) => [...support(-80, -200, 80, -200, -1, k), dash(0, -200, 0, 60, k), line(0, -200, 100, 40, { color: C.orange, size: 4 }, k), ...ball(100, 40, 24, C.blue, k), ...angleMark(0, -200, Math.atan2(240, 100), Math.PI / 2, 'θ', k, 52), text('L', 76, -92, k, 30)]);
   add('sblock', 'Spring and block', (k) => [...support(-250, -60, -250, 90, -1, k), ...support(-250, 45, 260, 45, 1, k).slice(0, 1), spring(-250, 0, -80, 0, 7, 20, {}, k), ...block(0, 0, 160, 90, 'm', C.block1, k), text('k', -165, -40, k, 32)]);
   add('hang', 'Hanging spring with mass', (k) => [...support(-80, -170, 80, -170, -1, k), spring(0, -170, 0, 0, 8, 20, {}, k), ...block(0, 50, 130, 100, 'm', C.block1, k)]);
   add('xt', 'Displacement – time (sine)', (k) => [...axes('t', 'x', k, 300, 120), line(0, 0, 0, 110, { size: 4 }, k), sine(0, 280, 0, 80, 1.5, { color: C.red, size: 4 }, k)]);
 });
 
 export const WAVES = chapter((add) => {
-  add('wave', 'Wave (sine)', (k) => [dash(-240, 0, 240, 0, k), sine(-240, 240, 0, 70, 2, { color: C.blue, size: 4 }, k), line(-120, -70, -120, 0, { size: 2.5, arrow: 2 }, k), text('A', -100, -36, k, 28), line(-240, -100, 0, -100, { size: 2.5, arrow: 2 }, k), text('λ', -120, -124, k, 28)]);
+  add('wave', 'Wave (sine)', (k) => [dash(-240, 0, 240, 0, k), sine(-240, 240, 0, 70, 2, { color: C.blue, size: 4 }, k), line(-180, -2, -180, -68, { size: 2.5, arrow: 2 }, k), text('A', -158, -34, k, 28), dash(-180, -70, -180, -104, k, 2), dash(60, -70, 60, -104, k, 2), line(-176, -96, 56, -96, { size: 2.5, arrow: 2 }, k), text('λ', -60, -122, k, 30)]);
   add('standing', 'Standing wave on a string', (k) => [...support(-260, -100, -260, 100, -1, k), ...support(260, -100, 260, 100, 1, k), sine(-260, 260, 0, 60, 1.5, { color: C.blue, size: 4 }, k), poly(Array.from({ length: 49 }, (_, i): P => [-260 + i * (520 / 48), Math.sin((i / 48) * 1.5 * Math.PI * 2) * 60]), { color: C.blue, size: 3, dash: true }, k, false)]);
   add('openpipe', 'Open pipe', (k) => [line(-240, -50, 240, -50, { size: 5 }, k), line(-240, 50, 240, 50, { size: 5 }, k)]);
   add('closedpipe', 'Closed pipe', (k) => [poly([[240, -50], [-240, -50], [-240, 50], [240, 50]], { size: 5 }, k, false)]);
@@ -284,7 +294,7 @@ export const CHARGES = chapter((add) => {
 });
 
 export const CAPACITANCE = chapter((add) => {
-  add('ppc', 'Parallel plate capacitor', (k) => [rect(-90, -140, 16, 280, { fill: C.red, size: 2 }, k), rect(74, -140, 16, 280, { fill: C.blue, size: 2 }, k), ...[-100, -30, 40, 110].map((y) => text('+', -110, y, C.red, 28)), ...[-100, -30, 40, 110].map((y) => text('−', 110, y, C.blue, 28)), ...[-80, 0, 80].flatMap((y) => [line(-60, y, 60, y, { color: C.orange, size: 3, arrow: 1 }, k)]), text('d', 0, 168, k, 28)]);
+  add('ppc', 'Parallel plate capacitor', (k) => [rect(-90, -140, 16, 280, { fill: C.red, size: 2 }, k), rect(74, -140, 16, 280, { fill: C.blue, size: 2 }, k), ...[-100, -30, 40, 110].map((y) => text('+', -110, y, C.red, 28)), ...[-100, -30, 40, 110].map((y) => text('−', 110, y, C.blue, 28)), ...[-80, 0, 80].flatMap((y) => [line(-60, y, 60, y, { color: C.orange, size: 3, arrow: 1 }, k)]), line(-72, 162, 72, 162, { size: 2.5, arrow: 2 }, k), text('d', 0, 188, k, 28)]);
   add('cap', 'Capacitor (symbol)', (k) => [line(-90, 0, -12, 0, { size: 4 }, k), line(-12, -40, -12, 40, { size: 6 }, k), line(12, -40, 12, 40, { size: 6 }, k), line(12, 0, 90, 0, { size: 4 }, k), text('C', 0, -64, k, 30)]);
   add('cell', 'Cell', (k) => [line(-90, 0, -8, 0, { size: 4 }, k), ...cellAt(0, k), line(8, 0, 90, 0, { size: 4 }, k), text('+', -30, -46, C.red, 30), text('−', 30, -46, C.blue, 30)]);
   add('equi', 'Equipotential surfaces', (k) => [...charge(0, 0, true), ...[70, 120, 170].map((r) => circle(0, 0, r, { size: 3, dash: true }, k))]);
