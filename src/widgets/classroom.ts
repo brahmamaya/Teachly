@@ -187,18 +187,27 @@ const FUNCS: [string, string, string, string][] = [
 ];
 
 export function openCalculator(host: HTMLElement, board: Board): void {
-  const body = floatingPanel(host, { id: 'calc', title: 'Calculator', iconName: 'calc', width: 340, dragAnywhere: true, className: 'panel-grab' });
+  const body = floatingPanel(host, { id: 'calc', title: 'Calculator', iconName: 'calc', width: 340, dragAnywhere: true, className: 'panel-grab calc-panel' });
   if (!body) return;
   let deg = true;
   let inv = false;
   let ans = 0;
+  // Laid out like a real scientific calculator: an LCD (mode marks, the sum, the answer), a block of function keys
+  // (Inv works like Shift), then the number pad and a wide = key.
   body.innerHTML = `
-    <input class="calc-expr" inputmode="decimal" placeholder="0" aria-label="Expression" autocomplete="off" spellcheck="false">
-    <div class="calc-result" data-res>&nbsp;</div>
-    <div class="calc-top"><button class="calc-chip" data-k="deg">DEG</button><button class="calc-chip" data-k="inv" aria-pressed="false" title="Inverse functions: sin⁻¹, cos⁻¹, tan⁻¹, eˣ, 10ˣ, √">Inv</button></div>
-    <div class="calc-fn">${FUNCS.map(([a], n) => `<button class="calc-k fn" data-f="${n}"><span data-fl>${a}</span></button>`).join('')}</div>
-    <div class="calc-keys">${KEYS.flat().map((k) => `<button class="calc-k ${'÷×−+'.includes(k) ? 'op' : ''}" data-k="${k}">${k}</button>`).join('')}<button class="calc-k eq" data-k="=" style="grid-column:1/-1">=</button></div>
-    <button class="btn wide" data-board>Write answer on board</button>`;
+    <div class="calc-lcd">
+      <div class="calc-ann"><span data-ann="deg">DEG</span><span data-ann="inv">INV</span></div>
+      <input class="calc-expr" inputmode="decimal" placeholder="0" aria-label="Expression" autocomplete="off" spellcheck="false">
+      <div class="calc-result" data-res>&nbsp;</div>
+    </div>
+    <div class="calc-fn">
+      <button class="calc-k fn shift" data-k="inv" aria-pressed="false" title="Inverse functions: sin⁻¹, cos⁻¹, tan⁻¹, eˣ, 10ˣ, √">Inv</button>
+      <button class="calc-k fn" data-k="deg" title="Degrees or radians">DEG</button>
+      ${FUNCS.map(([a], n) => `<button class="calc-k fn" data-f="${n}"><span data-fl>${a}</span></button>`).join('')}
+      <button class="calc-k fn" data-k="×10^(" title="Times ten to the power">×10ˣ</button>
+    </div>
+    <div class="calc-keys">${KEYS.flat().map((k) => `<button class="calc-k ${'÷×−+'.includes(k) ? 'op' : k === 'C' || k === '⌫' ? 'clr' : k === '(' || k === ')' || k === 'Ans' ? 'soft' : 'num'}" data-k="${k}">${k}</button>`).join('')}<button class="calc-k eq" data-k="=">=</button></div>
+    <button class="calc-board" data-board>Write answer on board</button>`;
   const input = body.querySelector('.calc-expr') as HTMLInputElement;
   const res = body.querySelector('[data-res]') as HTMLElement;
   const degBtn = body.querySelector('[data-k=deg]') as HTMLElement;
@@ -229,7 +238,7 @@ export function openCalculator(host: HTMLElement, board: Board): void {
   };
   const syncDeg = () => {
     degBtn.textContent = deg ? 'DEG' : 'RAD';
-    degBtn.classList.toggle('on', deg);
+    (body.querySelector('[data-ann=deg]') as HTMLElement).textContent = deg ? 'DEG' : 'RAD';
   };
   const syncInv = () => {
     body.querySelectorAll<HTMLElement>('[data-f]').forEach((f) => {
@@ -239,6 +248,7 @@ export function openCalculator(host: HTMLElement, board: Board): void {
     const ib = body.querySelector('[data-k=inv]') as HTMLElement;
     ib.classList.toggle('on', inv);
     ib.setAttribute('aria-pressed', String(inv));
+    body.querySelector('[data-ann=inv]')?.classList.toggle('on', inv);
   };
   body.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button') as HTMLElement | null;

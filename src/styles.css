@@ -11514,3 +11514,124 @@ body .panel.g-panel .gx-put {
 }
 body .panel.g-panel .gx-put:active { background: #0f766e; transform: scale(0.96); }
 body .panel.g-panel:not(.g-wide) .gx-bar { background: #fff; }
+
+/* ======== Calculator, like a real scientific calculator in the app's teal (owner, 29 Nov): a teal body, a pale LCD
+   with mode marks, keys with a little depth that press down, every key always in view (on a short screen the keys
+   sit in two blocks side by side instead of scrolling away). ======== */
+body .panel.calc-panel {
+  background: linear-gradient(180deg, #115e59 0%, #0f4f4a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e6fffb;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+body .panel.calc-panel .panel-head {
+  color: #ccfbf1;
+  border-color: rgba(255, 255, 255, 0.1);
+  font-family: 'Exo 2', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+body .panel.calc-panel .panel-head span { font-family: inherit; letter-spacing: inherit; }
+body .panel.calc-panel .panel-body { display: flex; flex-direction: column; gap: 10px; }
+
+/* the LCD */
+body .calc-panel .calc-lcd {
+  border-radius: 12px;
+  padding: 6px 12px 8px;
+  background: linear-gradient(180deg, #dfeee8, #cfe3dc);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.18);
+  border: 3px solid #0b3b37;
+}
+body .calc-panel .calc-ann { display: flex; gap: 10px; font: 700 10px 'Exo 2', system-ui, sans-serif; letter-spacing: 0.08em; color: #1f3b36; }
+body .calc-panel .calc-ann [data-ann='inv'] { opacity: 0.16; transition: opacity 0.15s; }
+body .calc-panel .calc-ann [data-ann='inv'].on { opacity: 1; }
+body .calc-panel .calc-expr {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #1f3b36 !important;
+  padding: 2px 0 !important;
+  font: 500 20px ui-monospace, Menlo, monospace !important;
+  text-align: right;
+}
+body .calc-panel .calc-expr::placeholder { color: rgba(31, 59, 54, 0.35); }
+body .calc-panel .calc-result {
+  margin: 0;
+  color: #0b1f1c;
+  font: 700 30px/1.2 ui-monospace, Menlo, monospace;
+  min-height: 1.2em;
+}
+body .calc-panel .calc-result.err { font-size: 14px; color: #b91c1c; }
+
+/* keys: a little depth (a lower edge), pressed down when touched */
+body .calc-panel .calc-k {
+  height: clamp(34px, 6vh, 48px);
+  border: 0;
+  border-radius: 10px;
+  font: 600 18px 'Exo 2', system-ui, sans-serif;
+  transition: transform 0.07s ease, box-shadow 0.07s ease, background-color 0.15s;
+}
+body .calc-panel .calc-k:active { transform: translateY(2px); }
+body .calc-panel .calc-k.num { background: #f4faf8; color: #0f2e2a; box-shadow: 0 3px 0 #a7c4bd; }
+body .calc-panel .calc-k.num:active { box-shadow: 0 1px 0 #a7c4bd; }
+body .calc-panel .calc-k.soft { background: #d6ebe5; color: #0f2e2a; box-shadow: 0 3px 0 #94b5ad; font-size: 16px; }
+body .calc-panel .calc-k.soft:active { box-shadow: 0 1px 0 #94b5ad; }
+body .calc-panel .calc-k.op { background: #2dd4bf; color: #053b35; box-shadow: 0 3px 0 #0f9c8c; font-size: 21px; }
+body .calc-panel .calc-k.op:active { box-shadow: 0 1px 0 #0f9c8c; }
+body .calc-panel .calc-k.clr { background: #fb7185; color: #fff; box-shadow: 0 3px 0 #c8435a; }
+body .calc-panel .calc-k.clr:active { box-shadow: 0 1px 0 #c8435a; }
+body .calc-panel .calc-k.eq {
+  grid-column: 1 / -1;
+  background: #ccfbf1;
+  color: #064e47;
+  font-size: 22px;
+  box-shadow: 0 3px 0 #7fcfc2;
+}
+body .calc-panel .calc-k.eq:active { box-shadow: 0 1px 0 #7fcfc2; }
+body .calc-panel .calc-fn { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+body .calc-panel .calc-k.fn {
+  height: clamp(28px, 4.6vh, 38px);
+  background: #0b3b37;
+  color: #ccfbf1;
+  font-size: 14px;
+  box-shadow: 0 3px 0 #062623;
+}
+body .calc-panel .calc-k.fn:active { box-shadow: 0 1px 0 #062623; }
+body .calc-panel .calc-k.fn.shift { color: #fde68a; }
+body .calc-panel .calc-k.fn.shift.on { background: #fde68a; color: #3b2f05; }
+body .calc-panel .calc-keys { gap: 7px; margin: 0; }
+body .calc-panel .calc-board {
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(204, 251, 241, 0.45);
+  background: transparent;
+  color: #ccfbf1;
+  font: 600 14px 'Exo 2', system-ui, sans-serif;
+  transition: background-color 0.15s, transform 0.1s;
+}
+body .calc-panel .calc-board:active { background: rgba(204, 251, 241, 0.12); transform: scale(0.98); }
+
+/* a short screen (phone on its side): LCD on top, function keys and number pad side by side, nothing scrolls away */
+@media (max-height: 560px) {
+  body .panel.calc-panel { width: min(620px, 96vw) !important; }
+  body .panel.calc-panel .panel-body {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    grid-template-areas: 'lcd lcd' 'fn keys' 'board keys';
+    align-items: start;
+  }
+  body .calc-panel .calc-lcd { grid-area: lcd; }
+  body .calc-panel .calc-fn { grid-area: fn; }
+  body .calc-panel .calc-keys { grid-area: keys; }
+  body .calc-panel .calc-board { grid-area: board; }
+  body .calc-panel .calc-k { height: clamp(28px, 8.2vh, 40px); }
+  body .calc-panel .calc-k.fn { height: clamp(26px, 7.6vh, 36px); }
+  /* = becomes a tall key on the right of the number pad (one row less, so it never falls off the bottom) */
+  body .calc-panel .calc-keys { grid-template-columns: repeat(4, 1fr) 0.9fr; grid-template-rows: repeat(5, auto); }
+  body .calc-panel .calc-k.eq { grid-column: 5; grid-row: 1 / span 5; height: auto; }
+  body .calc-panel .calc-lcd { padding: 4px 12px 5px; }
+  body .calc-panel .calc-expr { font-size: 16px !important; }
+  body .calc-panel .calc-result { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .calc-panel .calc-k, body .calc-panel .calc-board { transition: none; }
+}
