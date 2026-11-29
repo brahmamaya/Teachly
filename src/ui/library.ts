@@ -557,7 +557,8 @@ export class Library {
       }
       case 'rename': {
         const m = this.list.find((x) => x.id === id);
-        const title = window.prompt('Notebook name', m?.title ?? '')?.trim();
+        // the app's own name box (as for folders): the browser's prompt looked foreign on an iPad and in the Android app
+        const title = (await askName(this.el, 'Rename notebook', m?.title ?? '', 'Notebook name'))?.trim();
         if (!title) return;
         if (id === store.doc.id) {
           store.setTitle(title);
