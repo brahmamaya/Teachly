@@ -11884,3 +11884,35 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
 /* a small cover: the note steps aside so the bar always fits */
 @media (max-height: 520px) { .curtain .curtain-note { display: none; } .curtain .curtain-bar { translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .curtain, .spotlight { animation: none; } }
+
+/* Text size while typing: a small teal bar just above the text (A− · size · A+); it never takes the keyboard away. */
+.text-sizebar {
+  position: absolute;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #115e59, #0f4f4a);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  color: #f0fdfa;
+  font: 700 13px 'Exo 2', system-ui, sans-serif;
+  animation: soft-in 0.18s ease both;
+  touch-action: manipulation;
+}
+.text-sizebar button {
+  width: 36px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f0fdfa;
+  font: 800 16px 'Exo 2', system-ui, sans-serif;
+  transition: background-color 0.15s, transform 0.1s;
+}
+.text-sizebar button sup { font-size: 11px; margin-left: 1px; }
+.text-sizebar button:active { background: #ccfbf1; color: #064e47; transform: scale(0.92); }
+.text-sizebar b { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .text-sizebar { animation: none; } }

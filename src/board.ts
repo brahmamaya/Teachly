@@ -96,6 +96,18 @@ export class Board {
   readonly wetCtx: CanvasRenderingContext2D;
   /** Pixels of the video being recorded (null = not recording). */
   recordPixels: number | null = null;
+  /** Goes up whenever anything on the board's canvases changes: the lesson recorder copies a frame only then. */
+  version = 0;
+  /** Goes up when the background or the ink layer is drawn again (the recorder keeps the two merged until then). */
+  baseVersion = 0;
+  /** The wet-ink canvas holds something (an empty one is not copied into the video). */
+  get wetShown(): boolean {
+    return this.wetDirty || this.wetLater;
+  }
+  /** The overlay holds something. */
+  get overlayShown(): boolean {
+    return this.ovUsed;
+  }
   private wetDirty = false;
   /** Finished lines just went onto the ink layer: clear the wet layer in the next frame (not the same one). */
   private wetLater = false;
@@ -448,12 +460,14 @@ export class Board {
 
   /** Render immediately (used for low-latency wet ink). */
   flushOverlay(): void {
+    this.version++;
     this.renderOverlay();
     this.dirty.delete('overlay');
   }
 
   /** Set the wet-ink canvas up for drawing in board coordinates. */
   wetBegin(): CanvasRenderingContext2D {
+    this.version++;
     const ctx = this.wetCtx;
     this.worldTransform(ctx);
     this.wetDirty = true;
@@ -473,6 +487,7 @@ export class Board {
 
   private frame(): void {
     this.raf = 0;
+    this.version++;
     if (this.dirty.has('bg')) this.renderBg();
     if (this.dirty.has('ink')) this.renderInk();
     // The view moved: refresh the wet layer now. A line finished (now on the ink layer, drawn the same): clear the wet
@@ -497,6 +512,7 @@ export class Board {
   private inkState: { els: El[]; cam: Camera; w: number; h: number; dpr: number } | null = null;
 
   private renderBg(): void {
+    this.baseVersion++;
     const p = store.page, c = this.cam;
     // The background only changes with colour, pattern, view or size:
     // skip the redraw (and its shadow blur) after every stroke.
@@ -510,6 +526,7 @@ export class Board {
   }
 
   renderInk(): void {
+    this.baseVersion++;
     const ctx = this.inkCtx;
     const tool = this.tool;
     const hidden = tool.hidden?.() ?? null;

@@ -21,6 +21,8 @@ interface Rec {
   board: Board;
   ui: UIShots | null;
   touches: Touches;
+  /** The voice clean-up chain (closed when the recording stops). */
+  voice: AudioContext | null;
 }
 
 let cur: Rec | null = null;
@@ -37,24 +39,65 @@ const changed = () => listeners.forEach((f) => f());
 let hostEl: HTMLElement | null = null;
 
 function pickType(): string {
-  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  // H.264 first: most devices encode it in hardware (fast, cool, no lag while writing); VP8/VP9 are done in software
+  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   return types.find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(t)) ?? '';
 }
 
 /** Video sizes offered before recording (the board's shape is kept inside this box). */
 const QUALITIES = [
-  // A board changes little from frame to frame: these rates keep writing sharp while a 2-hour lesson stays a sensible
-  // size (1080p: about 1.5 GB an hour at most, usually much less).
-  { id: '720', label: '720p', sub: 'HD · small file', w: 1280, h: 720, bps: 2_000_000 },
-  { id: '1080', label: '1080p', sub: 'Full HD', w: 1920, h: 1080, bps: 3_500_000 },
-  { id: '1440', label: '2K', sub: '1440p · sharper', w: 2560, h: 1440, bps: 6_000_000 },
-  { id: '2160', label: '4K', sub: 'Ultra HD · big file', w: 3840, h: 2160, bps: 12_000_000 },
+  // Frames are made only when something on the board changes (writing, a new page, a menu); a still board costs almost
+  // nothing. These are the most a busy second may use, so writing stays crisp: a 2-hour lesson is usually a small
+  // part of the old size (4K mostly well under 1.5 GB, Full HD a few hundred MB).
+  { id: '720', label: '720p', sub: 'HD · smallest file', w: 1280, h: 720, bps: 1_200_000 },
+  { id: '1080', label: '1080p', sub: 'Full HD', w: 1920, h: 1080, bps: 2_500_000 },
+  { id: '1440', label: '2K', sub: '1440p · sharper', w: 2560, h: 1440, bps: 4_500_000 },
+  { id: '2160', label: '4K', sub: 'Ultra HD · sharpest', w: 3840, h: 2160, bps: 8_000_000 },
 ] as const;
 type Quality = (typeof QUALITIES)[number];
 const QKEY = 'teachly.recQuality';
 
 /** Ask which quality to record in (remembers the last choice). */
 const UIKEY = 'teachly.recToolbar';
+const NOISEKEY = 'teachly.recNoise';
+
+/**
+ * The teacher's voice for the video, as clear as the device allows. Always: one channel at 48 kHz (a voice needs no
+ * stereo; the space goes to quality). Noise cancellation on (the default): the browser's own noise suppression, echo
+ * cancellation and level control, then a gentle clean-up chain in the app: a high-pass filter that removes fan hum and
+ * desk thumps below 85 Hz, a soft compressor that evens out loud and quiet speech (moving away from the board stays
+ * audible), and a little make-up gain. Off: the plain microphone (for a good external microphone in a quiet room).
+ */
+async function voiceFor(clean: boolean): Promise<{ track: MediaStreamTrack; mic: MediaStream; ctx: AudioContext | null }> {
+  const mic = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, sampleRate: 48000, echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean },
+  });
+  const raw = mic.getAudioTracks()[0];
+  if (!clean || typeof AudioContext === 'undefined') return { track: raw, mic, ctx: null };
+  try {
+    const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'playback' });
+    const src = ctx.createMediaStreamSource(mic);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 85;
+    hp.Q.value = 0.7;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -24;
+    comp.knee.value = 12;
+    comp.ratio.value = 3;
+    comp.attack.value = 0.006;
+    comp.release.value = 0.25;
+    const gain = ctx.createGain();
+    gain.gain.value = 1.4;
+    const out = ctx.createMediaStreamDestination();
+    out.channelCount = 1;
+    src.connect(hp).connect(comp).connect(gain).connect(out);
+    void ctx.resume().catch(() => undefined);
+    return { track: out.stream.getAudioTracks()[0], mic, ctx };
+  } catch {
+    return { track: raw, mic, ctx: null };
+  }
+}
 
 /** The quality that matches this screen (classroom boards: Full HD, so writing stays smooth). */
 function bestQuality(board: Board): string {
@@ -64,13 +107,15 @@ function bestQuality(board: Board): string {
   return '2160';
 }
 
-function chooseQuality(host: HTMLElement, board: Board): Promise<{ q: Quality; ui: boolean } | null> {
+function chooseQuality(host: HTMLElement, board: Board): Promise<{ q: Quality; ui: boolean; clean: boolean } | null> {
   const best = bestQuality(board);
   let last = best;
   let showUI = false;
+  let clean = true;
   try {
     last = localStorage.getItem(QKEY) || last;
     showUI = localStorage.getItem(UIKEY) === '1';
+    clean = localStorage.getItem(NOISEKEY) !== '0';
   } catch {
     /* ignore */
   }
@@ -81,13 +126,14 @@ function chooseQuality(host: HTMLElement, board: Board): Promise<{ q: Quality; u
       <h3>Record lesson</h3>
       <p class="sv-note">Your board and your voice are saved as a video on this device.</p>
       <div class="rq-grid">${QUALITIES.map((q) => `<button type="button" class="rq-opt ${q.id === last ? 'on' : ''}" data-q="${q.id}"><b>${q.label}</b><span>${q.sub}</span>${q.id === best ? '<i class="rq-best">Best for this screen</i>' : ''}</button>`).join('')}</div>
+      <label class="rq-check"><input type="checkbox" data-clean ${clean ? 'checked' : ''}><span><b>Noise cancellation</b><small>Clear voice: removes fan and class noise, echo and hum, keeps your voice even. Turn off for a good microphone in a quiet room</small></span></label>
       <label class="rq-check"><input type="checkbox" data-ui ${showUI ? 'checked' : ''}><span><b>Show the toolbar in the video</b><small>Buttons, menus and what is selected are recorded too</small></span></label>
       <p class="sv-note small">Long lessons are fine (two hours and more): the video is written to this device while you teach. Higher quality is sharper but needs a faster device and more space.</p>
       <div class="sv-row"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary rq-start" data-go>${icon('record', 18)} Start recording</button></div>
     </div>`;
     host.appendChild(back);
     let pick = last;
-    const done = (v: { q: Quality; ui: boolean } | null) => {
+    const done = (v: { q: Quality; ui: boolean; clean: boolean } | null) => {
       fadeOut(back);
       resolve(v);
     };
@@ -101,23 +147,35 @@ function chooseQuality(host: HTMLElement, board: Board): Promise<{ q: Quality; u
       }
       if (t.closest('[data-go]')) {
         const ui = (back.querySelector('[data-ui]') as HTMLInputElement).checked;
+        const cl = (back.querySelector('[data-clean]') as HTMLInputElement).checked;
         try {
           localStorage.setItem(QKEY, pick);
           localStorage.setItem(UIKEY, ui ? '1' : '0');
+          localStorage.setItem(NOISEKEY, cl ? '1' : '0');
         } catch {
           /* ignore */
         }
-        done({ q: QUALITIES.find((q) => q.id === pick) ?? QUALITIES[1], ui });
+        done({ q: QUALITIES.find((q) => q.id === pick) ?? QUALITIES[1], ui, clean: cl });
       }
     });
   });
 }
 
 export async function toggleRecording(board: Board, host: HTMLElement): Promise<void> {
+  // Any failure says so on screen (in the Android app a tap on Record showed nothing at all, with no way to tell why).
+  try {
+    await startOrStop(board, host);
+  } catch (e) {
+    toast(`Recording could not start: ${(e as Error)?.message || e}`, 6000);
+  }
+}
+
+async function startOrStop(board: Board, host: HTMLElement): Promise<void> {
   if (cur) return stop();
   hostEl = host;
-  if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
-    toast('Recording is not available in this browser', 4000);
+  const missing = [typeof MediaRecorder === 'undefined' && 'video recorder', !HTMLCanvasElement.prototype.captureStream && 'screen capture'].filter(Boolean);
+  if (missing.length) {
+    toast(`Recording is not available on this device (no ${missing.join(', ')}). Updating "Android System WebView" from the Play Store may help.`, 7000);
     return;
   }
   const choice = await chooseQuality(host, board);
@@ -135,35 +193,71 @@ export async function toggleRecording(board: Board, host: HTMLElement): Promise<
   ctx.imageSmoothingQuality = 'high';
   const ui = choice.ui ? new UIShots(host, board, out.width / board.w) : null;
   const touches = new Touches(host, board, out.width / board.w);
+  // The background and the finished ink change only now and then (a line ends, a new page): they are merged once into
+  // "base", so each frame while writing copies one big picture fewer.
+  const base = document.createElement('canvas');
+  base.width = out.width;
+  base.height = out.height;
+  const bctx = base.getContext('2d', { alpha: false })!;
+  bctx.imageSmoothingQuality = 'high';
+  let baseSeen = -1;
   const paint = () => {
-    ctx.drawImage(board.bg, 0, 0, out.width, out.height);
-    ctx.drawImage(board.ink, 0, 0, out.width, out.height);
-    ctx.drawImage(board.wet, 0, 0, out.width, out.height);
+    if (board.baseVersion !== baseSeen) {
+      baseSeen = board.baseVersion;
+      bctx.drawImage(board.bg, 0, 0, out.width, out.height);
+      bctx.drawImage(board.ink, 0, 0, out.width, out.height);
+    }
+    ctx.drawImage(base, 0, 0);
+    if (board.wetShown) ctx.drawImage(board.wet, 0, 0, out.width, out.height);
     // the last bit of the line being written (the small canvas at the pen tip)
     const tp = board.tipPlace, kx = out.width / board.w;
     if (tp) ctx.drawImage(board.tip, tp.x * kx, tp.y * kx, tp.s * kx, tp.s * kx);
-    ctx.drawImage(board.overlay, 0, 0, out.width, out.height);
+    if (board.overlayShown) ctx.drawImage(board.overlay, 0, 0, out.width, out.height);
     ui?.draw(ctx);
     touches.draw(ctx);
   };
   paint();
 
   let mic: MediaStream | null = null;
+  let voice: AudioContext | null = null;
+  let voiceTrack: MediaStreamTrack | null = null;
+  // never wait for ever: a microphone request that gets no answer (seen in an Android app) records without sound
+  let gaveUp = false;
   try {
-    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const ask = voiceFor(choice.clean);
+    // a late yes after giving up lets go of the microphone at once
+    void ask
+      .then((v) => {
+        if (!gaveUp) return;
+        v.mic.getTracks().forEach((t) => t.stop());
+        void v.ctx?.close();
+      })
+      .catch(() => undefined);
+    const v = await Promise.race([ask, new Promise<never>((_, no) => setTimeout(() => no(new Error('no answer')), 15000))]);
+    mic = v.mic;
+    voice = v.ctx;
+    voiceTrack = v.track;
   } catch {
+    gaveUp = true;
     toast('Microphone not allowed — recording without sound', 3500);
   }
-  const stream = out.captureStream(30);
-  mic?.getAudioTracks().forEach((t) => stream.addTrack(t));
+  // Frames on demand: one is sent only when the board changed (see the loop below), so a still board is not encoded
+  // 30 times a second (that made writing lag at 4K and the files huge).
+  const onDemand = typeof CanvasCaptureMediaStreamTrack !== 'undefined' && 'requestFrame' in CanvasCaptureMediaStreamTrack.prototype;
+  const stream = out.captureStream(onDemand ? 0 : 30);
+  const vtrack = stream.getVideoTracks()[0] as MediaStreamTrack & { requestFrame?: () => void };
+  if (voiceTrack) stream.addTrack(voiceTrack);
   const type = pickType();
   let rec: MediaRecorder;
   try {
     // A key frame every 2 s: the recorder can hand over a piece every second (an MP4 piece ends only at a key frame, and
     // a still board would otherwise make none for a long time, keeping the whole video in memory).
-    rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: q.bps, videoKeyFrameIntervalDuration: 2000 } as MediaRecorderOptions);
+    // a full picture every 5 s (each is the costly part of a calm board's video, and a piece of the file can only end at
+    // one), the voice at 128 kb/s (clear speech; about 115 MB for 2 hours)
+    rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: q.bps, audioBitsPerSecond: 128_000, videoKeyFrameIntervalDuration: 5_000 } as MediaRecorderOptions);
   } catch {
     mic?.getTracks().forEach((t) => t.stop());
+    void voice?.close();
     ui?.stop();
     touches.stop();
     board.recordPixels = null;
@@ -178,7 +272,7 @@ export async function toggleRecording(board: Board, host: HTMLElement): Promise<
   host.appendChild(pill);
 
   const start = Date.now();
-  const r: Rec = { rec, parts: new RecParts(start.toString(36)), mic, timer: 0, raf: 0, pill, start, type: rec.mimeType || type || 'video/webm', board, ui, touches };
+  const r: Rec = { rec, parts: new RecParts(start.toString(36)), mic, timer: 0, raf: 0, pill, start, type: rec.mimeType || type || 'video/webm', board, ui, touches, voice };
   void noteType(r.parts.id, r.type, start).catch(() => undefined);
   // Ask the browser to keep the stored pieces even when space runs low (no prompt in most browsers).
   void navigator.storage?.persist?.().catch(() => undefined);
@@ -188,11 +282,24 @@ export async function toggleRecording(board: Board, host: HTMLElement): Promise<
   };
   rec.onstop = () => save(r);
   rec.start(1000);
-  // Copy the board ~30 times a second.
-  let last = 0;
+  // Copy the board into the video only when something changed (at most 30 times a second); a still board sends an
+  // unchanged frame twice a second, which costs almost nothing and keeps the video's clock and pieces going (the MP4
+  // writer hands over a piece only every ~16 frames: at 2 a second a piece is safe on the device every ~8 s).
+  let last = 0, seen = -1, seenUI = -1;
+  const send = () => (vtrack.requestFrame ? vtrack.requestFrame() : undefined);
   const loop = (t: number) => {
-    if (t - last > 30) {
+    const moved = board.version !== seen || (ui && ui.ver !== seenUI) || touches.active;
+    if (moved && t - last >= 33) {
+      seen = board.version;
+      if (ui) seenUI = ui.ver;
       paint();
+      send();
+      last = t;
+    } else if (t - last >= 500) {
+      // the browser sends a frame only from a canvas drawn on since the last one: copy one pixel onto itself (the
+      // picture stays exactly the same, and an unchanged frame costs only a few bytes)
+      ctx.drawImage(out, 0, 0, 1, 1, 0, 0, 1, 1);
+      send();
       last = t;
     }
     r.raf = requestAnimationFrame(loop);
@@ -217,6 +324,7 @@ function stop(): void {
   fadeOut(r.pill);
   if (r.rec.state !== 'inactive') r.rec.stop();
   r.mic?.getTracks().forEach((t) => t.stop());
+  void r.voice?.close().catch(() => undefined);
   r.ui?.stop();
   r.touches.stop();
   // Back to the normal (lighter) drawing size.
@@ -321,6 +429,8 @@ export async function recoverRecordings(host: HTMLElement): Promise<void> {
  * during handwriting.
  */
 class UIShots {
+  /** Goes up when the pictures of the bars change (a new frame is needed). */
+  ver = 0;
   private shots: { img: HTMLCanvasElement; x: number; y: number; w: number; h: number; bar: boolean }[] = [];
   private obs: MutationObserver;
   private timer = 0;
@@ -414,7 +524,10 @@ class UIShots {
         delete el.dataset.recShot;
         next.push({ img, x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height, bar: el.classList.contains('toolbar') });
       }
-      if (!this.stopped) this.shots = next;
+      if (!this.stopped) {
+        this.shots = next;
+        this.ver++;
+      }
     } catch {
       /* a picture could not be made: the video still has the board */
       this.host.querySelectorAll<HTMLElement>('[data-rec-shot]').forEach((n) => delete n.dataset.recShot);
@@ -453,6 +566,10 @@ class UIShots {
  */
 class Touches {
   private pts = new Map<number, { x: number; y: number; up: number }>();
+  /** A finger is down or its circle is still fading (the video needs new frames). */
+  get active(): boolean {
+    return this.pts.size > 0;
+  }
   private onDown = (e: PointerEvent) => this.set(e, 0);
   private onMove = (e: PointerEvent) => {
     if (this.pts.has(e.pointerId) && !this.pts.get(e.pointerId)!.up) this.set(e, 0);
