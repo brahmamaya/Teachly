@@ -11344,3 +11344,10 @@ body .subj-dock .sd-more {
 }
 #app .pages-list .page-thumb:not(.on) { scale: 0.93; }
 @media (prefers-reduced-motion: reduce) { #app .pages-list .page-thumb { transition: none; } }
+
+/* Pages panel title in the app's normal type (as in the menu and the other panels), not the display face. */
+#app .pages-head b {
+  font-family: 'Exo 2', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0;
+}
