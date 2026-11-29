@@ -135,6 +135,8 @@ const SHAPES: [ShapeKind, string, string][] = [
   ['axes2', 'x–y axes (graph)', '<path d="M2 12h20M12 22V2M20 10l2 2-2 2M10 4l2-2 2 2M4 10l-2 2 2 2M10 20l2 2 2-2"/>'],
   ['axes3', 'x–y–z axes (3D)', '<path d="M10 14h12M10 14V2M10 14l-7 7M20 12l2 2-2 2M8 4l2-2 2 2"/><path d="M10 14H5M10 14v5M10 14l4-4" stroke-dasharray="2 2"/>'],
 ];
+// The three shapes a teacher draws most, shown beside the Shapes button while that tool is chosen (one tap, no menu).
+const QUICK_SHAPES = (['circle', 'line', 'rect'] as ShapeKind[]).map((k) => SHAPES.find((x) => x[0] === k)!);
 
 type PropSection = 'color' | 'width' | 'fill' | 'table' | null;
 
@@ -456,6 +458,19 @@ export class App {
   /** What the toolbar's markup depends on; when only the active tool changed, the buttons are just re-marked. */
   private tbKey = '';
 
+  /** The pen's three recent colours, newest first; filled up with white / black, red and blue the first time. */
+  private recentInk(): string[] {
+    const dark = isDarkColor(store.page.bg);
+    // shown as they will write on this board (white on a white board would be invisible: it becomes the dark ink)
+    const list: string[] = [];
+    for (const c of store.settings.recentInk ?? []) {
+      const r = readableInk(c, store.page.bg);
+      if (!list.includes(r)) list.push(r);
+    }
+    for (const c of [dark ? '#f2f2f0' : '#111827', '#db0000', '#174ebd']) if (list.length < 3 && !list.includes(c)) list.push(c);
+    return list.slice(0, 3);
+  }
+
   private toolbarKey(): string {
     const t = store.tool;
     return JSON.stringify([store.settings.tbHidden, store.settings.tbShown, store.settings.hexItems, t.penStyle, t.color, t.hlColor, t.fillColor, t.tapeColor, isRecording(), store.index, store.doc.pages.length, store.settings.subject, this.subject.open]);
@@ -472,6 +487,10 @@ export class App {
     this.markReadOnly();
     const left = this.toolbar.querySelector('.tb-left') as HTMLElement;
     left.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === t.tool));
+    // 'unfold', not 'open': closing a menu takes 'open' off every toolbar button, and the pill folded shut with it
+    left.querySelector('.pen-pill')?.classList.toggle('unfold', t.tool === 'pen');
+    left.querySelector('.shape-pill')?.classList.toggle('unfold', t.tool === 'shape');
+    left.querySelectorAll<HTMLElement>('.ps-btn').forEach((b) => b.classList.toggle('cur', b.dataset.qshape === t.shape));
     const sl = left.querySelector<HTMLElement>('[data-act=slide]');
     if (sl) {
       sl.classList.toggle('on', !!t.slide);
@@ -504,9 +523,9 @@ export class App {
       ${show('readonly', `<button class="tb-btn tb-ro ${ro ? 'on' : ''}" data-act="readonly" title="Read only: look, slide and zoom; nothing on the page changes" aria-pressed="${ro}"><i class="tb-ro-pill" aria-hidden="true"></i>${icon('readonly', 22)}<span class="tb-ro-label">Read only</span></button><i class="tb-sep tb-ro-sep" aria-hidden="true"></i>`)}
       ${show('select', tool('select', 'select', 'Select'))}
       ${show('slide', `<button class="tb-btn tb-toggle ${t.slide ? 'on' : ''}" data-act="slide" title="Slide mode — move the board while you write" aria-pressed="${t.slide}">${icon('pan', 22)}</button>`)}
-      ${show('pen', tool('pen', 'pk_' + t.penStyle, 'Pen', `<span class="swatch-dot" style="background:${dot}"></span>`))}
+      ${show('pen', `<span class="tb-pill pen-pill ${t.tool === 'pen' ? 'unfold' : ''}">${tool('pen', 'pk_' + t.penStyle, 'Pen', `<span class="swatch-dot" style="background:${dot}"></span>`)}<span class="pill-items pen-recents">${this.recentInk().map((c) => `<button class="pr-dot ${c === t.color ? 'cur' : ''}" data-ink="${c}" style="--c:${c}" title="Write in this colour" aria-label="Pen colour ${c}"></button>`).join('')}</span></span>`)}
       ${show('eraser', tool('eraser', 'eraser', 'Eraser'))}
-      ${show('shape', tool('shape', 'shapes', 'Shapes'))}
+      ${show('shape', `<span class="tb-pill shape-pill ${t.tool === 'shape' ? 'unfold' : ''}">${tool('shape', 'shapes', 'Shapes')}<span class="pill-items shape-quick">${QUICK_SHAPES.map(([k, n, svg]) => `<button class="ps-btn ${t.shape === k ? 'cur' : ''}" data-qshape="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${svg}</svg></button>`).join('')}</span></span>`)}
       ${show('fill', tool('fill', 'bucket', 'Fill colour', `<span class="swatch-dot" style="background:${t.fillColor === 'none' ? 'transparent' : t.fillColor}"></span>`))}
       ${show('text', tool('text', 'text', 'Text'))}
       ${hide.has('tape') && hide.has('laser') ? '' : '<i class="tb-sep" aria-hidden="true"></i>'}
@@ -956,6 +975,13 @@ export class App {
         // Shapes: show the picker right away, a shape must be chosen first.
         if (id === 'shape') this.togglePopover('shape', b);
       }
+    } else if (b.dataset.qshape) {
+      this.closePopover();
+      store.setTool({ tool: 'shape', shape: b.dataset.qshape as ShapeKind });
+    } else if (b.dataset.ink) {
+      // one of the pen's recent colours: write in it at once
+      this.closePopover();
+      store.setTool({ tool: 'pen', ...(store.tool.penStyle === 'highlighter' ? { penStyle: 'pen' as const } : {}), color: b.dataset.ink });
     } else if (b.dataset.pop) this.togglePopover(b.dataset.pop, b);
     else if (b.dataset.act) this.action(b.dataset.act);
   }
@@ -2330,6 +2356,11 @@ export class App {
       if (!b || b.hasAttribute('disabled') || e.button > 0 || handled(b)) return;
       done = { k: keyOf(b), t: performance.now() };
       this.onToolbarClick(b);
+    });
+    // the pen's colours slid open / shut: the buttons after them moved, so the teal marker follows its button
+    this.toolbar.addEventListener('transitionend', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.classList?.contains('pill-items') && e.propertyName === 'max-width') this.moveIndicator(this.toolbar.querySelector('.tb-left') as HTMLElement);
     });
     this.toolbar.addEventListener('click', (e) => {
       const b = buttonOf(e);
