@@ -47,32 +47,9 @@ const { check, finish } = require('./lib.cjs');
   await page.click('.library [data-lib=close]');
   await page.waitForTimeout(400);
 
-  // --- Move and Copy to a page
-  await page.evaluate(() => { const { store } = window.__teachly; store.addPage(); store.goTo(0); store.setTool({ tool: 'select' }); store.select(['e1']); });
+  // (The "Move to page" picker button was removed on the owner's request, 29 Nov.)
+  await page.evaluate(() => { const { store } = window.__teachly; store.addPage(); store.goTo(0); });
   await page.waitForTimeout(300);
-  await page.click('[data-pact=moveto]');
-  await page.waitForTimeout(300);
-  check('the picker has a Move / Copy switch (Move is chosen first)', (await page.getAttribute('.mp-seg [data-mode=move]', 'aria-pressed')) === 'true' && !!(await page.$('.mp-seg [data-mode=copy]')));
-  await page.click('.mp-seg [data-mode=copy]');
-  await page.click('.mp-grid [data-to="1"]');
-  await page.waitForTimeout(300);
-  const counts = await page.evaluate(() => window.__teachly.store.doc.pages.map((p) => p.els.length));
-  check('Copy: the thing is on both pages', JSON.stringify(counts) === '[1,1]', JSON.stringify(counts));
-  const copy = await page.evaluate(() => { const [a, b] = window.__teachly.store.doc.pages; return { sameId: a.els[0].id === b.els[0].id, sameText: a.els[0].text === b.els[0].text, samePlace: a.els[0].x === b.els[0].x && a.els[0].y === b.els[0].y, textType: b.els[0].type }; });
-  check('the copy is its own thing (new id), still text, same place', !copy.sameId && copy.sameText && copy.samePlace && copy.textType === 'text', JSON.stringify(copy));
-  await page.evaluate(() => window.__teachly.store.undo());
-  check('one undo removes the copy', JSON.stringify(await page.evaluate(() => window.__teachly.store.doc.pages.map((p) => p.els.length))) === '[1,0]');
-  await page.evaluate(() => { const { store } = window.__teachly; store.select(['e1']); });
-  await page.waitForTimeout(250);
-  await page.click('[data-pact=moveto]');
-  await page.waitForTimeout(300);
-  check('Move is remembered as the default again after a copy only if chosen (Copy stays selected)', (await page.getAttribute('.mp-seg [data-mode=copy]', 'aria-pressed')) === 'true');
-  await page.click('.mp-seg [data-mode=move]');
-  await page.click('.mp-grid [data-to="1"]');
-  await page.waitForTimeout(300);
-  check('Move: the thing leaves this page', JSON.stringify(await page.evaluate(() => window.__teachly.store.doc.pages.map((p) => p.els.length))) === '[0,1]');
-  await page.evaluate(() => window.__teachly.store.undo());
-
   // --- Delete page asks twice
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);

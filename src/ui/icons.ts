@@ -35,6 +35,10 @@ const P: Record<string, string> = {
   up: '<path d="M18 15l-6-6-6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2h6v2M9 11h6M9 15h6"/>',
+  /** Copy (to paste on any page): a page going onto the clipboard. */
+  copyTo: '<rect x="4" y="5" width="12" height="16" rx="2"/><path d="M7.5 5V3.5h5V5"/><rect x="11" y="10" width="9" height="11" rx="1.5" fill="currentColor" fill-opacity=".18"/><path d="M13.5 14h4M13.5 17h4"/>',
+  /** Clone: the same thing again, right beside it (two equal shapes, the new one with +). */
+  clone: '<rect x="3" y="3" width="11" height="11" rx="2.2"/><rect x="10" y="10" width="11" height="11" rx="2.2" fill="currentColor" fill-opacity=".18"/><path d="M15.5 13.3v4.4M13.3 15.5h4.4"/>',
   next: '<path d="M9 18l6-6-6-6"/>',
   // All pages: four page thumbnails, each with a few lines of writing.
   readonly: '<path d="M8.5 9.2V5a1.5 1.5 0 0 1 1.5-1.5h6.3l4.2 4.3V19a1.5 1.5 0 0 1-1.5 1.5H10A1.5 1.5 0 0 1 8.5 19v-1.4"/><path d="M16.2 3.7V7a1 1 0 0 0 1 1h3.2"/><path d="M1.8 13.4C3.5 10.6 5.8 9.2 8.4 9.2s4.9 1.4 6.6 4.2c-1.7 2.8-4 4.2-6.6 4.2s-4.9-1.4-6.6-4.2z" style="stroke:var(--eye,#0d9488)"/><circle cx="8.4" cy="13.4" r="2.3" style="fill:var(--eye,#0d9488)" stroke="none"/><circle cx="7.6" cy="12.6" r=".7" style="fill:var(--eye-in,#fff)" stroke="none"/>',
