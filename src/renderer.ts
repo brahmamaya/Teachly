@@ -450,6 +450,7 @@ function drawText(ctx: CanvasRenderingContext2D, el: TextEl): void {
   ctx.font = textFont(el);
   ctx.fillStyle = el.color;
   ctx.textBaseline = 'top';
+  ctx.textAlign = 'left'; // never inherit another alignment from whoever drew before
   const pad = el.bg ? el.fontSize * 0.5 : 0;
   const lines = wrapText(ctx, el.text, el.w - pad * 2 + 1);
   const lh = el.fontSize * 1.3;
