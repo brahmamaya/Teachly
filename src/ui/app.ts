@@ -528,7 +528,7 @@ export class App {
       const was = items.offsetWidth;
       pill.classList.toggle('unfold', on);
       const kids = [...items.children] as HTMLElement[];
-      grow += (on ? kids.reduce((a, k) => a + k.offsetWidth, 0) + 8 * (kids.length - 1) + 14 : 0) - was;
+      grow += (on ? kids.reduce((a, k) => a + k.offsetWidth, 0) + 8 * (kids.length - 1) + 20 : 0) - was; // + its side padding (10 + 10)
     }
     if (grow) this.placeMiddle(L0 + grow, true);
     left.querySelectorAll<HTMLElement>('.ps-btn').forEach((b) => b.classList.toggle('cur', b.dataset.qshape === t.shape));
