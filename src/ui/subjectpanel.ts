@@ -132,6 +132,10 @@ export class SubjectPanel {
     store.on('settings', () => this.sync());
     store.on('tool', () => requestAnimationFrame(() => requestAnimationFrame(() => this.placeDock())));
     window.addEventListener('resize', () => this.placeDock());
+    // iPad: the visible area changes without a window resize (home bar, keyboard, status bar): keep it on the line
+    window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(() => this.placeDock()));
+    // the toolbar settles after its own move (placed at the top / bottom, Read only): line up again when it stops
+    host.addEventListener('transitionend', (e) => (e.target as HTMLElement).classList?.contains('toolbar') && this.placeDock());
     window.addEventListener('teachly-ui', () => requestAnimationFrame(() => this.placeDock()));
     // The two toolbar halves change width when buttons are shown or hidden: lay the dock out again each time.
     const ro = new ResizeObserver(() => this.placeDock());
@@ -330,7 +334,11 @@ export class SubjectPanel {
           showN(n);
           if (z - a < W(el) + GAP) continue;
           el.classList.add('inline');
-          const x = (a + z) / 2;
+          // Held at a fixed place: against the screen's side edge of its free space (right side: its right end stays
+          // put; left side: its left end), not centred in it, so it does not wander when a chapter has more or fewer
+          // pieces or the bar changes width.
+          const w = W(el);
+          const x = z >= Wd - 1 ? z - 16 - w / 2 : a <= 1 ? a + 16 + w / 2 : (a + z) / 2;
           put(el, x, c);
           // checked with what is really on the screen: inside its free space, clear of the bar and the screen edge
           const box = el.getBoundingClientRect();
