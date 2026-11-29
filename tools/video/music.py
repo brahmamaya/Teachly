@@ -4,6 +4,7 @@ start of every step (times from scenes.json). Fades in and out.
     python3 tools/video/music.py SECONDS scenes.json out.wav
 """
 import json
+import os
 import sys
 import wave
 
@@ -51,7 +52,7 @@ def main():
     scenes = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else []
     out = sys.argv[3] if len(sys.argv) > 3 else 'music.wav'
     mix = np.zeros(int(SR * (seconds + 1)))
-    beat = 60 / 100
+    beat = 60 / float(os.environ.get('BPM', 100))
     chords = [['C4', 'E4', 'G4'], ['G3', 'B3', 'D4'], ['A3', 'C4', 'E4'], ['F3', 'A3', 'C4']]
     bass = ['C3', 'G2', 'A2', 'F2']
     # a cheerful little melody over each 4-bar loop (pentatonic, so it never clashes)
