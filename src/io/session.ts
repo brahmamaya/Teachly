@@ -61,7 +61,19 @@ export function saveSession(board: Board): void {
 /** Pen, colours and sizes as they were last time (before any notebook loads). */
 export function restoreTools(): void {
   const s = read();
-  if (s?.tool) store.setTool(s.tool);
+  if (!s?.tool) return;
+  // Once (owner, 29 Nov: laser and tape in teal): the old default red laser and amber tape become teal; a colour the
+  // teacher picks later stays.
+  try {
+    if (!localStorage.getItem('teachly.tealTools')) {
+      if (s.tool.laserColor === '#ef4444') s.tool.laserColor = '#14b8a6';
+      if (s.tool.tapeColor === '#f59e0b') s.tool.tapeColor = '#14b8a6';
+      localStorage.setItem('teachly.tealTools', '1');
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  store.setTool(s.tool);
 }
 
 /** Go back to the page and board position of the last session (same notebook only). */
