@@ -567,19 +567,45 @@ function drawTable(ctx: CanvasRenderingContext2D, el: TableEl): void {
   ctx.textAlign = 'left';
 }
 
+/** A strip of tape over an answer (owner, 29 Nov: nicer, in teal by default): torn little teeth at both ends, a soft
+ *  shadow, a light sheen on top, faint stripes, and an eye-with-a-slash in the middle so the class knows something is
+ *  hidden. Opened, it leaves only a dashed outline (tap again to hide), so nothing sits on the answer. */
 function drawTape(ctx: CanvasRenderingContext2D, el: TapeEl): void {
-  const r = Math.min(10, el.h / 4);
-  ctx.beginPath();
-  // (Hand-built rounded rectangle: works on older iPads too.)
-  ctx.moveTo(r, 0);
-  ctx.arcTo(el.w, 0, el.w, el.h, r);
-  ctx.arcTo(el.w, el.h, 0, el.h, r);
-  ctx.arcTo(0, el.h, 0, 0, r);
-  ctx.arcTo(0, 0, el.w, 0, r);
-  ctx.closePath();
+  const { w, h } = el;
+  const teeth = 4, tw = Math.min(6, h / 6);
+  const outline = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    for (let i = 1; i <= teeth; i++) ctx.lineTo(w - (i % 2 ? tw : 0), (h * i) / teeth); // torn right end
+    ctx.lineTo(0, h);
+    for (let i = teeth - 1; i >= 0; i--) ctx.lineTo(i % 2 ? tw : 0, (h * i) / teeth); // torn left end
+    ctx.closePath();
+  };
+  const eye = () => {
+    if (w < h * 1.6) return;
+    const cx = w / 2, cy = h / 2, rx = h * 0.24, ry = h * 0.14;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = Math.max(1.5, h * 0.05);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, ry * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - rx * 0.95, cy + ry * 1.5);
+    ctx.lineTo(cx + rx * 0.95, cy - ry * 1.5);
+    ctx.stroke();
+    ctx.restore();
+  };
+  outline();
   if (el.open) {
     ctx.strokeStyle = el.color;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.6;
     ctx.lineWidth = 2;
     ctx.setLineDash([8, 6]);
     ctx.stroke();
@@ -587,20 +613,33 @@ function drawTape(ctx: CanvasRenderingContext2D, el: TapeEl): void {
     ctx.globalAlpha = 1;
     return;
   }
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.28)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
   ctx.fillStyle = el.color;
   ctx.fill();
-  // Soft diagonal stripes so it reads as tape.
+  ctx.restore();
   ctx.save();
+  outline();
   ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  // a light sheen on the upper half and a slightly darker lower edge, so it reads as a strip of real tape
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, 'rgba(255,255,255,0.28)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0.04)');
+  g.addColorStop(1, 'rgba(0,0,0,0.12)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
   ctx.lineWidth = 6;
   ctx.beginPath();
-  for (let x = -el.h; x < el.w + el.h; x += 22) {
-    ctx.moveTo(x, el.h);
-    ctx.lineTo(x + el.h, 0);
+  for (let x = -h; x < w + h; x += 22) {
+    ctx.moveTo(x, h);
+    ctx.lineTo(x + h, 0);
   }
   ctx.stroke();
   ctx.restore();
+  eye();
 }
 
 function drawBox(ctx: CanvasRenderingContext2D, el: BoxEl): void {

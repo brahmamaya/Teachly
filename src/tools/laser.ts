@@ -13,8 +13,14 @@ const holdMs = () => Math.max(0.2, store.tool.laserStay ?? 0.8) * 1000;
 const FADE_MS = 700;
 /** The reference red (default laser colour is drawn in exactly this red). */
 const REF_RED = '#e00812';
-/** Soft white-pink core in the middle of the line. */
-const CORE = '#fff6f2';
+/** The bright core in the middle of the line: nearly white, with a hint of the laser's own colour (white-pink for
+ *  red, white-mint for teal). */
+const coreOf = (c: string): string => {
+  const n = parseInt(c.slice(1), 16);
+  if (c.length !== 7 || Number.isNaN(n)) return '#fff6f2';
+  const mix = (v: number) => Math.round(255 - (255 - v) * 0.1);
+  return `rgb(${mix(n >> 16)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
+};
 
 interface Trail {
   pts: number[];
@@ -82,6 +88,7 @@ export class LaserTool implements Tool {
     const px = this.board.px;
     const chosen = store.tool.laserColor;
     const color = chosen.toLowerCase() === '#ef4444' ? REF_RED : chosen;
+    const CORE = coreOf(color);
     let alpha = 1;
     let fading = false;
     const HOLD = holdMs();
@@ -148,6 +155,14 @@ export class LaserTool implements Tool {
       ctx.beginPath();
       ctx.arc(x, y, 1.45 * px, 0, Math.PI * 2);
       ctx.fill();
+      // a thin ring around the tip, so the class finds the pointer at once on a busy board
+      ctx.globalAlpha = 0.85 * (blink ? alpha : 1);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5 * px;
+      ctx.beginPath();
+      ctx.arc(x, y, 11 * px, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
     // Animate only during the short fade-out (or while blinking).

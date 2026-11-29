@@ -1210,12 +1210,12 @@ export class App {
         break;
       case 'tape':
         pop.innerHTML = `<div class="pop-title">Tape</div>
-          ${this.swatches(['#f59e0b', '#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#64748b'], t.tapeColor, 'tapec')}
+          ${this.swatches(['#14b8a6', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7', '#64748b'], t.tapeColor, 'tapec')}
           <div class="muted small center">Drag over an answer to hide it.<br>Tap the tape to show it, tap again to hide.</div>`;
         break;
       case 'laser':
         pop.innerHTML = `<div class="pop-title">Laser pointer</div>
-          ${this.swatches(['#ef4444', '#22c55e', '#3b82f6', '#eab308', '#ec4899'], t.laserColor, 'laserc')}
+          ${this.swatches(['#14b8a6', '#ef4444', '#22c55e', '#3b82f6', '#eab308', '#ec4899'], t.laserColor, 'laserc')}
           <div class="seg"><button class="${t.laserBlink ? '' : 'on'}" data-lblink="0">Steady</button><button class="${t.laserBlink ? 'on' : ''}" data-lblink="1">Blink</button></div>
           <div class="slider-row">
             <span class="slider-label">Stays for</span>

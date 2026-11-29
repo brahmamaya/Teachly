@@ -188,11 +188,11 @@ export class Store {
     fontSize: 22,
     fillColor: '#3b82f6',
     fillOpacity: 1,
-    laserColor: '#ef4444',
+    laserColor: '#14b8a6',
     laserStay: 0.8,
     inkSmooth: 0,
     laserBlink: false,
-    tapeColor: '#f59e0b',
+    tapeColor: '#14b8a6',
     slide: false,
   };
 
