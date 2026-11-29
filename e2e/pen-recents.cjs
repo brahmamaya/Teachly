@@ -17,7 +17,7 @@ const { check, finish } = require('./lib.cjs');
     const box = pill.querySelector('.pen-recents').getBoundingClientRect();
     const dots = [...pill.querySelectorAll('.pr-dot')].map((d) => d.dataset.ink);
     const ind = document.querySelector('.tb-left .tb-ind').getBoundingClientRect(), act = document.querySelector('.tb-left .tb-btn.active')?.getBoundingClientRect();
-    return { open: pill.classList.contains('open'), w: Math.round(box.width), dots, cur: pill.querySelector('.pr-dot.cur')?.dataset.ink, color: window.__teachly.store.tool.color, markOff: act ? Math.round(Math.abs(ind.left - act.left) + Math.abs(ind.top - act.top)) : -1 };
+    return { open: pill.classList.contains('unfold'), w: Math.round(box.width), dots, cur: pill.querySelector('.pr-dot.cur')?.dataset.ink, color: window.__teachly.store.tool.color, markOff: act ? Math.round(Math.abs(ind.left - act.left) + Math.abs(ind.top - act.top)) : -1 };
   });
   let s = await state();
   check('with another tool the colours are folded away', !s.open && s.w < 2, JSON.stringify(s));
