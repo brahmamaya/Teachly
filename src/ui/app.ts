@@ -1391,7 +1391,7 @@ export class App {
             ${tile('share-app', 'share', 'Share')}
             ${isInstalled() ? tile('tbedit', 'settings', 'Toolbar') : tile('install', 'download', 'Install')}
           </div>
-          <button class="mt-wide" data-act="subject">${icon('atom', 18)} Subject: ${(() => { const s = chapterById(store.settings.subject); return s ? `${s.subject.name} · ${s.chapter.short}` : 'none'; })()}</button>
+          <button class="mt-wide ${store.settings.subject ? 'on' : ''}" data-act="subject" aria-pressed="${!!store.settings.subject}">${icon('atom', 18)} Physics shapes</button>
           ${isInstalled() ? '' : `<button class="mt-wide" data-act="tbedit">${icon('settings', 18)} Edit toolbar</button>`}
           <details class="mt-settings" data-resize>
             <summary>${icon('settings', 18)} Settings</summary>
@@ -1593,7 +1593,9 @@ export class App {
     else if (d.act) {
       // The first tap on Delete page only asks: the menu stays open for the second tap.
       const arming = d.act === 'delete-page' && performance.now() - this.deleteArmedAt > 4000;
-      if (!arming) this.closePopover();
+      // Physics shapes off: the menu stays, so the teacher sees its button turn white
+      const off = d.act === 'subject' && !!store.settings.subject;
+      if (!arming && !off) this.closePopover();
       this.action(d.act);
       return;
     }
@@ -1734,6 +1736,14 @@ export class App {
         return toast('Page deleted — tap Undo to bring it back');
       }
       case 'subject':
+        // Physics shapes, on / off (owner, 29 Nov): on opens the class list straight away; off takes the pieces away
+        if (store.settings.subject) {
+          this.subject.turnOff();
+          const mb = this.popover?.querySelector('[data-act=subject]');
+          mb?.classList.remove('on');
+          mb?.setAttribute('aria-pressed', 'false');
+          return;
+        }
         this.closePopover();
         this.subject.openPicker();
         return;
