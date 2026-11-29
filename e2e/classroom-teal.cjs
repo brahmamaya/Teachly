@@ -30,7 +30,8 @@ const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15
     await p.keyboard.press('Escape');
     await p.waitForTimeout(300);
     check(`${bg}: Esc shuts the spotlight`, !(await p.$('.spotlight')));
-    // screen cover: teal, the chosen side marked, Close removes it
+    // screen cover: teal, the chosen side marked, Close removes it (the open cards are put away first: they sit above it)
+    await p.evaluate(() => document.querySelectorAll('.qtimer, .panel.cls-panel').forEach((e) => e.remove()));
     await act('curtain');
     await p.waitForTimeout(400);
     const cv = await p.evaluate(() => getComputedStyle(document.querySelector('.curtain-shade')).backgroundImage);
