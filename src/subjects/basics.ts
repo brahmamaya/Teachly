@@ -197,7 +197,7 @@ export const ROTATION = chapter((add) => {
 export const GRAVITY = chapter((add) => {
   add('earth', 'Earth (planet)', (k) => [...ball(0, 0, 110, C.blue, k), text('M', 0, 0, '#ffffff', 40)]);
   add('orbit', 'Satellite in orbit', (k) => [...ball(0, 0, 70, C.blue, k), circle(0, 0, 190, { size: 3, dash: true }, k), line(0, 0, 134, -134, { size: 2.5 }, k), text('r', 60, -80, k, 28), rect(122, -146, 24, 24, { fill: C.grey, size: 3 }, k), ...vec(146, -122, 220, -50, C.teal, 'v', 26, -10, k)]);
-  add('two', 'Two masses at distance r', (k) => [...ball(-160, 0, 40, C.block1, k), text('m₁', -160, 0, C.onBlock, 30), ...ball(160, 0, 30, C.block2, k), text('m₂', 160, 0, C.onBlock, 26), line(-120, 70, 130, 70, { size: 3, arrow: 2 }, k), text('r', 0, 96, k, 28)]);
+  add('two', 'Two masses at distance r', (k) => [circle(-160, 0, 40, { fill: C.block1, size: 3 }, k), text('m₁', -160, 0, C.onBlock, 30), circle(160, 0, 30, { fill: C.block2, size: 3 }, k), text('m₂', 160, 0, C.onBlock, 26), line(-120, 70, 130, 70, { size: 3, arrow: 2 }, k), text('r', 0, 96, k, 28)]);
   add('ellipse', 'Elliptical orbit with the Sun', (k) => [ellipse(0, 0, 240, 150, { size: 3, dash: true }, k), ...ball(-120, 0, 34, C.orange, k), ...ball(240, 0, 16, C.blue, k)]);
 });
 
