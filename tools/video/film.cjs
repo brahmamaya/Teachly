@@ -11,7 +11,9 @@ const path = require('path');
 const [CLIPS, OUT, flag, list] = process.argv.slice(2);
 const FPS = 30;
 const HERE = __dirname;
-const FONTS = process.env.FONTS; // folder with bebas.woff2, oswald-500.woff2, oswald-700.woff2 (OFL fonts from @fontsource)
+const FONTS = process.env.FONTS;
+const PAGE = process.env.PAGE || 'film.html'; // film.html (9:16) or film16.html (16:9)
+const K = process.env.K || '2'; // drawing scale: 2 = 4K, 1 = quick preview // folder with bebas.woff2, oswald-500.woff2, oswald-700.woff2 (OFL fonts from @fontsource)
 
 /** the clip timeline for film.html: for each clip, [seconds from its start, frame file] */
 function clipTimes() {
@@ -37,13 +39,13 @@ function clipTimes() {
 function serve() {
   const map = (u) => {
     u = decodeURIComponent(u.split('?')[0]);
-    if (u === '/' || u === '/film.html') return path.join(HERE, 'film.html');
+    if (u === '/' || u === '/' + PAGE) return path.join(HERE, PAGE);
     if (u === '/icon.png') return path.join(HERE, '../../store/icon-512.png');
     if (u.startsWith('/fonts/')) return path.join(FONTS, path.basename(u));
     if (u.startsWith('/clips/')) return path.join(CLIPS, u.slice(7));
     return null;
   };
-  const types = { '.html': 'text/html', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+  const types = { '.js': 'text/javascript', '.html': 'text/html', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
   const srv = http.createServer((q, r) => {
     const f = map(q.url);
     if (!f || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
@@ -58,7 +60,7 @@ function serve() {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1080, height: 1920 } })).newPage();
   p.on('pageerror', (e) => console.error('page:', e.message));
-  await p.goto(`http://localhost:${srv.address().port}/film.html`);
+  await p.goto(`http://localhost:${srv.address().port}/${PAGE}?k=${K}`);
   const eraseAt = fs.existsSync(path.join(CLIPS, 'erase-at.txt')) ? +fs.readFileSync(path.join(CLIPS, 'erase-at.txt'), 'utf8') : 6;
   await p.evaluate(([c, e]) => { window.CLIPS = c; window.ERASE_AT = e; }, [clipTimes(), eraseAt]);
   await p.evaluate(() => window.ready);

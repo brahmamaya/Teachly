@@ -13,13 +13,16 @@ const TEAL = '#2ee6d0';
   const b = await chromium.launch({ args: [`--force-device-scale-factor=${DSF}`] });
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DSF, hasTouch: false });
   const p = await ctx.newPage();
-  let dir = null, frames = [];
+  let dir = null, frames = [], since = 0;
   /** a clean page: black board, glowing teal pen, no toolbar (each clip starts from here, so nothing leaks between them) */
   const fresh = async () => {
     dir = null;
     await p.goto(process.env.URL || 'http://localhost:5173/');
     await p.waitForTimeout(1500);
-    await p.addStyleTag({ content: '.toolbars,.clock,.brand,.toast,.pages-rail{opacity:0!important;pointer-events:none!important}' });
+    // the start-up screen must be fully gone before a clip begins
+    await p.waitForFunction(() => { const sp = document.getElementById('splash'); return !sp || sp.classList.contains('hide') || getComputedStyle(sp).display === 'none'; }, null, { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(1200);
+    await p.addStyleTag({ content: '#splash,.toolbars,.clock,.brand,.toast,.pages-rail{opacity:0!important;pointer-events:none!important}' });
     await p.evaluate((teal) => {
       const { store } = window.__teachly;
       store.setSettings({ subject: null, bigControls: false, palm: false, stylusOnly: false, holdShape: false });
@@ -32,7 +35,8 @@ const TEAL = '#2ee6d0';
 
   const cdp = await ctx.newCDPSession(p);
   cdp.on('Page.screencastFrame', async (f) => {
-    if (dir) {
+    // (a frame painted before the clip began, such as the start-up screen arriving late, is not part of it)
+    if (dir && f.metadata.timestamp >= since) {
       const name = `f${String(frames.length).padStart(5, '0')}.jpg`;
       fs.writeFileSync(path.join(dir, name), Buffer.from(f.data, 'base64'));
       frames.push([name, f.metadata.timestamp]);
@@ -72,7 +76,8 @@ const TEAL = '#2ee6d0';
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     frames = [];
-    await wait(250);
+    await wait(400);
+    since = Date.now() / 1000;
     await fn();
     await wait(250);
     const d = dir;

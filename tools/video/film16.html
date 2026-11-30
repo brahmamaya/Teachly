@@ -1,0 +1,561 @@
+<!doctype html>
+<!-- The 16:9 cinematic film (about 31 s), drawn frame by frame on one canvas in 1920x1080 units (x2 = 4K):
+     a studio-style metal title, a dark classroom with teal window light, trailer type with subtitles, the app's own clips
+     (tools/video/film-clips.cjs) glowing on the blackboard, and strong transitions (light burn, flash + shake, glitch,
+     whip pan, zoom through, smoke). tools/video/film.cjs (PAGE=film16.html) calls window.frameAt(t) for every frame. -->
+<html><head><meta charset="utf-8"><title>film16</title>
+<style>
+@font-face { font-family: Bebas; src: url(fonts/bebas.woff2); }
+@font-face { font-family: Oswald; font-weight: 500; src: url(fonts/oswald-500.woff2); }
+@font-face { font-family: Oswald; font-weight: 700; src: url(fonts/oswald-700.woff2); }
+html, body { margin: 0; background: #000; }
+canvas { display: block; width: 960px; height: 540px; }
+</style></head>
+<body><canvas id="c"></canvas>
+<script>
+const W = 1920, H = 1080, K = +(new URLSearchParams(location.search).get('k') || 2), PW = W * K, PH = H * K;
+const BAR = 138; // 2.39:1 letterbox
+const cv = document.getElementById('c'); cv.width = PW; cv.height = PH;
+let g = cv.getContext('2d', { willReadFrequently: true });
+
+// ---------- helpers ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lin = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const inout = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+/** a repeatable random number for seed n */
+const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/** an offscreen canvas at full pixel size, its context already scaled to film units */
+function layer() { const c = document.createElement('canvas'); c.width = PW; c.height = PH; const x = c.getContext('2d', { willReadFrequently: true }); x.setTransform(K, 0, 0, K, 0, 0); return [c, x]; }
+const reset = (x) => { x.setTransform(K, 0, 0, K, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.filter = 'none'; x.shadowBlur = 0; x.shadowColor = 'transparent'; };
+const draw = (x, c) => x.drawImage(c, 0, 0, W, H);
+
+// ---------- noise and texture layers (made once) ----------
+let FOG, FOG2, GRAIN = [], DIRT, ROOM, BOARDTEX, CHALK, LOGO, LMASK, GLINTS = [], NOISE, icon;
+function fogLayer(seed, cells) {
+  const s = document.createElement('canvas'); s.width = cells; s.height = Math.round(cells * 0.5625);
+  const x = s.getContext('2d'); const d = x.createImageData(s.width, s.height);
+  for (let i = 0; i < s.width * s.height; i++) { const v = Math.pow(rnd(seed * 999 + i), 2) * 255; d.data.set([v, v, v, 255], i * 4); }
+  x.putImageData(d, 0, 0);
+  const [c, q] = layer(); q.filter = 'blur(26px)'; q.drawImage(s, 0, 0, W, H); return c;
+}
+function grainLayer(seed) {
+  const s = document.createElement('canvas'); s.width = 960; s.height = 540; const x = s.getContext('2d'); const d = x.createImageData(960, 540);
+  for (let i = 0; i < 960 * 540; i++) { const v = rnd(seed * 7919 + i * 1.37) * 255; d.data.set([v, v, v, 255], i * 4); }
+  x.putImageData(d, 0, 0); return s;
+}
+
+// ---------- the classroom ----------
+// one-point perspective: back wall 360..1560 x 200..760, the vanishing point near (960, 470)
+const BW = { l: 360, r: 1560, t: 200, b: 760 };
+/** a point on the right wall at depth f (0 = front edge of the frame, 1 = back wall) and height h (0 top .. 1 bottom) */
+const rw = (f, h) => { const x = W + (BW.r - W) * f, top = 0 + BW.t * f, bot = H + (BW.b - H) * f; return [x, top + (bot - top) * h]; };
+const WINDOWS = [[0.08, 0.3], [0.42, 0.6], [0.7, 0.82]];
+function roomLayer() {
+  const [c, x] = layer();
+  const poly = (pts, fill) => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fillStyle = fill; x.fill(); };
+  // walls, ceiling, floor
+  let gr = x.createLinearGradient(0, BW.t, 0, BW.b); gr.addColorStop(0, '#061412'); gr.addColorStop(1, '#0a1a17');
+  poly([[BW.l, BW.t], [BW.r, BW.t], [BW.r, BW.b], [BW.l, BW.b]], gr);
+  gr = x.createLinearGradient(0, 0, BW.l, 0); gr.addColorStop(0, '#020606'); gr.addColorStop(1, '#071311');
+  poly([[0, 0], [BW.l, BW.t], [BW.l, BW.b], [0, H]], gr);
+  gr = x.createLinearGradient(W, 0, BW.r, 0); gr.addColorStop(0, '#030807'); gr.addColorStop(1, '#081613');
+  poly([[W, 0], [BW.r, BW.t], [BW.r, BW.b], [W, H]], gr);
+  poly([[0, 0], [W, 0], [BW.r, BW.t], [BW.l, BW.t]], '#020504');
+  gr = x.createLinearGradient(0, BW.b, 0, H); gr.addColorStop(0, '#08130f'); gr.addColorStop(1, '#020504');
+  poly([[BW.l, BW.b], [BW.r, BW.b], [W, H], [0, H]], gr);
+  // floor boards
+  x.strokeStyle = 'rgba(90,170,150,0.05)'; x.lineWidth = 1.5;
+  for (let i = -14; i <= 14; i++) { x.beginPath(); x.moveTo(960 + i * 43, BW.b); x.lineTo(960 + i * 150, H); x.stroke(); }
+  // skirting, wall trim, ceiling beams
+  x.strokeStyle = 'rgba(120,200,180,0.06)'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(0, H - 40); x.lineTo(BW.l, BW.b - 12); x.lineTo(BW.r, BW.b - 12); x.lineTo(W, H - 40); x.stroke();
+  for (let k = 1; k < 5; k++) { const f = k / 5; x.beginPath(); x.moveTo(W * 0 + BW.l * f, BW.t * f); x.lineTo(W + (BW.r - W) * f, BW.t * f); x.stroke(); }
+  // the blackboard on the back wall
+  x.fillStyle = '#17120c'; x.fillRect(548, 288, 824, 336);
+  x.fillStyle = '#0d1915'; x.fillRect(560, 300, 800, 312);
+  x.fillStyle = '#1a140e'; x.fillRect(540, 612, 840, 12);
+  // windows on the right wall: bright panes behind dark bars
+  for (const [f0, f1] of WINDOWS) {
+    const q = [rw(f0, 0.12), rw(f1, 0.12), rw(f1, 0.62), rw(f0, 0.62)];
+    const pg = x.createLinearGradient(q[0][0], 0, q[1][0], 0); pg.addColorStop(0, '#e9fffa'); pg.addColorStop(1, '#8af2de');
+    poly(q, pg);
+    x.strokeStyle = '#020605'; x.lineWidth = 5;
+    for (let k = 1; k < 3; k++) { const f = f0 + (f1 - f0) * k / 3; const a = rw(f, 0.12), b = rw(f, 0.62); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }
+    for (let k = 1; k < 4; k++) { const h = 0.12 + 0.5 * k / 4; const a = rw(f0, h), b = rw(f1, h); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }
+    x.lineWidth = 10; x.beginPath(); q.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.stroke();
+  }
+  // hanging lamps
+  for (const [lx, d] of [[700, 0.55], [1220, 0.55], [560, 0.25], [1360, 0.25]]) {
+    const y0 = BW.t * d, s = 0.5 + (1 - d) * 0.9;
+    x.strokeStyle = '#010303'; x.lineWidth = 2 * s; x.beginPath(); x.moveTo(lx, y0); x.lineTo(lx, y0 + 70 * s); x.stroke();
+    x.fillStyle = '#020605'; x.beginPath(); x.moveTo(lx - 34 * s, y0 + 96 * s); x.lineTo(lx + 34 * s, y0 + 96 * s); x.lineTo(lx + 12 * s, y0 + 70 * s); x.lineTo(lx - 12 * s, y0 + 70 * s); x.closePath(); x.fill();
+  }
+  return c;
+}
+/** light beams from the windows falling to the left across the room, and the bright patches on the floor */
+function beamsLayer() {
+  const [c, x] = layer();
+  x.globalCompositeOperation = 'lighter';
+  for (const [f0, f1] of WINDOWS) {
+    const a = rw(f0, 0.12), b = rw(f1, 0.12), cc = rw(f1, 0.62), d = rw(f0, 0.62);
+    const shift = (p, k) => [p[0] - 820 * k, p[1] + 520 * k];
+    const fa = shift(a, 1.05), fb = shift(b, 0.9), fc = shift(cc, 0.62), fd = shift(d, 0.7);
+    x.filter = 'blur(16px)';
+    const gr = x.createLinearGradient(a[0], a[1], fa[0], fa[1]); gr.addColorStop(0, 'rgba(200,255,240,0.42)'); gr.addColorStop(1, 'rgba(60,210,180,0.02)');
+    x.fillStyle = gr;
+    x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.lineTo(...fb); x.lineTo(...fa); x.closePath(); x.fill();
+    x.beginPath(); x.moveTo(...d); x.lineTo(...cc); x.lineTo(...fc); x.lineTo(...fd); x.closePath(); x.fill();
+    // the bars of the window cast darker lines inside the beam
+    x.globalCompositeOperation = 'destination-out'; x.filter = 'blur(6px)';
+    for (let k = 1; k < 3; k++) { const f = f0 + (f1 - f0) * k / 3; const p = rw(f, 0.12), q = rw(f, 0.62); x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.moveTo(...p); x.lineTo(...shift(p, 1.0)); x.stroke(); x.beginPath(); x.moveTo(...q); x.lineTo(...shift(q, 0.66)); x.stroke(); }
+    x.globalCompositeOperation = 'lighter';
+    // patch of light on the floor
+    x.filter = 'blur(30px)';
+    const fp = x.createRadialGradient((fc[0] + fd[0]) / 2, (fc[1] + fd[1]) / 2 + 20, 10, (fc[0] + fd[0]) / 2, (fc[1] + fd[1]) / 2 + 20, 260);
+    fp.addColorStop(0, 'rgba(150,255,230,0.28)'); fp.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = fp; x.fillRect(0, 0, W, H);
+  }
+  return c;
+}
+/** old chalk notes on the board, half wiped */
+function chalkLayer() {
+  const [c, x] = layer();
+  x.save(); x.beginPath(); x.rect(560, 300, 800, 312); x.clip();
+  x.fillStyle = 'rgba(220,232,226,0.06)'; for (let i = 0; i < 40; i++) x.fillRect(560 + rnd(i) * 760, 300 + rnd(i + 40) * 300, 60 + rnd(i + 80) * 260, 12 + rnd(i + 9) * 30);
+  x.globalAlpha = 0.3; x.fillStyle = '#dfe8e3';
+  x.font = '500 44px Oswald'; x.fillText('F = m a', 610, 380); x.fillText('v = u + at', 930, 450);
+  x.font = '500 32px Oswald'; x.fillText('s = ut + ½ at²', 640, 540); x.fillText('W = F · s', 1120, 560);
+  x.strokeStyle = '#dfe8e3'; x.lineWidth = 2.5; x.beginPath(); x.arc(1240, 380, 46, 0.3, 5.6); x.stroke();
+  x.beginPath(); x.moveTo(1180, 470); x.lineTo(1300, 470); x.lineTo(1300, 410); x.stroke();
+  x.restore();
+  x.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 9000; i++) x.fillRect(560 + rnd(i * 3.1) * 800, 300 + rnd(i * 5.7) * 312, 1.4, 1.4);
+  return c;
+}
+/** the dark board surface seen close (dust, wipe marks), used behind the app clips */
+function boardTexture() {
+  const [c, x] = layer();
+  const gr = x.createRadialGradient(W * 0.45, H * 0.45, 100, W / 2, H / 2, 1200); gr.addColorStop(0, '#12302a'); gr.addColorStop(1, '#020605');
+  x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  x.globalAlpha = 0.07; x.fillStyle = '#dfeee8';
+  for (let i = 0; i < 70; i++) { x.save(); x.translate(rnd(i) * W, rnd(i + 3) * H); x.rotate((rnd(i + 5) - 0.5) * 0.4); x.fillRect(-150, -20, 200 + rnd(i + 7) * 400, 18 + rnd(i + 8) * 50); x.restore(); }
+  x.globalAlpha = 0.12; for (let i = 0; i < 4000; i++) x.fillRect(rnd(i * 1.7) * W, rnd(i * 2.3) * H, 1.2, 1.2);
+  return c;
+}
+
+// ---------- the studio title (metal letters lit like a real object) ----------
+function buildTitle() {
+  const [m, mq] = layer();
+  mq.fillStyle = '#fff'; mq.textBaseline = 'alphabetic';
+  mq.font = '700 205px Oswald'; mq.letterSpacing = '6px'; const a = mq.measureText('PHYSICA').width; mq.letterSpacing = '10px'; const b = mq.measureText('NOTES').width;
+  const gap = 64, x0 = 960 - (a + gap + b) / 2, base = 594;
+  mq.letterSpacing = '6px'; mq.fillText('PHYSICA', x0, base); mq.letterSpacing = '10px'; mq.fillText('NOTES', x0 + a + gap, base);
+  mq.fillRect(x0 + a + gap / 2 - 4, base - 176, 8, 176);
+  // chips knocked out of the edges
+  const d = mq.getImageData(0, 0, PW, PH).data; mq.globalCompositeOperation = 'destination-out'; let made = 0;
+  for (let k = 0; k < 60000 && made < 26; k++) {
+    const x = Math.floor(rnd(k * 3.7 + 1) * W), y = Math.floor(rnd(k * 5.3 + 2) * H), i = (y * K * PW + x * K) * 4, o = 8 * K * 4;
+    if (d[i + 3] > 40 && (d[i + 3 - o] < 40 || d[i + 3 + o] < 40 || d[i + 3 - PW * o] < 40 || d[i + 3 + PW * o] < 40)) {
+      const r = 2 + rnd(k + 9) * 3; mq.beginPath(); for (let j = 0; j < 6; j++) { const an = j / 6 * 6.28 + rnd(k + j) * 0.8, rr = r * (0.5 + rnd(k + j + 20) * 0.7); mq.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } mq.fill(); made++;
+    }
+  }
+  LMASK = { c: m, x0, base, split: x0 + a + gap / 2 };
+  const blur = (r) => { const [o, q] = layer(); q.filter = `blur(${r}px)`; draw(q, m); return q.getImageData(0, 0, PW, PH).data; };
+  const A = mq.getImageData(0, 0, PW, PH).data, B = blur(8), B2 = blur(1.8), B3 = blur(16);
+  // surface: cast metal with pits, brushed lines, scratches, grime
+  const [t, tq] = layer();
+  const s = document.createElement('canvas'); s.width = PW / K; s.height = PH / K; const sx = s.getContext('2d'), sd = sx.createImageData(s.width, s.height);
+  for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) { const i = y * s.width + x; const pit = rnd(Math.floor(x / 3) * 31 + Math.floor(y / 3) * 7919) > 0.93 ? -0.35 : 0; const v = 0.62 + 0.22 * rnd(i * 1.31) + 0.16 * rnd(Math.floor(x / 14) + y * 977) + pit; sd.data.set([v * 255, v * 255, v * 255, 255], i * 4); }
+  sx.putImageData(sd, 0, 0); tq.filter = 'blur(0.6px)'; tq.drawImage(s, 0, 0, W, H); tq.filter = 'none';
+  tq.strokeStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 1400; i++) { tq.lineWidth = 0.3 + rnd(i + 9) * 0.9; const X = rnd(i * 3) * W, Y = rnd(i * 5) * H, L = 4 + rnd(i + 4) * 60, an = (rnd(i + 6) - 0.5) * 0.5; tq.beginPath(); tq.moveTo(X, Y); tq.lineTo(X + Math.cos(an) * L, Y + Math.sin(an) * L); tq.stroke(); }
+  tq.strokeStyle = 'rgba(0,0,0,.65)'; for (let i = 0; i < 900; i++) { tq.lineWidth = 0.4 + rnd(i + 19) * 1.2; const X = rnd(i * 7) * W, Y = rnd(i * 11) * H, L = 3 + rnd(i + 14) * 36, an = rnd(i + 16) * 6.3; tq.beginPath(); tq.moveTo(X, Y); tq.lineTo(X + Math.cos(an) * L, Y + Math.sin(an) * L); tq.stroke(); }
+  for (let i = 0; i < 260; i++) { const r = 10 + rnd(i) * 90, X = rnd(i + 1) * W, Y = rnd(i + 2) * H; const gr = tq.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, `rgba(10,20,15,${0.2 + rnd(i + 3) * 0.45})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); tq.fillStyle = gr; tq.fillRect(X - r, Y - r, 2 * r, 2 * r); }
+  const T = tq.getImageData(0, 0, PW, PH).data;
+  const [o, q] = layer(); const out = q.createImageData(PW, PH), D = out.data;
+  const nrm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const k1 = nrm([-0.4, -0.7, 0.6]), k2 = nrm([0.1, -0.98, 0.15]), hv = nrm([k1[0], k1[1], k1[2] + 1]), hb = nrm([k2[0], k2[1], k2[2] + 1]);
+  const R = PW * 4, sc = 1 / K; // gradients per film unit
+  for (let y = K; y < PH - K; y++) for (let x = K; x < PW - K; x++) {
+    const i = (y * PW + x) * 4, a = A[i + 3] / 255; if (a < 0.01) continue;
+    const st = 4 * K, sr = R * K;
+    const dx = (B[i + st + 3] - B[i - st + 3]) / 255 / 2 * 2, dy = (B[i + sr + 3] - B[i - sr + 3]) / 255 / 2 * 2;
+    const ex = (B2[i + 4 + 3] - B2[i - 4 + 3]) / 255 * K, ey = (B2[i + R + 3] - B2[i - R + 3]) / 255 * K;
+    const tx = (T[i + 4] - T[i - 4]) / 255, ty = (T[i + R] - T[i - R]) / 255;
+    const notes = x * sc > LMASK.split, tex = T[i] / 255;
+    const n = nrm([-(dx * 4.5 + ex * 3.2 + tx * 0.9), -(dy * 4.5 + ey * 3.2 + ty * 0.9), 1]);
+    const diff = Math.max(0, n[0] * k1[0] + n[1] * k1[1] + n[2] * k1[2]);
+    const back = Math.pow(Math.max(0, n[0] * k2[0] + n[1] * k2[1] + n[2] * k2[2]), 4);
+    const spec = Math.pow(Math.max(0, n[0] * hv[0] + n[1] * hv[1] + n[2] * hv[2]), notes ? 70 : 40);
+    const specB = Math.pow(Math.max(0, n[0] * hb[0] + n[1] * hb[1] + n[2] * hb[2]), 20);
+    const chamfer = Math.min(1, Math.hypot(ex, ey) * 3.2);
+    const ao = 0.45 + 0.55 * Math.min(1, B3[i + 3] / 255 * 1.25);
+    const ry = Math.max(-1, Math.min(1, n[1] * 2.2 - 0.15)), env = ry < 0 ? -ry : 0;
+    const wear = chamfer > 0.25 && tex > 0.72 ? 0.55 : 0;
+    const Bv = B[i + 3] / 255;
+    const groove = Math.exp(-Math.pow((Bv - 0.8) / 0.025, 2)), lip = Math.exp(-Math.pow((Bv - 0.86) / 0.02, 2)) * Math.max(0, -n[1] + 0.3);
+    const alb = (notes ? 0.58 : 0.34) + (notes ? 0.32 : 0.26) * tex;
+    const v = alb * (0.14 + 0.8 * diff) * ao * (1 - 0.6 * groove) + chamfer * (notes ? 0.12 : 0.3) * (0.5 + 0.5 * tex) + wear + lip * 0.35;
+    const patina = Math.max(0, 0.5 - tex) * (1 - ao + 0.3) * 1.2;
+    D[i] = Math.min(255, (v * 0.9 + env * 0.1 + spec * 1.25 + back * 0.15 + patina * 0.02) * 255);
+    D[i + 1] = Math.min(255, (v + env * 0.55 + spec * 1.3 + back * 0.95 + specB * 0.6 + patina * 0.22) * 255);
+    D[i + 2] = Math.min(255, (v * 0.96 + env * 0.45 + spec * 1.25 + back * 0.8 + specB * 0.5 + patina * 0.17) * 255);
+    D[i + 3] = a * 255;
+  }
+  q.putImageData(out, 0, 0); LOGO = o;
+  // where the light sweep makes a star glint: the brightest top corners
+  const cand = []; for (let y = base - 180; y < base; y += 3) for (let x = 0; x < W; x += 3) { const i = (y * K * PW + x * K) * 4; const v = D[i] + D[i + 1] + D[i + 2]; if (D[i + 3] > 200 && v > 680) cand.push([x, y, v]); }
+  cand.sort((p, q2) => q2[2] - p[2]); for (const p of cand) { if (GLINTS.every((q2) => Math.hypot(q2[0] - p[0], q2[1] - p[1]) > 140)) GLINTS.push(p); if (GLINTS.length >= 9) break; }
+}
+function dirtLayer() {
+  const [o, q] = layer(); const CX = 960, CY = 490;
+  for (let i = 0; i < 90; i++) { const x = rnd(i + 700) * W, y = rnd(i + 701) * H, r = 8 + rnd(i + 702) * 60; const lit = Math.max(0, 1 - Math.hypot(x - CX, y - CY) / 700); const gr = q.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(150,255,225,${0.12 * lit})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  return o;
+}
+/** the title scene: light behind, metal letters in front, sweep, glints, haze, embers. t = seconds into it */
+function title(t, sweep, tag = 'NOW ON GOOGLE PLAY') {
+  const CX = 960, CY = 520, reveal = clamp(t / 1.6), lv = clamp((t - 0.5) / 1.3);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const [L, lq] = layer(); lq.globalCompositeOperation = 'lighter';
+  const core = lq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, 430); core.addColorStop(0, 'rgba(220,255,240,1)'); core.addColorStop(0.14, 'rgba(90,240,190,.7)'); core.addColorStop(0.5, 'rgba(15,100,75,.12)'); core.addColorStop(1, 'rgba(0,0,0,0)');
+  lq.fillStyle = core; lq.fillRect(0, 0, W, H);
+  lq.filter = 'blur(10px)';
+  for (let i = 0; i < 46; i++) { const ang = -Math.PI / 2 + (rnd(i) - 0.5) * 3.3 + Math.sin(t * 0.3 + i) * 0.01, len = 500 + rnd(i + 5) * 1100, w = 0.006 + rnd(i + 9) * 0.03; const gr = lq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, len); gr.addColorStop(0, `rgba(160,255,220,${0.25 + rnd(i + 2) * 0.45})`); gr.addColorStop(0.45, 'rgba(40,200,150,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lq.fillStyle = gr; lq.beginPath(); lq.moveTo(CX, CY - 30); lq.arc(CX, CY - 30, len, ang - w, ang + w); lq.fill(); }
+  lq.filter = 'blur(3px)';
+  for (let i = 0; i < 140; i++) { const ang = -Math.PI / 2 + (rnd(i + 900) - 0.5) * 3.4, len = 400 + rnd(i + 905) * 1200, w = 0.0015 + rnd(i + 909) * 0.006; const gr = lq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, len); gr.addColorStop(0, `rgba(200,255,235,${0.15 + rnd(i + 902) * 0.3})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); lq.fillStyle = gr; lq.beginPath(); lq.moveTo(CX, CY - 30); lq.arc(CX, CY - 30, len, ang - w, ang + w); lq.fill(); }
+  lq.filter = 'none'; lq.globalCompositeOperation = 'destination-out'; draw(lq, LMASK.c);
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.42 * reveal; draw(g, L);
+  for (let k = 1; k <= 22; k++) { const s = 1 + k * 0.035; g.globalAlpha = 0.07 * reveal * (1 - k / 26); g.drawImage(L, CX - CX * s, CY - 30 - (CY - 30) * s, W * s, H * s); }
+  g.restore();
+  g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.14 * reveal; g.drawImage(FOG, -t * 12, 0, W * 1.1, H); g.restore();
+  // lit smoke behind the letters
+  const [SM, smq] = layer(); smq.drawImage(FOG, -t * 18 - 100, -60, W * 1.25, H * 1.25); smq.globalCompositeOperation = 'multiply'; const sg2 = smq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, 700); sg2.addColorStop(0, '#8fffd9'); sg2.addColorStop(0.5, '#1d7a62'); sg2.addColorStop(1, '#000'); smq.fillStyle = sg2; smq.fillRect(0, 0, W, H);
+  g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.55 * reveal; draw(g, SM); g.restore();
+  // the letters: depth, then the lit face
+  g.save(); g.globalAlpha = lv; g.translate(0, (1 - ease(lv)) * 14);
+  for (let k = 16; k > 0; k--) { g.filter = `brightness(${0.05 + 0.012 * (16 - k)}) saturate(1.4)`; g.drawImage(LOGO, k * 0.25, k * 0.85, W, H); }
+  g.filter = 'none'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 40; g.shadowOffsetY = 12; draw(g, LOGO); g.restore();
+  // light sweep across the metal
+  const sx = LMASK.x0 - 200 + sweep * (W - 2 * LMASK.x0 + 400);
+  const [S, sq] = layer(); draw(sq, LMASK.c); sq.globalCompositeOperation = 'source-in'; const sg = sq.createLinearGradient(sx - 140, 0, sx + 140, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(230,255,248,.75)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); sq.fillStyle = sg; sq.fillRect(0, 0, W, H);
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = lv; draw(g, S); g.filter = 'blur(18px)'; g.globalAlpha = 0.5 * lv; draw(g, S); g.restore();
+  // anamorphic flare
+  g.save(); g.globalCompositeOperation = 'lighter'; const fw = W * 0.9, fy = CY - 30; const fg = g.createLinearGradient(CX - fw / 2, 0, CX + fw / 2, 0); fg.addColorStop(0, 'rgba(60,220,255,0)'); fg.addColorStop(0.5, 'rgba(200,255,250,.55)'); fg.addColorStop(1, 'rgba(60,220,255,0)'); g.fillStyle = fg; g.filter = 'blur(2px)'; g.globalAlpha = reveal; g.fillRect(CX - fw / 2, fy - 2, fw, 4); g.filter = 'blur(10px)'; g.globalAlpha = 0.5 * reveal; g.fillRect(CX - fw / 2, fy - 8, fw, 16); g.restore();
+  // tagline with thin lines
+  const tl = clamp((t - 1.4) / 0.6);
+  g.save(); g.globalAlpha = tl; g.font = '700 40px Oswald'; g.letterSpacing = '4px'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,1)'; g.shadowBlur = 20; g.fillText(tag, CX, LMASK.base + 150); g.shadowBlur = 0;
+  for (const sd of [-1, 1]) { const lx = CX + sd * 250, lg = g.createLinearGradient(lx, 0, lx + sd * 220, 0); lg.addColorStop(0, 'rgba(190,255,235,.8)'); lg.addColorStop(1, 'rgba(190,255,235,0)'); g.fillStyle = lg; g.fillRect(Math.min(lx, lx + sd * 220), LMASK.base + 136, 220, 2); }
+  g.restore();
+  // floor fog, glints, bokeh, embers, lens dirt, dust
+  { const [FL, flq] = layer(); flq.drawImage(FOG2, t * 25 - 300, LMASK.base - 60, W * 1.4, 520); flq.globalCompositeOperation = 'multiply'; flq.fillStyle = '#2a9c80'; flq.fillRect(0, 0, W, H); flq.globalCompositeOperation = 'destination-in'; const fl = flq.createLinearGradient(0, LMASK.base, 0, H - BAR); fl.addColorStop(0, 'rgba(0,0,0,0)'); fl.addColorStop(0.5, '#fff'); fl.addColorStop(1, 'rgba(0,0,0,0)'); flq.fillStyle = fl; flq.fillRect(0, 0, W, H); g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.6 * reveal; draw(g, FL); g.restore(); }
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [gx, gy] of GLINTS) { const k = Math.max(0, 1 - Math.abs(gx - sx) / 160) * lv; if (k <= 0) continue; for (const [ax, ay, len] of [[1, 0, 80], [0, 1, 16]]) { const lg = g.createLinearGradient(gx - ax * len, gy - ay * len, gx + ax * len, gy + ay * len); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, `rgba(235,255,250,${k})`); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = lg; g.lineWidth = 2; g.beginPath(); g.moveTo(gx - ax * len, gy - ay * len); g.lineTo(gx + ax * len, gy + ay * len); g.stroke(); } }
+  for (let i = 0; i < 18; i++) { const x = rnd(i + 300) * W, y = 150 + rnd(i + 301) * 780, r = 18 + rnd(i + 302) * 50; const d = Math.hypot(x - CX, y - CY) / 1000; const bg = g.createRadialGradient(x, y, r * 0.2, x, y, r); bg.addColorStop(0, `rgba(120,255,220,${0.05 * reveal})`); bg.addColorStop(0.85, `rgba(120,255,220,${0.09 * reveal * (1 - d)})`); bg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = bg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  embers(t, reveal, 880, 620, 1400);
+  g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.5 * reveal; draw(g, DIRT);
+  g.restore();
+}
+function embers(t, a, y0 = 1000, rise = 700, spread = 1800, n = 55) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) { const life = (t * 0.25 + rnd(i + 500)) % 1, x = 960 + (rnd(i + 501) - 0.5) * spread + Math.sin(t * 1.3 + i) * 25, y = y0 - life * rise; const al = Math.sin(life * Math.PI) * a * (0.5 + 0.5 * rnd(i + 504)); const r = 1 + rnd(i + 502) * 2.2; const eg = g.createRadialGradient(x, y, 0, x, y, r * 4); eg.addColorStop(0, `rgba(225,255,240,${al})`); eg.addColorStop(0.3, `rgba(90,240,190,${al * 0.5})`); eg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = eg; g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8); }
+  g.restore();
+}
+
+// ---------- the room scene, its light and air ----------
+function dust(t, n = 260) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const x = (rnd(i) * W * 1.1 + t * (5 + rnd(i + 3) * 12) + Math.sin(t * 0.7 + i) * 10) % (W * 1.1) - 60;
+    const y = (rnd(i + 7) * H + t * (6 + rnd(i + 5) * 12)) % H;
+    const inBeam = (x > 700 - (y - 200) * 1.3 && x < 1900 - (y - 200) * 1.3) ? 1 : 0.15; // roughly inside the window light
+    const r = 0.6 + rnd(i + 11) * 2;
+    g.globalAlpha = inBeam * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2 + i)));
+    g.fillStyle = '#dcfff4'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  g.restore();
+}
+function fog(t, a = 0.12, tint = '#2ee6d0') {
+  g.save(); g.globalCompositeOperation = 'screen';
+  const [F, fq] = layer(); fq.drawImage(FOG, -((t * 14) % (W * 0.2)), 0, W * 1.2, H * 1.2); fq.globalAlpha = 0.7; fq.drawImage(FOG2, -((t * 26) % (W * 0.2)), -40, W * 1.2, H * 1.2);
+  fq.globalAlpha = 1; fq.globalCompositeOperation = 'multiply'; fq.fillStyle = tint; fq.fillRect(0, 0, W, H);
+  g.globalAlpha = a; draw(g, F); g.restore();
+}
+/** desks in rows on the floor (dark shapes; their tops catch a thin line of window light) */
+function desks(x) {
+  const rows = [[0.92, 4, 300], [0.75, 4, 330], [0.56, 3, 370]];
+  for (const [d, n, gap] of rows) {
+    const y = BW.b + (H - BW.b) * d, s = 0.5 + d * 0.9;
+    for (let k = 0; k < n; k++) {
+      const cx = 960 + (k - (n - 1) / 2) * gap * s * 1.2;
+      if (Math.abs(cx - 960) < 120 && d > 0.9) continue; // an aisle in the middle front
+      x.fillStyle = '#010202';
+      x.beginPath(); x.moveTo(cx - 110 * s, y - 40 * s); x.lineTo(cx + 110 * s, y - 40 * s); x.lineTo(cx + 125 * s, y - 20 * s); x.lineTo(cx - 125 * s, y - 20 * s); x.closePath(); x.fill();
+      x.fillRect(cx - 118 * s, y - 20 * s, 12 * s, 120 * s); x.fillRect(cx + 106 * s, y - 20 * s, 12 * s, 120 * s);
+      x.strokeStyle = 'rgba(140,255,225,0.28)'; x.lineWidth = 1.5 * s; x.beginPath(); x.moveTo(cx - 110 * s, y - 40 * s); x.lineTo(cx + 110 * s, y - 40 * s); x.stroke();
+    }
+  }
+}
+/** the classroom at camera zoom z around (cx, cy); art() draws on the board, glow 0..1 */
+function room(t, z, cx, cy, glow = 0, art = null) {
+  g.save();
+  g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cx, -cy);
+  draw(g, ROOM); draw(g, CHALK);
+  if (art) { g.save(); g.globalAlpha = glow; art(); g.restore(); }
+  const flick = 0.85 + 0.1 * Math.sin(t * 3.1) + 0.05 * Math.sin(t * 11.7);
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = flick; draw(g, BEAMS); g.restore();
+  // warm practical light: the hanging lamps glow amber, a soft pool on the board's top edge
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [lx, d] of [[700, 0.55], [1220, 0.55], [560, 0.25], [1360, 0.25]]) {
+    const y0 = BW.t * d, s2 = 0.5 + (1 - d) * 0.9, ly = y0 + 96 * s2;
+    const lg = g.createRadialGradient(lx, ly, 0, lx, ly, 160 * s2); lg.addColorStop(0, 'rgba(255,190,110,0.55)'); lg.addColorStop(0.25, 'rgba(255,150,70,0.18)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = lg; g.fillRect(lx - 200 * s2, ly - 200 * s2, 400 * s2, 400 * s2);
+    g.fillStyle = 'rgba(255,220,170,0.9)'; g.beginPath(); g.ellipse(lx, ly, 22 * s2, 4 * s2, 0, 0, 7); g.fill();
+    const cone = g.createLinearGradient(0, ly, 0, ly + 380 * s2); cone.addColorStop(0, 'rgba(255,170,90,0.10)'); cone.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = cone; g.beginPath(); g.moveTo(lx - 30 * s2, ly); g.lineTo(lx + 30 * s2, ly); g.lineTo(lx + 160 * s2, ly + 380 * s2); g.lineTo(lx - 160 * s2, ly + 380 * s2); g.fill();
+  }
+  const bp = g.createLinearGradient(0, 300, 0, 420); bp.addColorStop(0, 'rgba(255,170,90,0.10)'); bp.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = bp; g.fillRect(560, 300, 800, 120);
+  g.restore();
+  desks(g);
+  g.restore();
+}
+
+// ---------- type ----------
+/** big trailer words: each lands (blur, scale, light) at its time; the block fades at `out` */
+function bigType(t, items, out, opt = {}) {
+  const fadeOut = 1 - lin(t, out - 0.25, out);
+  if (fadeOut <= 0) return;
+  for (const it of items) {
+    const p = ease(lin(t, it.at, it.at + 0.32)); if (p <= 0) continue;
+    g.save(); g.font = `${it.size}px Bebas`; g.letterSpacing = `${it.ls ?? 2}px`; g.textAlign = it.align || 'left'; g.textBaseline = 'alphabetic';
+    const s = 1.22 - 0.22 * p + (opt.grow ? 0.03 * lin(t, it.at, out) : 0);
+    g.translate(it.x, it.y); g.scale(s, s); g.globalAlpha = p * fadeOut;
+    if (p < 1) g.filter = `blur(${(1 - p) * 10}px)`;
+    g.shadowColor = 'rgba(0,0,0,0.85)'; g.shadowBlur = 50; g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillText(it.w, 0, 6);
+    const gr = g.createLinearGradient(0, -it.size * 0.8, 0, 0); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.55, '#dcfff8'); gr.addColorStop(1, it.tint || '#5fd9c6');
+    g.shadowColor = 'rgba(46,230,208,0.55)'; g.shadowBlur = 40; g.fillStyle = gr; g.fillText(it.w, 0, 0);
+    g.shadowBlur = 0; g.globalCompositeOperation = 'lighter'; g.globalAlpha *= 0.25; g.fillStyle = '#ffffff'; g.fillText(it.w, 0, -2);
+    g.restore();
+  }
+}
+/** the subtitle line in the lower part of the picture, words appearing one by one */
+function sub(t, words, out, y = H - BAR - 46) {
+  const fade = 1 - lin(t, out - 0.2, out);
+  if (fade <= 0 || t < words[0][1]) return;
+  g.save(); g.font = '500 44px Oswald'; g.letterSpacing = '6px'; g.textBaseline = 'middle';
+  const full = words.map(([w]) => w).join(' '); let x = W / 2 - g.measureText(full).width / 2;
+  for (const [w, at] of words) {
+    const ww = g.measureText(w + ' ').width;
+    if (t >= at) { const p = ease(lin(t, at, at + 0.22)); g.globalAlpha = p * fade; g.shadowColor = 'rgba(0,0,0,0.95)'; g.shadowBlur = 16; g.fillStyle = '#eefcf9'; g.fillText(w, x, y + (1 - p) * 6); }
+    x += ww;
+  }
+  g.restore();
+}
+
+// ---------- app clips on the board ----------
+const cache = new Map();
+function img(src) { if (!cache.has(src)) cache.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; })); return cache.get(src); }
+function clipFrame(name, tau) {
+  const list = window.CLIPS[name]; let lo = 0, hi = list.length - 1; tau = clamp(tau, 0, list[hi][0]);
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (list[m][0] <= tau) lo = m; else hi = m - 1; }
+  return `clips/${name}/${list[lo][1]}`;
+}
+const clipLen = (name) => window.CLIPS[name].at(-1)[0];
+/** the board surface close up, a beam of window light across it, and the clip's ink glowing on it */
+async function boardShot(t, name, tau, fx, fy, z, at = 1240, glow = 0.85, plain = false) {
+  draw(g, BOARDTEX);
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55; g.filter = 'blur(30px)';
+  const bg = g.createLinearGradient(1900, 0, 900, 1080); bg.addColorStop(0, 'rgba(160,255,230,0.25)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = bg; g.beginPath(); g.moveTo(1500, 0); g.lineTo(1920, 0); g.lineTo(1300, 1080); g.lineTo(800, 1080); g.fill(); g.restore();
+  const im = await img(clipFrame(name, tau));
+  g.save(); g.translate(at, H / 2); g.scale(z, z); g.translate(-fx, -fy);
+  g.globalCompositeOperation = plain ? 'source-over' : 'lighter';
+  if (plain) g.filter = 'brightness(0.85)';
+  g.drawImage(im, 0, 0, 1080, 1920); g.filter = 'none';
+  g.globalCompositeOperation = 'lighter';
+  if (glow) { g.globalAlpha = glow; g.filter = 'blur(12px)'; g.drawImage(im, 0, 0, 1080, 1920); g.filter = 'blur(40px)'; g.globalAlpha = glow * 0.7; g.drawImage(im, 0, 0, 1080, 1920); }
+  g.restore();
+  fog(t, 0.1); dust(t, 160);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 14; i++) { const x = rnd(i + 40) * W, y = BAR + rnd(i + 41) * (H - 2 * BAR), r = 20 + rnd(i + 42) * 60; const bg2 = g.createRadialGradient(x, y, r * 0.3, x, y, r); bg2.addColorStop(0, 'rgba(120,255,220,0.03)'); bg2.addColorStop(0.85, 'rgba(120,255,220,0.07)'); bg2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = bg2; g.beginPath(); g.arc(x + Math.sin(t * 0.4 + i) * 20, y, r, 0, 7); g.fill(); }
+  g.restore();
+}
+
+// ---------- transitions ----------
+const [TA, tax] = layer();
+/** draw scene `a` into TA, scene `b` into the main canvas, then mix them by kind at progress p */
+async function mixTo(kind, p, t, a, b) {
+  reset(tax); tax.fillStyle = '#000'; tax.fillRect(0, 0, W, H);
+  await withCtx(tax, a); // scene a -> TA
+  await b();                              // scene b -> main canvas
+  const k = Math.sin(Math.PI * p);
+  if (kind === 'burn') {
+    if (p < 0.5) { g.save(); g.globalAlpha = 1; draw(g, TA); g.restore(); }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const r = g.createRadialGradient(1250, 420, 0, 1250, 420, 300 + 1300 * k); r.addColorStop(0, `rgba(255,255,250,${k})`); r.addColorStop(0.3, `rgba(140,255,225,${0.85 * k})`); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, W, H);
+    const sg = g.createLinearGradient(0, 0, W, 0); sg.addColorStop(0, 'rgba(46,230,208,0)'); sg.addColorStop(0.5, `rgba(230,255,250,${k})`); sg.addColorStop(1, 'rgba(46,230,208,0)'); g.fillStyle = sg; g.fillRect(0, 416, W, 8 + 20 * k); g.restore();
+  } else if (kind === 'glitch') {
+    const base = p < 0.5 ? TA : cv; const f = Math.floor(t * 30);
+    const [B2, bq] = layer(); draw(bq, cv); const other = p < 0.5 ? B2 : TA, mainSrc = p < 0.5 ? TA : B2;
+    g.save(); reset(g); draw(g, mainSrc);
+    const tint = (src, col) => { const [o, q] = layer(); draw(q, src); q.globalCompositeOperation = 'multiply'; q.fillStyle = col; q.fillRect(0, 0, W, H); return o; };
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6 * k; g.drawImage(tint(mainSrc, '#ff0040'), -40 * k, 0, W, H); g.drawImage(tint(mainSrc, '#0050ff'), 40 * k, 6 * k, W, H);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    for (let i = 0; i < Math.floor(18 * k); i++) { const y = rnd(f * 31 + i) * H, h = 6 + rnd(f * 7 + i) * 70, dx = (rnd(f * 13 + i) - 0.5) * 300 * k; const src = rnd(f + i * 3) > 0.6 ? other : mainSrc; g.drawImage(src, 0, y * K, PW, h * K, dx, y, W, h); }
+    g.fillStyle = `rgba(46,230,208,${0.12 * k})`; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+    g.restore();
+  } else if (kind === 'whip') {
+    const [B2, bq] = layer(); draw(bq, cv); const e = inout(p), off = e * W;
+    g.save(); reset(g); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    for (let j = 0; j < 12; j++) { const d = k * j * 14; g.globalAlpha = j ? 0.12 : 1; g.drawImage(TA, -off - d, 0, W, H); g.drawImage(B2, W - off - d, 0, W, H); }
+    g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 40; i++) { g.globalAlpha = 0.25 * k; g.fillStyle = '#bfffee'; g.fillRect(0, rnd(i) * H, W, 1 + rnd(i + 3) * 3); }
+    g.restore();
+  } else if (kind === 'zoom') {
+    const [B2, bq] = layer(); draw(bq, cv);
+    g.save(); reset(g); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    const src = p < 0.5 ? TA : B2, q = p < 0.5 ? p / 0.5 : (p - 0.5) / 0.5;
+    const s = p < 0.5 ? 1 + Math.pow(q, 2.2) * 3 : 1.6 - 0.6 * ease(q), spread = p < 0.5 ? q : 1 - q;
+    for (let j = 0; j < 10; j++) { const ss = s * (1 + j * 0.03 * spread); g.globalAlpha = j ? 0.12 * spread : 1; g.drawImage(src, W / 2 - W * ss / 2, H / 2 - H * ss / 2, W * ss, H * ss); }
+    g.globalAlpha = 1; g.fillStyle = `rgba(220,255,248,${p < 0.5 ? q * q : Math.pow(1 - q, 3)})`; g.fillRect(0, 0, W, H);
+    g.restore();
+  } else if (kind === 'smoke') {
+    const a2 = tax.getImageData(0, 0, PW, PH), b2 = g.getImageData(0, 0, PW, PH), ad = a2.data, bd = b2.data; const th = p * 1.25 - 0.12;
+    for (let i = 0, j = 0; i < bd.length; i += 4, j++) { const x = (j % PW) / K | 0, y = (j / PW / K) | 0, n = NOISE[y * W + x]; const d = n - th; const wA = clamp(d / 0.08), dark = Math.exp(-Math.pow(d / 0.07, 2));
+      for (let c2 = 0; c2 < 3; c2++) bd[i + c2] = (ad[i + c2] * wA + bd[i + c2] * (1 - wA)) * (1 - 0.85 * dark); }
+    g.putImageData(b2, 0, 0); reset(g);
+  }
+}
+/** runs a scene function with the main context swapped for another one */
+async function withCtx(x, fn) { const real = g; window.__g = x; gSwap(x); try { await fn(); } finally { gSwap(real); } }
+function gSwap(x) { g = x; }
+
+// ---------- the film ----------
+window.DURATION = 60;
+const FLASHES = [16.5, 51.0];
+/** a feature scene on the board: a big word on the left, the subtitle, the clip glowing on the right */
+async function feature(t, t0, t1, clip, tau, fx, fy, z, word, subWords, opt = {}) {
+  await boardShot(t, clip, tau, fx, fy, z, opt.at ?? 1250, opt.glow ?? 0.85, opt.plain);
+  bigType(t, [{ w: word, x: 150, y: opt.y ?? 540, size: opt.size ?? 240, at: t0 + 0.1 }], t1 - 0.05);
+  sub(t, subWords.map(([w, d]) => [w, t0 + d]), t1 - 0.05);
+}
+async function scene(t) {
+  if (t < 5.5) { title(t * 0.85, clamp((t - 1.6) / 3.2)); return; }
+  if (t < 10.5) {
+    room(t, 1.0 + (t - 5.5) * 0.01, 960, 520);
+    fog(t, 0.14); dust(t);
+    bigType(t, [
+      { w: 'SHE', x: 150, y: 380, size: 220, at: 5.9 },
+      { w: 'WAS ALWAYS', x: 160, y: 480, size: 88, at: 6.5, ls: 4 },
+      { w: 'THE SMARTEST', x: 1770, y: 700, size: 200, align: 'right', at: 7.3 },
+      { w: 'ONE', x: 1770, y: 820, size: 120, align: 'right', at: 7.9 },
+    ], 10.45, { grow: true });
+    sub(t, [['SHE', 5.9], ['WAS', 6.2], ['ALWAYS…', 6.45], ['THE', 7.3], ['SMARTEST', 7.5], ['ONE', 7.9], ['IN', 8.5], ['EVERY', 8.7], ['ROOM.', 8.95]], 10.45);
+    return;
+  }
+  if (t < 13.5) {
+    room(t, 2.1 + (t - 10.5) * 0.05, 900, 470);
+    chalkBreak(t, 11.6);
+    fog(t, 0.1); dust(t, 140);
+    sub(t, [['BUT', 10.8], ['THE', 11.05], ['BOARD…', 11.35]], 13.5);
+    return;
+  }
+  if (t < 15.0) { sub(t, [['NEVER', 13.7], ['KEPT', 14.0], ['UP.', 14.3]], 15.0, H / 2); return; }
+  if (t < 16.5) { spark(t, 15.1, 960, 540); sub(t, [['AND', 15.25], ['THEN…', 15.7]], 16.5); return; }
+  if (t < 20.0) {
+    await boardShot(t, 'pen', 0.2 + (t - 16.5) * 1.75, 540, 900, 2.6 + (t - 16.5) * 0.04, 1200);
+    bigType(t, [{ w: 'SHE', x: 150, y: 420, size: 200, at: 16.6 }, { w: 'PICKED UP', x: 150, y: 560, size: 140, at: 17.0 }, { w: 'THE PEN.', x: 150, y: 760, size: 200, at: 18.0 }], 19.95);
+    sub(t, [['SHE', 16.6], ['PICKED', 16.9], ['UP', 17.1], ['THE', 17.9], ['PEN.', 18.1]], 19.95);
+    return;
+  }
+  if (t < 23.0) return feature(t, 20, 23, 'shapes', (t - 20) * 1.5, 540, 1050, 1.5 + (t - 20) * 0.04, 'SHAPES', [['SHAPES…', 0.1], ['OBEYED.', 1.0]], { size: 260 });
+  if (t < 26.0) return feature(t, 23, 26, 'laser', 0.4 + (t - 23) * 2.4, 540, 1050, 1.45, 'LIGHT', [['LIGHT…', 0.1], ['FOLLOWED', 0.9], ['HER', 1.15], ['HAND.', 1.35]], { size: 280 });
+  if (t < 29.0) { const e0 = window.ERASE_AT || 6; return feature(t, 26, 29, 'eraser', e0 - 0.4 + (t - 26) * ((clipLen('eraser') - e0 + 0.4) / 2.7), 540, 1010, 1.7, 'MISTAKES', [['MISTAKES…', 0.1], ['VANISHED.', 1.1]], { glow: 0.4 }); }
+  if (t < 32.0) return feature(t, 29, 32, 'graph', clipLen('graph'), 545, 420, 1.75 + (t - 29) * 0.04, 'GRAPHS', [['EQUATIONS…', 0.1], ['BECAME', 1.0], ['GRAPHS.', 1.25]], { glow: 0.1, at: 1390, size: 230 });
+  if (t < 35.0) return feature(t, 32, 35, 'ruler', clipLen('ruler') * clamp(0.3 + (t - 32) * 0.3), 480, 1080, 1.05, 'STRAIGHT', [['EVERY', 0.1], ['LINE…', 0.4], ['STRAIGHT.', 1.1]], { glow: 0.1, size: 220, at: 1330 });
+  if (t < 38.0) return feature(t, 35, 38, 'compass', clipLen('compass') * clamp((t - 35) / 2.4), 640, 955, 1.7, 'PERFECT', [['EVERY', 0.1], ['CIRCLE…', 0.4], ['PERFECT.', 1.1]], { size: 230, at: 1330 });
+  if (t < 41.0) return feature(t, 38, 41, 'spotlight', clipLen('spotlight') * clamp(0.5 + (t - 38) * 0.2), 540, 950, 1.35, 'ALL EYES', [['ALL', 0.1], ['EYES…', 0.35], ['ON', 1.1], ['ONE', 1.3], ['POINT.', 1.5]], { size: 220 });
+  if (t < 44.0) return feature(t, 41, 44, 'magnifier', clipLen('magnifier') * clamp(0.5 + (t - 41) * 0.2), 500, 900, 1.6, 'NOTHING', [['NOTHING…', 0.1], ['TOO', 1.0], ['SMALL', 1.2], ['TO', 1.4], ['SEE.', 1.55]], { size: 230 });
+  if (t < 45.0) { sub(t, [['ONE', 44.1], ['BOARD.', 44.4]], 45.0, H / 2); return; }
+  if (t < 48.0) {
+    const shots = [['pen', 540, 900, 2.6, false], ['shapes', 540, 1050, 1.5, false], ['laser', 540, 1050, 1.45, false], ['graph', 545, 330, 2.0, true], ['ruler', 480, 1080, 1.7, true], ['protractor', 745, 990, 2.3, true], ['compass', 640, 955, 1.6, false], ['spotlight', 540, 950, 1.2, false], ['magnifier', 500, 900, 1.5, false]];
+    const i = Math.min(shots.length - 1, Math.floor((t - 45) / (3 / shots.length))), [n, fx, fy, z, plain] = shots[i], local = t - 45 - i * (3 / shots.length);
+    await boardShot(t, n, clipLen(n) * (n === 'laser' ? 0.3 : 0.95), fx, fy, z * (1 + local * 0.25), 960, plain ? 0.15 : 0.6, plain);
+    const band = g.createLinearGradient(0, 600, 0, H); band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, 'rgba(0,0,0,0.8)'); band.addColorStop(1, 'rgba(0,0,0,0.95)'); g.fillStyle = band; g.fillRect(0, 600, W, H - 600);
+    const word = t < 46 ? ['EVERY', 45.05] : t < 47 ? ['SINGLE', 46.05] : ['TOOL.', 47.05];
+    bigType(t, [{ w: word[0], x: 960, y: 880, size: 230, align: 'center', at: word[1] }], word[0] === 'TOOL.' ? 47.95 : word[1] + 0.95);
+    sub(t, [['EVERY…', 45.05], ['SINGLE…', 46.05], ['TOOL.', 47.05]], 47.95, H - BAR - 20);
+    return;
+  }
+  if (t < 51.0) {
+    const pen = await img(clipFrame('pen', 99)), sh = await img(clipFrame('shapes', 99));
+    room(t, 1.12 - (t - 48) * 0.025, 960, 500, ease(lin(t, 48.1, 49.2)), () => {
+      g.globalCompositeOperation = 'lighter';
+      for (const blur of [0, 14]) { g.filter = blur ? `blur(${blur}px)` : 'none'; g.drawImage(pen, 200, 780, 700, 280, 600, 340, 420, 168); g.drawImage(sh, 300, 640, 560, 820, 1080, 320, 190, 278); }
+      g.filter = 'none';
+    });
+    fog(t, 0.14); dust(t);
+    sub(t, [['THE', 48.3], ['CLASSROOM…', 48.7]], 50.95);
+    return;
+  }
+  if (t < 53.5) {
+    room(t, 1.04, 960, 500, 1, null); g.fillStyle = 'rgba(0,0,0,0.72)'; g.fillRect(0, 0, W, H); fog(t, 0.08);
+    bigType(t, [{ w: 'ANSWERS', x: 960, y: 560, size: 280, align: 'center', at: 51.05 }, { w: 'TO HER.', x: 960, y: 760, size: 200, align: 'center', at: 51.45 }], 53.45, { grow: true });
+    sub(t, [['…ANSWERS', 51.05], ['TO', 51.35], ['HER.', 51.5]], 53.45);
+    return;
+  }
+  title(t - 53.5 + 1.6, clamp((t - 53.9) / 2.6));
+  if (t > 56.2) { g.save(); g.globalAlpha = ease(lin(t, 56.2, 56.9)); g.font = '500 30px Oswald'; g.letterSpacing = '8px'; g.textAlign = 'center'; g.fillStyle = '#bff8ec'; g.shadowColor = '#000'; g.shadowBlur = 14; g.fillText('NO LOGIN  ·  NO ADS  ·  WORKS OFFLINE', 960, LMASK.base + 205); g.restore(); }
+}
+function chalkBreak(t, at) {
+  const p = t - at;
+  g.save(); g.translate(905, 500); g.rotate(-0.2); g.fillStyle = '#e9efe9';
+  if (p < 0) { g.fillRect(-70, -7, 140, 14); }
+  else {
+    const k = ease(p / 0.8);
+    g.save(); g.translate(-35 - k * 25, k * 90); g.rotate(-k * 1.2); g.fillRect(-35, -7, 70, 14); g.restore();
+    g.save(); g.translate(35 + k * 20, k * 120); g.rotate(k * 0.9); g.fillRect(-35, -7, 70, 14); g.restore();
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 80; i++) { const a = rnd(i) * 6.28, v = 30 + rnd(i + 3) * 200; g.globalAlpha = clamp(1 - p / 1.4) * 0.8; g.fillStyle = '#dde6e1'; g.beginPath(); g.arc(Math.cos(a) * v * p, Math.sin(a) * v * p + p * p * 90, 0.8 + rnd(i + 4) * 2, 0, 7); g.fill(); }
+  }
+  g.restore();
+}
+function spark(t, at, x, y) {
+  const p = t - at; if (p < 0) return; const r = 6 + p * 40;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const rg = g.createRadialGradient(x, y, 0, x, y, r * 6); rg.addColorStop(0, 'rgba(230,255,250,1)'); rg.addColorStop(0.2, 'rgba(46,230,208,0.7)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(x - r * 6, y - r * 6, r * 12, r * 12);
+  const sw = 300 + p * 1400, lg = g.createLinearGradient(x - sw, 0, x + sw, 0); lg.addColorStop(0, 'rgba(46,230,208,0)'); lg.addColorStop(0.5, 'rgba(200,255,248,0.9)'); lg.addColorStop(1, 'rgba(46,230,208,0)'); g.fillStyle = lg; g.fillRect(x - sw, y - 2 - p * 2, sw * 2, 4 + p * 4);
+  for (let i = 0; i < 50; i++) { const a = rnd(i) * 6.28, v = 80 + rnd(i + 1) * 420, d = p * v; g.globalAlpha = clamp(1 - p / 1.6); g.fillStyle = '#c8fff5'; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d + p * p * 60, 1.5 + rnd(i + 2) * 2, 0, 7); g.fill(); }
+  g.restore();
+}
+// transitions: [time of the change, kind, duration]
+const CUTS = [[5.5, 'burn', 0.9], [13.5, 'smoke', 0.6], [20, 'glitch', 0.4], [23, 'whip', 0.45], [26, 'glitch', 0.4], [29, 'whip', 0.45], [32, 'glitch', 0.4], [35, 'whip', 0.45], [38, 'burn', 0.6], [41, 'glitch', 0.4], [45, 'whip', 0.4], [48, 'zoom', 0.6], [53.5, 'smoke', 0.8]];
+window.frameAt = async (t) => {
+  reset(g); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const cut = CUTS.find(([at, , d]) => t >= at - d / 2 && t < at + d / 2);
+  if (cut) {
+    const [at, kind, d] = cut, p = (t - (at - d / 2)) / d;
+    await mixTo(kind, p, t, () => scene(Math.min(t, at - 0.001)), () => scene(Math.max(t, at)));
+  } else await scene(t);
+  reset(g);
+  // BRAAAM flash + shake on the big hits
+  for (const at of FLASHES) { const p = t - at; if (p >= 0 && p < 0.6) { const sh = Math.exp(-p * 6) * 22; const [S, sq] = layer(); draw(sq, cv); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(S, Math.sin(p * 95) * sh, Math.cos(p * 80) * sh, W, H); g.fillStyle = `rgba(225,255,248,${Math.pow(1 - p / 0.6, 2.5) * 0.95})`; g.fillRect(0, 0, W, H); } }
+  // grade: punchier contrast and colour, a soft bloom on the highlights
+  { const [Gc, gq] = layer(); draw(gq, cv); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.filter = 'contrast(1.18) saturate(1.3) brightness(1.04)'; draw(g, Gc); g.filter = 'blur(26px) brightness(0.9)'; g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.28; draw(g, Gc); reset(g); }
+  // grade: vignette, grain, letterbox, fades
+  const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.85)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  g.save(); g.globalAlpha = 0.06; g.globalCompositeOperation = 'overlay'; g.drawImage(GRAIN[Math.floor(t * 24) % GRAIN.length], 0, 0, W, H); g.restore();
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, BAR); g.fillRect(0, H - BAR, W, BAR);
+  g.fillStyle = `rgba(0,0,0,${1 - lin(t, 0, 0.5) + lin(t, 59.5, 60)})`; g.fillRect(0, 0, W, H);
+};
+
+let BEAMS;
+window.ready = (async () => {
+  await document.fonts.load('100px Bebas'); await document.fonts.load('500 40px Oswald'); await document.fonts.load('700 40px Oswald');
+  FOG = fogLayer(4, 60); FOG2 = fogLayer(8, 90); GRAIN = [1, 2, 3, 4].map(grainLayer); DIRT = dirtLayer();
+  ROOM = roomLayer(); BEAMS = beamsLayer(); CHALK = chalkLayer(); BOARDTEX = boardTexture();
+  buildTitle();
+  NOISE = new Float32Array(W * H);
+  { const s = document.createElement('canvas'); s.width = 96; s.height = 54; const x = s.getContext('2d'), d = x.createImageData(96, 54); for (let i = 0; i < 96 * 54; i++) { const v = rnd(i * 3.3) * 255; d.data.set([v, v, v, 255], i * 4); } x.putImageData(d, 0, 0);
+    const o = document.createElement('canvas'); o.width = W; o.height = H; const q = o.getContext('2d', { willReadFrequently: true }); q.filter = 'blur(18px)'; q.drawImage(s, 0, 0, W, H); const s3 = document.createElement('canvas'); s3.width = 384; s3.height = 216; const x3 = s3.getContext('2d'), d3 = x3.createImageData(384, 216); for (let i = 0; i < 384 * 216; i++) { const v = rnd(i * 1.9 + 7) * 255; d3.data.set([v, v, v, 255], i * 4); } x3.putImageData(d3, 0, 0); q.globalAlpha = 0.45; q.filter = 'blur(5px)'; q.drawImage(s3, 0, 0, W, H); q.globalAlpha = 1;
+    const nd = q.getImageData(0, 0, W, H).data; let mn = 1e9, mx = -1e9; for (let j = 0; j < W * H; j++) { const v = nd[j * 4] + (j % W) / W * 60; NOISE[j] = v; if (v < mn) mn = v; if (v > mx) mx = v; } for (let j = 0; j < W * H; j++) NOISE[j] = (NOISE[j] - mn) / (mx - mn); }
+  return true;
+})();
+</script></body></html>
