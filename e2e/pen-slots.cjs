@@ -1,7 +1,7 @@
 // Pen with three colour buttons the teacher chooses (owner, 29 Nov: "user 3 colours choose karega", not the last used
 // ones): choosing the pen folds them out; one tap writes in that colour; another colour from the pen menu does not
 // change them; a second tap on the colour in use opens a small palette to put another colour on that button, which
-// stays after a reload; another tool folds them away and the teal marker follows.
+// stays after a reload; with another tool they stay on show (owner, 2026-11-30: no fold-out) and the marker follows.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
 (async () => {
@@ -21,7 +21,7 @@ const { check, finish } = require('./lib.cjs');
     return { open: pill.classList.contains('unfold'), w: Math.round(box.width), dots, cur: pill.querySelector('.pr-dot.cur')?.dataset.ink, color: window.__teachly.store.tool.color, pick: !!document.querySelector('.slot-pick'), markOff: act ? Math.round(Math.abs(ind.left - act.left) + Math.abs(ind.top - act.top)) : -1 };
   });
   let s = await state();
-  check('with another tool the colours are folded away', !s.open && s.w < 2, JSON.stringify(s));
+  check('with another tool the three colours still show (not tinted, none marked)', !s.open && s.w > 80 && !s.cur, JSON.stringify(s));
   await p.tap('.tb-left [data-tool=pen]');
   await p.waitForTimeout(500);
   s = await state();
@@ -53,7 +53,11 @@ const { check, finish } = require('./lib.cjs');
   await p.tap('.tb-left [data-tool=eraser]');
   await p.waitForTimeout(700);
   s = await state();
-  check('another tool folds the colours away, marker on the eraser', !s.open && s.w < 2 && s.markOff <= 3, JSON.stringify(s));
+  check('another tool keeps the colours on show, marker on the eraser', !s.open && s.w > 80 && s.markOff <= 3, JSON.stringify(s));
+  await p.tap('.pr-dot[data-slot="2"]');
+  await p.waitForTimeout(400);
+  s = await state();
+  check('one tap on a colour from another tool picks the pen in that colour', s.open && s.color === s.dots[2] && !s.pick, JSON.stringify(s));
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();

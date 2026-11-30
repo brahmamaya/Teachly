@@ -16,7 +16,7 @@ const { check, finish } = require('./lib.cjs');
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(1300);
     const s = await st();
-    const wide = w >= 820;
+    const wide = w >= 1024; // (since the pen's colours and the quick shapes always show, a portrait iPad uses two rows)
     check(`${w}x${h}: ${wide ? 'one line' : 'two rows'}, normal button size`, s.stacked === !wide && (wide ? s.sameRow : true) && s.ui <= 1.2, JSON.stringify(s));
   }
   await page.setViewportSize({ width: 600, height: 1000 });

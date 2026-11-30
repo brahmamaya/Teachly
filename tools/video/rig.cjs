@@ -6,29 +6,50 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-// 1024x576 drawn at 1.875x: 1920x1080 frames with buttons big enough to see (a video can ask for more room: size)
+// Full HD frames (1920x1080), drawn by Chrome at that size: 1024x576 at 1.875x, or 1280x720 at 1.5x for a part of the
+// app that needs more room. (Drawing at 4K in this computer, which has no graphics chip, gave 6 frames a second and a
+// jerky video; build.sh enlarges the smooth Full HD frames to 4K with a sharp lanczos filter instead.)
 const SIZES = { normal: [1024, 576, 1.875], roomy: [1280, 720, 1.5] };
 
+// White, calm "ad" look: white cards, a white caption pill with a teal step number, and between steps a soft dip to
+// white while the step's title shows big in the middle, then flies up into the pill.
 const STYLE = `
-  .v-cap{position:fixed;left:50%;top:18px;translate:-50% 0;z-index:99999;display:flex;align-items:center;gap:10px;max-width:86vw;
-    padding:8px 18px 8px 8px;border-radius:999px;background:rgba(6,40,37,.93);color:#f0fdfa;
-    font:600 19px 'Exo 2',system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);
-    border:1px solid rgba(94,234,212,.35);opacity:0;transition:opacity .35s ease,translate .35s ease;pointer-events:none}
-  .v-cap.on{opacity:1;translate:-50% 4px}
-  .v-cap b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#2dd4bf;color:#053b35;font-size:16px}
-  .v-cap small{display:block;font-size:14px;font-weight:500;color:#99f6e4;margin-top:1px}
+  .v-cap{position:fixed;left:50%;top:16px;translate:-50% -14px;z-index:99999;display:flex;align-items:center;gap:10px;max-width:86vw;
+    padding:7px 18px 7px 7px;border-radius:999px;background:#fff;color:#0f172a;
+    font:700 18px 'Exo 2',system-ui,sans-serif;box-shadow:0 12px 30px rgba(15,23,42,.14),0 1px 3px rgba(15,23,42,.08);
+    border:1px solid #e2e8f0;opacity:0;transition:opacity .45s cubic-bezier(.2,.8,.2,1),translate .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+  .v-cap.on{opacity:1;translate:-50% 0}
+  .v-cap b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#14b8a6;color:#fff;font-size:15px}
+  .v-cap small{display:block;font-size:13px;font-weight:500;color:#0f766e;margin-top:1px}
+  .v-veil{position:fixed;inset:0;z-index:99997;background:#fff;opacity:0;pointer-events:none;transition:opacity .38s ease}
+  .v-veil.on{opacity:.9}
+  .v-hero{position:fixed;left:50%;top:50%;z-index:99999;translate:-50% -50%;display:flex;flex-direction:column;align-items:center;gap:12px;
+    text-align:center;color:#0f172a;font-family:'Exo 2',system-ui,sans-serif;pointer-events:none;opacity:0;scale:.9;
+    transition:opacity .38s cubic-bezier(.2,.8,.2,1),scale .38s cubic-bezier(.2,.8,.2,1),translate .5s cubic-bezier(.6,0,.2,1)}
+  .v-hero.on{opacity:1;scale:1}
+  .v-hero.up{opacity:0;scale:.42;translate:-50% calc(-50vh + 20px)}
+  .v-hero b{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#14b8a6;color:#fff;font-size:26px;
+    box-shadow:0 10px 24px rgba(20,184,166,.35)}
+  .v-hero h2{margin:0;font-size:40px;font-weight:800;letter-spacing:-.01em;max-width:80vw}
+  .v-hero p{margin:0;font-size:20px;color:#0f766e;font-weight:600}
   .v-dot{position:fixed;z-index:99998;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;pointer-events:none;
-    background:rgba(20,184,166,.22);border:2px solid rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(0,0,0,.25);
+    background:rgba(20,184,166,.22);border:2px solid #fff;box-shadow:0 2px 10px rgba(15,23,42,.25);
     transition:transform .12s ease, background .12s ease}
   .v-dot.down{transform:scale(.72);background:rgba(20,184,166,.5)}
-  .v-card{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-    background:radial-gradient(120% 90% at 80% 10%,#14b8a6 0%,#0f766e 45%,#0b3b37 100%);color:#fff;
-    font-family:'Exo 2',system-ui,sans-serif;transition:opacity .6s ease;text-align:center}
-  .v-card.gone{opacity:0;pointer-events:none}
-  .v-card img{width:120px;height:120px;border-radius:28px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
-  .v-card h1{margin:0;font-size:52px;font-weight:800}
-  .v-card p{margin:0;font-size:24px;color:#ccfbf1;font-weight:500}
-  .v-card .pill{margin-top:8px;padding:10px 22px;border-radius:999px;background:#ccfbf1;color:#064e47;font-size:20px;font-weight:700}
+  .v-card{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    background:#fff;color:#0f172a;font-family:'Exo 2',system-ui,sans-serif;transition:opacity .6s ease,scale .6s ease;text-align:center}
+  .v-card.gone{opacity:0;scale:1.04;pointer-events:none}
+  .v-card > *{animation:v-rise .7s cubic-bezier(.2,.8,.2,1) both}
+  .v-card > :nth-child(2){animation-delay:.12s}
+  .v-card > :nth-child(3){animation-delay:.22s}
+  .v-card > :nth-child(4){animation-delay:.32s}
+  .v-card img{width:124px;height:124px;border-radius:30px;box-shadow:0 18px 40px rgba(13,148,136,.28);animation:v-pop .8s cubic-bezier(.34,1.56,.64,1) both}
+  .v-card h1{margin:4px 0 0;font-size:56px;font-weight:800;letter-spacing:-.01em;color:#0f172a}
+  .v-card p{margin:0;font-size:24px;color:#0f766e;font-weight:600}
+  .v-card .pill{margin-top:10px;padding:11px 26px;border-radius:999px;background:#14b8a6;color:#fff;font-size:20px;font-weight:700;
+    box-shadow:0 10px 24px rgba(20,184,166,.35)}
+  @keyframes v-rise{from{opacity:0;translate:0 18px}}
+  @keyframes v-pop{from{opacity:0;scale:.6}}
   .save-pill{display:none!important}
 `;
 
@@ -36,7 +57,8 @@ async function record(OUT, cards, steps, setup) {
   const [W, H, DSF] = SIZES[cards.size || 'normal'];
   fs.mkdirSync(OUT, { recursive: true });
   for (const f of fs.readdirSync(OUT)) if (/^f\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(OUT, f));
-  const b = await chromium.launch();
+  // (the screen capture gives real 4K frames only when Chrome itself draws at this scale)
+  const b = await chromium.launch({ args: [`--force-device-scale-factor=${DSF}`] });
   const ctx = await b.newContext({
     viewport: { width: W, height: H },
     deviceScaleFactor: DSF,
@@ -60,6 +82,26 @@ async function record(OUT, cards, steps, setup) {
     const cap = document.createElement('div');
     cap.className = 'v-cap';
     document.body.appendChild(cap);
+    const veil = document.createElement('div');
+    veil.className = 'v-veil';
+    document.body.appendChild(veil);
+    const hero = document.createElement('div');
+    hero.className = 'v-hero';
+    document.body.appendChild(hero);
+    // a step's title big in the middle on a white dip …
+    window.vhero = (n, t, sub) => {
+      cap.classList.remove('on');
+      hero.className = 'v-hero';
+      hero.innerHTML = (n ? `<b>${n}</b>` : '') + `<h2>${t}</h2>` + (sub ? `<p>${sub}</p>` : '');
+      void hero.offsetWidth;
+      veil.classList.add('on');
+      hero.classList.add('on');
+    };
+    // … then it flies up into the caption pill and the board comes back
+    window.vheroUp = () => {
+      hero.classList.add('up');
+      veil.classList.remove('on');
+    };
     const dot = document.createElement('div');
     dot.className = 'v-dot';
     dot.style.display = 'none';
@@ -70,10 +112,12 @@ async function record(OUT, cards, steps, setup) {
     const card = document.createElement('div');
     card.className = 'v-card';
     card.innerHTML = `<img src="${icon}"><h1>${cards.title}</h1><p>${cards.sub}</p>`;
+    card.style.animation = 'none';
     document.body.appendChild(card);
     window.vcap = (n, t, sub) => { cap.classList.remove('on'); setTimeout(() => { cap.innerHTML = (n ? `<b>${n}</b>` : '') + `<span>${t}${sub ? `<small>${sub}</small>` : ''}</span>`; cap.classList.add('on'); }, 250); };
     window.vcapOff = () => cap.classList.remove('on');
     window.vcard = (html) => { card.innerHTML = html; card.classList.remove('gone'); };
+    window.vcapNow = (n, t, sub) => { cap.innerHTML = (n ? `<b>${n}</b>` : '') + `<span>${t}${sub ? `<small>${sub}</small>` : ''}</span>`; cap.classList.add('on'); };
     window.vcardOff = () => card.classList.add('gone');
     window.vact = (a) => { const x = document.createElement('button'); x.dataset.act = a; document.querySelector('.tb-left').appendChild(x); x.click(); x.remove(); };
   }, { STYLE, icon, cards });
@@ -88,7 +132,7 @@ async function record(OUT, cards, steps, setup) {
     frames.push([name, f.metadata.timestamp]);
     await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   });
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 94, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
 
   const wait = (ms) => p.waitForTimeout(ms);
   const scenes = [];
@@ -96,11 +140,13 @@ async function record(OUT, cards, steps, setup) {
   const center = (sel) => p.$eval(sel, (e) => { e.scrollIntoView({ block: 'nearest' }); const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
   const v = {
     p, wait, move,
-    /** a caption (with an optional second line), then a moment to read it */
+    /** a new step: its title big in the middle on a white dip, then it flies up into the caption pill */
     cap: async (num, t, sub = '') => {
       scenes.push({ n: num, text: t, at: frames.length ? frames.at(-1)[1] : 0 });
-      await p.evaluate(([a, b, c]) => window.vcap(a, b, c), [num, t, sub]);
-      await wait(700);
+      await p.evaluate(([a, b, c]) => window.vhero(a, b, c), [num, t, sub]);
+      await wait(1150);
+      await p.evaluate(([a, b, c]) => { window.vheroUp(); setTimeout(() => window.vcapNow(a, b, c), 260); }, [num, t, sub]);
+      await wait(650);
     },
     /** the finger goes to an element and taps it (measured after anything sliding has settled) */
     tap: async (sel) => {
