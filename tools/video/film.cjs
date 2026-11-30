@@ -63,7 +63,8 @@ function serve() {
   await p.goto(`http://localhost:${srv.address().port}/${PAGE}?k=${K}`);
   const eraseAt = fs.existsSync(path.join(CLIPS, 'erase-at.txt')) ? +fs.readFileSync(path.join(CLIPS, 'erase-at.txt'), 'utf8') : 6;
   const uiErase = fs.existsSync(path.join(CLIPS, 'ui-erase-at.txt')) ? +fs.readFileSync(path.join(CLIPS, 'ui-erase-at.txt'), 'utf8') : 10;
-  await p.evaluate(([c, e, u]) => { window.CLIPS = c; window.ERASE_AT = e; window.UI_ERASE_AT = u; }, [clipTimes(), eraseAt, uiErase]);
+  const ptrs = {}; for (const n of fs.readdirSync(CLIPS)) { const f = path.join(CLIPS, n, 'ptr.json'); if (fs.existsSync(f)) ptrs[n] = JSON.parse(fs.readFileSync(f, 'utf8')); }
+  await p.evaluate(([c, e, u, pt]) => { window.CLIPS = c; window.ERASE_AT = e; window.UI_ERASE_AT = u; window.PTRS = pt; }, [clipTimes(), eraseAt, uiErase, ptrs]);
   await p.evaluate(() => window.ready);
   const grab = async (t) => {
     await p.evaluate((x) => window.frameAt(x), t);

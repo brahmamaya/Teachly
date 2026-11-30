@@ -117,6 +117,26 @@ function roomLayer() {
   x.save(); x.beginPath(); x.rect(548, 288, 824, 336); x.rect(560, 300, 800, 312); x.clip('evenodd');
   x.strokeStyle = 'rgba(120,80,45,0.35)'; x.lineWidth = 1; for (let i = 0; i < 60; i++) { const y = 288 + rnd(i + 300) * 336; x.beginPath(); x.moveTo(548, y); x.bezierCurveTo(800, y + 3, 1100, y - 3, 1372, y + 1); x.stroke(); } x.restore();
   x.fillStyle = '#e8ece8'; x.fillRect(700, 604, 34, 7); x.fillRect(748, 605, 22, 6); x.fillStyle = '#4a3a2a'; x.fillRect(1180, 598, 70, 14); x.fillStyle = '#d8d8d0'; x.fillRect(1180, 608, 70, 4);
+  // the left wall: a periodic-table poster and a notice board, in perspective
+  const lw = (f, h) => { const x2 = BW.l * f, top = BW.t * f, bot = H + (BW.b - H) * f; return [x2, top + (bot - top) * h]; };
+  const bil = (map, f0, f1, h0, h1) => (u, v) => map(f0 + (f1 - f0) * u, h0 + (h1 - h0) * v);
+  const quadF = (P, fill) => { x.beginPath(); [P(0, 0), P(1, 0), P(1, 1), P(0, 1)].forEach(([a2, b2], i) => (i ? x.lineTo(a2, b2) : x.moveTo(a2, b2))); x.closePath(); x.fillStyle = fill; x.fill(); };
+  { const P = bil(lw, 0.3, 0.58, 0.26, 0.5); quadF(P, '#0f1d1a');
+    for (let i = 0; i < 18; i++) for (let j = 0; j < 7; j++) { if (j < 3 && i > 1 && i < 12) continue; const c = ['#1f5a50', '#2a4f6a', '#5a4a2a', '#4a2a3a'][(i + j) % 4]; const Q = bil(lw, 0.3 + 0.28 * (0.04 + i * 0.051), 0.3 + 0.28 * (0.04 + i * 0.051 + 0.044), 0.26 + 0.24 * (0.12 + j * 0.11), 0.26 + 0.24 * (0.12 + j * 0.11 + 0.09)); quadF(Q, c); } }
+  { const P = bil(lw, 0.66, 0.86, 0.3, 0.5); quadF(P, '#2a1d12'); const Q = bil(lw, 0.672, 0.848, 0.32, 0.48); quadF(Q, '#3a2c1c');
+    for (let k = 0; k < 5; k++) { const R = bil(lw, 0.68 + (k % 3) * 0.05, 0.68 + (k % 3) * 0.05 + 0.035, 0.34 + Math.floor(k / 3) * 0.07, 0.34 + Math.floor(k / 3) * 0.07 + 0.05); quadF(R, ['#c9c2a8', '#a9c6c0', '#d6b98f'][k % 3]); } }
+  // a clock above the board
+  x.fillStyle = '#0a0f0e'; x.beginPath(); x.arc(960, 246, 30, 0, 7); x.fill(); x.strokeStyle = '#3d4f4b'; x.lineWidth = 3; x.stroke();
+  x.strokeStyle = '#a9bfba'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(960, 246); x.lineTo(960, 226); x.moveTo(960, 246); x.lineTo(975, 252); x.stroke();
+  // the teacher's desk in front of the board: books, a globe, a mug
+  x.fillStyle = '#0c0906'; x.fillRect(780, 676, 360, 22); x.fillRect(790, 698, 340, 64);
+  x.fillStyle = 'rgba(170,140,100,0.25)'; x.fillRect(780, 676, 360, 2);
+  for (const [bx, bw, bh, c] of [[800, 18, 34, '#3b2a20'], [820, 14, 28, '#1f3a36'], [836, 20, 38, '#3a3020'], [858, 12, 30, '#2a2a3a']]) { x.fillStyle = c; x.fillRect(bx, 676 - bh, bw, bh); }
+  x.fillStyle = '#123a34'; x.beginPath(); x.arc(1080, 640, 24, 0, 7); x.fill(); x.strokeStyle = 'rgba(150,240,220,0.35)'; x.lineWidth = 1.5; x.beginPath(); x.arc(1080, 640, 24, -2.4, -0.6); x.stroke();
+  x.strokeStyle = '#2b2a24'; x.lineWidth = 2; x.beginPath(); x.arc(1080, 640, 30, -1.2, 1.9); x.stroke(); x.fillStyle = '#1a1712'; x.fillRect(1072, 664, 16, 12);
+  x.fillStyle = '#2a2622'; x.fillRect(990, 658, 18, 18);
+  // ceiling fans
+  for (const [fx, fy, sc] of [[820, 70, 1], [1100, 70, 1]]) { x.strokeStyle = '#010303'; x.lineWidth = 3; x.beginPath(); x.moveTo(fx, 0); x.lineTo(fx, fy); x.stroke(); x.fillStyle = '#020505'; x.beginPath(); x.ellipse(fx, fy, 16, 7, 0, 0, 7); x.fill(); for (const a2 of [0.3, 2.4, 4.5]) { x.beginPath(); x.ellipse(fx + Math.cos(a2) * 70 * sc, fy + Math.sin(a2) * 9, 66 * sc, 8, a2 * 0.04, 0, 7); x.fill(); } }
   // hanging lamps
   for (const [lx, d] of [[700, 0.55], [1220, 0.55], [560, 0.25], [1360, 0.25]]) {
     const y0 = BW.t * d, s = 0.5 + (1 - d) * 0.9;
@@ -573,10 +593,42 @@ async function deviceShot(t, name, tau, opt = {}) {
   for (let i = 0; i < 3; i++) { const wx = SW * 0.18 + i * 70, wy = -SH / 2 + 30; g.fillStyle = 'rgba(210,255,245,0.035)'; g.fillRect(wx, wy, 52, SH * 0.5); g.fillStyle = 'rgba(0,0,0,0)'; }
   g.filter = 'none'; g.globalCompositeOperation = 'source-over';
   g.restore();
+  // the teacher's stylus, following where the finger was in the recording
+  { const pt = ptrAt(name, tau); if (pt) stylus((pt[0] / 1280 - 0.5) * SW, (pt[1] / 800 - 0.5) * SH, pt[2], SW / 960); }
   // power and volume buttons on the top edge
   g.fillStyle = '#1b2322'; g.fillRect(SW / 2 - 160, -SH / 2 - 26 - 4, 60, 5); g.fillRect(SW / 2 - 80, -SH / 2 - 26 - 4, 40, 5);
   g.restore();
   fog(t, 0.06); dust(t, 70);
+}
+/** the pointer in a clip at time tau: [x, y, down] in the recorded screen's pixels */
+function ptrAt(name, tau) {
+  const L = (window.PTRS || {})[name]; if (!L || !L.length) return null;
+  let lo = 0, hi = L.length - 1; if (L[0][0] > tau) return [L[0][1], L[0][2], 0];
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m][0] <= tau) lo = m; else hi = m - 1; }
+  const a = L[lo], b = L[Math.min(L.length - 1, lo + 1)], f = b[0] > a[0] ? clamp((tau - a[0]) / (b[0] - a[0])) : 0;
+  return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3]];
+}
+/** a slim stylus held from the lower right: its tip at (x, y); it lifts (and its shadow moves away) when not touching */
+function stylus(x, y, down, sc) {
+  const lift = down ? 0 : 14 * sc, ang = -2.25, len = 420 * sc, wd = 15 * sc;
+  g.save();
+  // shadow on the glass
+  g.save(); g.filter = `blur(${(down ? 6 : 14) * sc}px)`; g.globalAlpha = down ? 0.55 : 0.35; g.translate(x + 18 * sc + lift, y + 26 * sc + lift); g.rotate(ang + Math.PI); g.fillStyle = '#000'; g.beginPath(); g.roundRect(0, -wd / 2, len, wd, wd / 2); g.fill(); g.restore();
+  g.translate(x - lift * 0.3, y - lift); g.rotate(ang + Math.PI);
+  // tip cone
+  g.fillStyle = '#2a3332'; g.beginPath(); g.moveTo(0, 0); g.lineTo(34 * sc, -wd * 0.42); g.lineTo(34 * sc, wd * 0.42); g.closePath(); g.fill();
+  g.fillStyle = '#0d1312'; g.beginPath(); g.arc(1.5 * sc, 0, 2.2 * sc, 0, 7); g.fill();
+  // body: brushed white-metal with a teal band and a clip
+  const bg = g.createLinearGradient(0, -wd / 2, 0, wd / 2); bg.addColorStop(0, '#f4fbf9'); bg.addColorStop(0.35, '#ffffff'); bg.addColorStop(0.7, '#b9c9c5'); bg.addColorStop(1, '#6e807c');
+  g.fillStyle = bg; g.beginPath(); g.roundRect(32 * sc, -wd / 2, len - 32 * sc, wd, [0, wd / 2, wd / 2, 0]); g.fill();
+  const tb = g.createLinearGradient(0, -wd / 2, 0, wd / 2); tb.addColorStop(0, '#7ff5df'); tb.addColorStop(0.5, '#2ee6d0'); tb.addColorStop(1, '#0f7f72');
+  g.fillStyle = tb; g.fillRect(70 * sc, -wd / 2, 26 * sc, wd); g.fillRect(len - 40 * sc, -wd / 2, 10 * sc, wd);
+  g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(40 * sc, -wd / 2 + 2 * sc, len - 60 * sc, 1.5 * sc);
+  // teal rim light from the window side
+  g.strokeStyle = 'rgba(140,255,230,0.45)'; g.lineWidth = 1.2 * sc; g.beginPath(); g.moveTo(34 * sc, wd / 2); g.lineTo(len - 8 * sc, wd / 2); g.stroke();
+  g.restore();
+  // a soft glow where the tip touches
+  if (down) { g.save(); g.globalCompositeOperation = 'lighter'; const gl = g.createRadialGradient(x, y, 0, x, y, 26 * sc); gl.addColorStop(0, 'rgba(160,255,235,0.55)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(x - 30 * sc, y - 30 * sc, 60 * sc, 60 * sc); g.restore(); }
 }
 /** clip time for a scene from t0 to t1 that plays the clip from a to b */
 const span = (t, t0, t1, a, b) => a + clamp((t - t0) / (t1 - t0)) * (b - a);
@@ -781,6 +833,9 @@ window.frameAt = async (t) => {
   for (const at of FLASHES) { const p = t - at; if (p >= 0 && p < 0.6) { const sh = Math.exp(-p * 6) * 22; const [S, sq] = layer(); draw(sq, cv); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(S, Math.sin(p * 95) * sh, Math.cos(p * 80) * sh, W, H); g.fillStyle = `rgba(225,255,248,${Math.pow(1 - p / 0.6, 2.5) * 0.95})`; g.fillRect(0, 0, W, H); } }
   // grade: punchier contrast and colour, a soft bloom on the highlights
   { const [Gc, gq] = layer(); draw(gq, cv); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.filter = 'contrast(1.18) saturate(1.3) brightness(1.04)'; draw(g, Gc); g.filter = 'blur(26px) brightness(0.9)'; g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.28; draw(g, Gc); reset(g); }
+  // soft light leaks drifting at the frame edges (film look)
+  { g.save(); g.globalCompositeOperation = 'screen'; const lk = (cx, cy, r, col, a) => { const lg2 = g.createRadialGradient(cx, cy, 0, cx, cy, r); lg2.addColorStop(0, col.replace('A', a)); lg2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = lg2; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); };
+    lk(-80 + Math.sin(t * 0.3) * 60, 300 + Math.sin(t * 0.21) * 120, 520, 'rgba(255,150,80,A)', 0.07); lk(W + 60, 760 + Math.cos(t * 0.25) * 100, 600, 'rgba(60,230,200,A)', 0.08); g.restore(); }
   // grade: vignette, grain, letterbox, fades
   const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.62)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
   g.save(); g.globalAlpha = 0.06; g.globalCompositeOperation = 'overlay'; g.drawImage(GRAIN[Math.floor(t * 24) % GRAIN.length], 0, 0, W, H); g.restore();

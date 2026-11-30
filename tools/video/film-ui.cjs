@@ -41,6 +41,10 @@ const TEAL = '#2ee6d0';
       addEventListener('pointermove', (e) => { dot.style.left = e.clientX + 'px'; dot.style.top = e.clientY + 'px'; dot.classList.add('on'); }, true);
       addEventListener('pointerdown', (e) => { dot.classList.add('down'); const r = document.createElement('div'); r.className = 'v-rip'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 600); }, true);
       addEventListener('pointerup', () => dot.classList.remove('down'), true);
+      // where the finger / pen is, for the stylus the film draws over the screen
+      window.__ptr = []; let down = 0;
+      const log = (e, d) => { if (d !== undefined) down = d; window.__ptr.push([Date.now() / 1000, Math.round(e.clientX), Math.round(e.clientY), down]); };
+      addEventListener('pointermove', (e) => log(e), true); addEventListener('pointerdown', (e) => log(e, 1), true); addEventListener('pointerup', (e) => log(e, 0), true);
     }, TEAL);
     await p.mouse.move(W / 2, H / 2 + 120);
   };
@@ -104,6 +108,8 @@ const TEAL = '#2ee6d0';
     for (let i = 0; i < frames.length; i++) lines.push(`file '${frames[i][0]}'`, `duration ${Math.max(0.001, (frames[i + 1]?.[1] ?? frames[i][1] + 0.04) - frames[i][1]).toFixed(4)}`);
     lines.push(`file '${frames.at(-1)[0]}'`);
     fs.writeFileSync(path.join(d, 'list.txt'), lines.join('\n') + '\n');
+    const t0 = frames[0][1], ptr = await p.evaluate(() => window.__ptr || []);
+    fs.writeFileSync(path.join(d, 'ptr.json'), JSON.stringify(ptr.filter((q) => q[0] >= t0 - 0.5).map(([t, x, y, dn]) => [+(t - t0).toFixed(3), x, y, dn])));
     console.log(name, frames.length, 'frames', (frames.at(-1)[1] - frames[0][1]).toFixed(1), 's');
   };
 
