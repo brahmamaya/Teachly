@@ -64,9 +64,19 @@ function roomLayer() {
   poly([[0, 0], [W, 0], [BW.r, BW.t], [BW.l, BW.t]], '#020504');
   gr = x.createLinearGradient(0, BW.b, 0, H); gr.addColorStop(0, '#08130f'); gr.addColorStop(1, '#020504');
   poly([[BW.l, BW.b], [BW.r, BW.b], [W, H], [0, H]], gr);
-  // floor boards
-  x.strokeStyle = 'rgba(90,170,150,0.05)'; x.lineWidth = 1.5;
+  // floor: wooden planks in perspective, each a slightly different tone, with fine grain
+  for (let i = -14; i < 14; i++) {
+    const tone = 0.7 + rnd(i + 500) * 0.6;
+    x.beginPath(); x.moveTo(960 + i * 43, BW.b); x.lineTo(960 + (i + 1) * 43, BW.b); x.lineTo(960 + (i + 1) * 150, H); x.lineTo(960 + i * 150, H); x.closePath();
+    x.fillStyle = `rgba(${Math.round(40 * tone)},${Math.round(34 * tone)},${Math.round(26 * tone)},0.35)`; x.fill();
+  }
+  x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = 1.5;
   for (let i = -14; i <= 14; i++) { x.beginPath(); x.moveTo(960 + i * 43, BW.b); x.lineTo(960 + i * 150, H); x.stroke(); }
+  for (let j = 0; j < 40; j++) { const f = rnd(j + 600), y2 = BW.b + Math.pow(f, 1.6) * (H - BW.b), i = Math.floor(rnd(j + 601) * 28) - 14; const xa = 960 + i * (43 + (150 - 43) * (y2 - BW.b) / (H - BW.b)); x.beginPath(); x.moveTo(xa, y2); x.lineTo(xa + 43 + (107) * (y2 - BW.b) / (H - BW.b), y2); x.stroke(); }
+  // the windows mirrored softly in the polished floor
+  x.save(); x.globalCompositeOperation = 'lighter'; x.filter = 'blur(18px)';
+  for (const [f0, f1] of WINDOWS) { const a1 = rw(f0, 0.64), a2 = rw(f1, 0.64); const yb = H + (BW.b - H) * ((f0 + f1) / 2); const gl = x.createLinearGradient(0, yb - 10, 0, yb + 160); gl.addColorStop(0, 'rgba(170,255,232,0.16)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gl; x.beginPath(); x.moveTo(a1[0] - 40, yb - 10); x.lineTo(a2[0] - 30, yb - 10); x.lineTo(a2[0] - 120, yb + 160); x.lineTo(a1[0] - 160, yb + 160); x.closePath(); x.fill(); }
+  x.restore();
   // skirting, wall trim, ceiling beams
   x.strokeStyle = 'rgba(120,200,180,0.06)'; x.lineWidth = 2;
   x.beginPath(); x.moveTo(0, H - 40); x.lineTo(BW.l, BW.b - 12); x.lineTo(BW.r, BW.b - 12); x.lineTo(W, H - 40); x.stroke();
@@ -447,19 +457,35 @@ function fog(t, a = 0.12, tint = '#2ee6d0') {
 }
 /** desks in rows on the floor (dark shapes; their tops catch a thin line of window light) */
 function desks(x) {
-  const rows = [[0.5, 4, 300], [0.32, 4, 330], [0.16, 3, 370]];
+  const VP = [960, 470];
+  const toVP = (p, k) => [p[0] + (VP[0] - p[0]) * k, p[1] + (VP[1] - p[1]) * k];
+  const poly = (pts, fill) => { x.beginPath(); pts.forEach(([a, b2], i) => (i ? x.lineTo(a, b2) : x.moveTo(a, b2))); x.closePath(); x.fillStyle = fill; x.fill(); };
+  const rows = [[0.16, 3, 370], [0.32, 4, 330], [0.5, 4, 300]]; // far rows first
   for (const [d, n, gap] of rows) {
     const y = BW.b + (H - BW.b) * d, s = 0.5 + d * 0.9;
     for (let k = 0; k < n; k++) {
       const cx = 960 + (k - (n - 1) / 2) * gap * s * 1.2;
       if (Math.abs(cx - 960) < 120 && d > 0.45) continue; // an aisle in the middle front
-      x.fillStyle = '#010202';
-      x.beginPath(); x.moveTo(cx - 110 * s, y - 40 * s); x.lineTo(cx + 110 * s, y - 40 * s); x.lineTo(cx + 125 * s, y - 20 * s); x.lineTo(cx - 125 * s, y - 20 * s); x.closePath(); x.fill();
-      x.fillRect(cx - 118 * s, y - 20 * s, 12 * s, 120 * s); x.fillRect(cx + 106 * s, y - 20 * s, 12 * s, 120 * s);
-      x.strokeStyle = 'rgba(140,255,225,0.28)'; x.lineWidth = 1.5 * s; x.beginPath(); x.moveTo(cx - 110 * s, y - 40 * s); x.lineTo(cx + 110 * s, y - 40 * s); x.stroke();
-      // the chair behind it: back rest and legs
-      x.fillStyle = '#010202'; x.fillRect(cx - 60 * s, y - 120 * s, 120 * s, 14 * s); x.fillRect(cx - 56 * s, y - 120 * s, 8 * s, 90 * s); x.fillRect(cx + 48 * s, y - 120 * s, 8 * s, 90 * s);
-      x.strokeStyle = 'rgba(140,255,225,0.18)'; x.lineWidth = 1 * s; x.beginPath(); x.moveTo(cx - 60 * s, y - 120 * s); x.lineTo(cx + 60 * s, y - 120 * s); x.stroke();
+      const lit = clamp(1 - Math.abs(cx - (700 + d * 500)) / 500); // inside the window light?
+      // desk top seen from above: front edge, back edge pulled toward the vanishing point
+      const f0 = [cx - 115 * s, y - 52 * s], f1 = [cx + 115 * s, y - 52 * s], b0 = toVP(f0, 0.09), b1 = toVP(f1, 0.09);
+      const top = x.createLinearGradient(0, b0[1], 0, f0[1]); top.addColorStop(0, `rgb(${30 + 30 * lit},${26 + 40 * lit},${20 + 34 * lit})`); top.addColorStop(1, `rgb(${18 + 20 * lit},${15 + 26 * lit},${12 + 20 * lit})`);
+      // legs (back ones shorter, toward the vanishing point)
+      x.fillStyle = '#050605';
+      for (const [px, py, hh] of [[b0[0] + 6 * s, b0[1], 70 * s], [b1[0] - 12 * s, b1[1], 70 * s], [f0[0] + 6 * s, f0[1], 92 * s], [f1[0] - 14 * s, f1[1], 92 * s]]) x.fillRect(px, py, 8 * s, hh);
+      poly([b0, b1, f1, f0], top);
+      poly([f0, f1, [f1[0], f1[1] + 12 * s], [f0[0], f0[1] + 12 * s]], '#090806'); // front edge
+      x.strokeStyle = `rgba(170,255,230,${0.12 + 0.35 * lit})`; x.lineWidth = 1.4 * s; x.beginPath(); x.moveTo(...b0); x.lineTo(...b1); x.stroke();
+      // a book or a notebook on some desks
+      if (rnd(cx + d * 100) > 0.45) { const bx = cx - 40 * s + rnd(cx) * 50 * s, by = y - 50 * s; poly([toVP([bx, by], 0.06), toVP([bx + 60 * s, by], 0.06), [bx + 60 * s, by], [bx, by]], ['#3a2d22', '#20403a', '#3a3522'][Math.floor(rnd(cx + 3) * 3)]); }
+      // the chair on the camera side: seat and the back rest facing us
+      const cy2 = y + 18 * s, c0 = [cx - 52 * s, cy2 - 6 * s], c1 = [cx + 52 * s, cy2 - 6 * s];
+      x.fillStyle = '#040505'; x.fillRect(c0[0] + 4 * s, cy2, 7 * s, 70 * s); x.fillRect(c1[0] - 11 * s, cy2, 7 * s, 70 * s);
+      poly([toVP(c0, 0.05), toVP(c1, 0.05), c1, c0], '#0d0c0a');
+      const br = x.createLinearGradient(0, cy2 - 96 * s, 0, cy2 - 40 * s); br.addColorStop(0, `rgb(${22 + 18 * lit},${24 + 30 * lit},${22 + 26 * lit})`); br.addColorStop(1, '#070807');
+      x.fillStyle = br; x.beginPath(); x.roundRect(cx - 56 * s, cy2 - 98 * s, 112 * s, 52 * s, 8 * s); x.fill();
+      x.fillStyle = '#050605'; x.fillRect(cx - 50 * s, cy2 - 46 * s, 7 * s, 46 * s); x.fillRect(cx + 43 * s, cy2 - 46 * s, 7 * s, 46 * s);
+      x.strokeStyle = `rgba(170,255,230,${0.1 + 0.3 * lit})`; x.lineWidth = 1.2 * s; x.beginPath(); x.moveTo(cx - 52 * s, cy2 - 97 * s); x.lineTo(cx + 52 * s, cy2 - 97 * s); x.stroke();
     }
   }
 }
@@ -768,8 +794,9 @@ async function scene(t) {
     sub(t, [['…ANSWERS', 51.05], ['TO', 51.35], ['HER.', 51.5]], 53.45);
     return;
   }
-  title(t - 53.5 + 1.6, clamp((t - 53.9) / 2.6));
-  if (t > 56.2) { g.save(); g.globalAlpha = ease(lin(t, 56.2, 56.9)); g.font = '500 30px Oswald'; g.letterSpacing = '8px'; g.textAlign = 'center'; g.fillStyle = '#bff8ec'; g.shadowColor = '#000'; g.shadowBlur = 14; g.fillText('NO LOGIN  ·  NO ADS  ·  WORKS OFFLINE', 960, LMASK.base + 205); g.restore(); }
+  if (t < 57.0) { await lineup(t, 53.5); return; }
+  title(t - 57 + 1.6, clamp((t - 57.2) / 2.2));
+  if (t > 58.3) { g.save(); g.globalAlpha = ease(lin(t, 58.3, 58.9)); g.font = '500 30px Oswald'; g.letterSpacing = '8px'; g.textAlign = 'center'; g.fillStyle = '#bff8ec'; g.shadowColor = '#000'; g.shadowBlur = 14; g.fillText('NO LOGIN  ·  NO ADS  ·  WORKS OFFLINE', 960, LMASK.base + 205); g.restore(); }
 }
 /** the board left in the dark: barely visible, the last chalk dust settling through one cold line of light */
 function darkBoard(t) {
@@ -798,6 +825,51 @@ function sparkScene(t, at) {
   g.restore();
   embers(t, clamp(p * 1.5), 700, 400, 900, 40);
 }
+/** a device with the app on its screen: rounded body, thin bezel, glass glare, rim light, a soft reflection below */
+function device(cx, cy, sw, sh, im, crop, opt = {}) {
+  const bw = opt.bezel ?? 14, r = opt.r ?? 22;
+  g.save();
+  // reflection on the glossy floor
+  g.save(); g.globalAlpha = 0.18; g.translate(0, 2 * (cy + sh / 2 + bw) + (opt.stand ?? 0) * 2); g.scale(1, -1); g.filter = 'blur(4px)';
+  g.fillStyle = '#0b1110'; g.beginPath(); g.roundRect(cx - sw / 2 - bw, cy - sh / 2 - bw, sw + 2 * bw, sh + 2 * bw, r); g.fill(); g.drawImage(im, ...crop, cx - sw / 2, cy - sh / 2, sw, sh); g.restore();
+  // body
+  g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 50; g.shadowOffsetY = 20;
+  const body = g.createLinearGradient(0, cy - sh / 2, 0, cy + sh / 2); body.addColorStop(0, '#26302e'); body.addColorStop(1, '#070a0a');
+  g.fillStyle = body; g.beginPath(); g.roundRect(cx - sw / 2 - bw, cy - sh / 2 - bw, sw + 2 * bw, sh + 2 * bw, r); g.fill(); g.shadowBlur = 0; g.shadowOffsetY = 0;
+  const rim = g.createLinearGradient(cx + sw / 2, cy - sh / 2, cx - sw / 2, cy + sh / 2); rim.addColorStop(0, 'rgba(170,255,235,0.8)'); rim.addColorStop(0.4, 'rgba(90,200,180,0.2)'); rim.addColorStop(1, 'rgba(40,60,58,0.35)');
+  g.strokeStyle = rim; g.lineWidth = 2; g.stroke();
+  // screen and its light
+  g.save(); g.beginPath(); g.roundRect(cx - sw / 2, cy - sh / 2, sw, sh, Math.max(4, r - bw)); g.clip(); g.drawImage(im, ...crop, cx - sw / 2, cy - sh / 2, sw, sh);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.3; g.filter = 'blur(8px)'; g.drawImage(im, ...crop, cx - sw / 2, cy - sh / 2, sw, sh); g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  const gl = g.createLinearGradient(cx - sw / 2, cy - sh / 2, cx + sw / 2, cy + sh / 2); gl.addColorStop(0, 'rgba(255,255,255,0.09)'); gl.addColorStop(0.4, 'rgba(255,255,255,0.02)'); gl.addColorStop(0.42, 'rgba(255,255,255,0.07)'); gl.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = gl; g.fillRect(cx - sw / 2, cy - sh / 2, sw, sh);
+  g.restore();
+  if (opt.stand) { g.fillStyle = '#0a0e0d'; g.fillRect(cx - 14, cy + sh / 2 + bw, 28, opt.stand); g.fillRect(cx - 120, cy + sh / 2 + bw + opt.stand - 10, 240, 10); }
+  g.restore();
+}
+/** the end: one app on a classroom digital board, a tablet and a phone, all Android */
+async function lineup(t, t0) {
+  const lt = t - t0;
+  // studio: dark floor, teal back light, haze
+  const bg = g.createRadialGradient(960, 420, 50, 960, 420, 1100); bg.addColorStop(0, '#0d2a25'); bg.addColorStop(1, '#010303'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(12px)';
+  for (let i = 0; i < 30; i++) { const ang = -Math.PI / 2 + (rnd(i + 800) - 0.5) * 2.6, len = 700 + rnd(i + 801) * 700, w = 0.01 + rnd(i + 802) * 0.03; const gr = g.createRadialGradient(960, 300, 0, 960, 300, len); gr.addColorStop(0, 'rgba(140,255,220,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(960, 300); g.arc(960, 300, len, ang - w, ang + w); g.fill(); }
+  g.restore();
+  const fl = g.createLinearGradient(0, 760, 0, H); fl.addColorStop(0, 'rgba(0,0,0,0)'); fl.addColorStop(1, 'rgba(0,0,0,0.6)'); g.fillStyle = fl; g.fillRect(0, 760, W, H - 760);
+  g.save(); g.strokeStyle = 'rgba(120,255,225,0.18)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 790); g.lineTo(W, 790); g.stroke(); g.restore();
+  const board = await img(clipFrame('ui-shapes', 99)), tab = await img(clipFrame('ui-pen', 99)), ph = await img(clipFrame('pen', 99));
+  const pop = (at) => ease(lin(lt, at, at + 0.6));
+  const z = 1 + lt * 0.015; g.save(); g.translate(960, 540); g.scale(z, z); g.translate(-960, -540);
+  // the classroom board (large, on a stand), the tablet, the phone
+  let k = pop(0.1); if (k > 0) { g.save(); g.globalAlpha = k; g.translate(0, (1 - k) * 30); device(720, 520, 780, 439, board, [0, 40, 1920, 1080], { bezel: 18, r: 14, stand: 90 }); g.restore(); }
+  k = pop(0.5); if (k > 0) { g.save(); g.globalAlpha = k; g.translate(0, (1 - k) * 30); device(1340, 650, 400, 250, tab, [0, 0, 1920, 1200], { bezel: 14, r: 22 }); g.restore(); }
+  k = pop(0.9); if (k > 0) { g.save(); g.globalAlpha = k; g.translate(0, (1 - k) * 30); device(1650, 668, 120, 214, ph, [0, 360, 1080, 1926], { bezel: 8, r: 20 }); g.restore(); }
+  g.restore();
+  // the words
+  bigType(t, [{ w: 'ONE APP. EVERY SCREEN.', x: 960, y: 250, size: 96, align: 'center', at: t0 + 0.3, ls: 6 }], t0 + 3.45);
+  sub(t, [['DIGITAL', t0 + 1.2], ['BOARDS', t0 + 1.35], ['·', t0 + 1.5], ['TABLETS', t0 + 1.6], ['·', t0 + 1.75], ['PHONES', t0 + 1.85]], t0 + 3.45);
+  if (lt > 2.1) { g.save(); g.globalAlpha = ease(lin(lt, 2.1, 2.6)) * (1 - lin(lt, 3.2, 3.45)); g.font = '500 30px Oswald'; g.letterSpacing = '10px'; g.textAlign = 'center'; g.fillStyle = '#9ff2e0'; g.shadowColor = '#000'; g.shadowBlur = 12; g.fillText('NOTE-MAKING APP FOR ANDROID', 960, 836); g.restore(); }
+  dust(t, 120); embers(t, 0.5, 900, 500, 1600, 25);
+}
 function chalkBreak(t, at) {
   const p = t - at;
   g.save(); g.translate(905, 500); g.rotate(-0.2); g.fillStyle = '#e9efe9';
@@ -820,7 +892,7 @@ function spark(t, at, x, y) {
   g.restore();
 }
 // transitions: [time of the change, kind, duration]
-const CUTS = [[5.5, 'burn', 0.9], [13.5, 'smoke', 0.6], [20, 'glitch', 0.4], [23, 'whip', 0.45], [26, 'glitch', 0.4], [29, 'whip', 0.45], [32, 'glitch', 0.4], [35, 'whip', 0.45], [38, 'burn', 0.6], [41, 'glitch', 0.4], [45, 'whip', 0.4], [48, 'zoom', 0.6], [53.5, 'smoke', 0.8]];
+const CUTS = [[5.5, 'burn', 0.9], [13.5, 'smoke', 0.6], [20, 'glitch', 0.4], [23, 'whip', 0.45], [26, 'glitch', 0.4], [29, 'whip', 0.45], [32, 'glitch', 0.4], [35, 'whip', 0.45], [38, 'burn', 0.6], [41, 'glitch', 0.4], [45, 'whip', 0.4], [48, 'zoom', 0.6], [53.5, 'smoke', 0.8], [57.0, 'burn', 0.7]];
 window.frameAt = async (t) => {
   reset(g); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   const cut = CUTS.find(([at, , d]) => t >= at - d / 2 && t < at + d / 2);
