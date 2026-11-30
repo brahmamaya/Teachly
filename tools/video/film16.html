@@ -722,12 +722,12 @@ async function scene(t) {
     room(t, 1.0 + (t - 5.5) * 0.01, 960, 520);
     fog(t, 0.14); dust(t);
     bigType(t, [
-      { w: 'SHE', x: 150, y: 380, size: 220, at: 5.9 },
-      { w: 'WAS ALWAYS', x: 160, y: 480, size: 88, at: 6.5, ls: 4 },
-      { w: 'THE SMARTEST', x: 1770, y: 700, size: 200, align: 'right', at: 7.3 },
-      { w: 'ONE', x: 1770, y: 820, size: 120, align: 'right', at: 7.9 },
+      { w: 'SHE', x: 150, y: 380, size: 220, at: 5.65 },
+      { w: 'WAS ALWAYS', x: 160, y: 480, size: 88, at: 6.05, ls: 4 },
+      { w: 'THE SMARTEST', x: 1770, y: 700, size: 200, align: 'right', at: 7.05 },
+      { w: 'ONE', x: 1770, y: 820, size: 120, align: 'right', at: 7.75 },
     ], 10.45, { grow: true });
-    sub(t, [['SHE', 5.9], ['WAS', 6.2], ['ALWAYS…', 6.45], ['THE', 7.3], ['SMARTEST', 7.5], ['ONE', 7.9], ['IN', 8.5], ['EVERY', 8.7], ['ROOM.', 8.95]], 10.45);
+    sub(t, [['SHE', 5.65], ['WAS', 5.9], ['ALWAYS…', 6.1], ['THE', 7.05], ['SMARTEST', 7.25], ['ONE', 7.75], ['IN', 8.95], ['EVERY', 9.2], ['ROOM.', 9.55]], 10.45);
     return;
   }
   if (t < 13.5) {
@@ -735,8 +735,8 @@ async function scene(t) {
     sub(t, [['BUT', 10.8], ['THE', 11.05], ['BOARD…', 11.35]], 13.5);
     return;
   }
-  if (t < 15.0) { darkBoard(t); sub(t, [['NEVER', 13.7], ['KEPT', 14.0], ['UP.', 14.3]], 15.0, H / 2); return; }
-  if (t < 16.5) { sparkScene(t, 15.1); sub(t, [['AND', 15.25], ['THEN…', 15.7]], 16.5); return; }
+  if (t < 15.0) { darkBoard(t); sub(t, [['NEVER', 13.6], ['KEPT', 13.95], ['UP.', 14.3]], 15.0, H / 2); return; }
+  if (t < 16.5) { sparkScene(t, 15.1); sub(t, [['AND', 15.35], ['THEN…', 15.65]], 16.5); return; }
   if (t < 20.0) {
     await deviceShot(t, 'ui-pen', span(t, 16.6, 19.8, 0.2, clipLen('ui-pen')), { w: 960, cx: 1255, cy: 500, z: 1 + 0.04 * (t - 16.5), push: 0 });
     bigType(t, [{ w: 'SHE', x: 110, y: 420, size: 170, at: 16.6 }, { w: 'PICKED UP', x: 110, y: 540, size: 110, at: 17.0 }, { w: 'THE PEN.', x: 110, y: 700, size: 160, at: 18.0 }], 19.95);
@@ -751,7 +751,7 @@ async function scene(t) {
   if (t < 38.0) return feature(t, 35, 38, 'ui-compass', 2.2, clipLen('ui-compass'), 'PERFECT', [['EVERY', 0.1], ['CIRCLE…', 0.4], ['PERFECT.', 1.1]], { size: 175 });
   if (t < 41.0) return feature(t, 38, 41, 'ui-spotlight', clipLen('ui-spotlight') - 3.6, clipLen('ui-spotlight'), 'ALL EYES', [['ALL', 0.1], ['EYES…', 0.35], ['ON', 1.1], ['ONE', 1.3], ['POINT.', 1.5]], { size: 170 });
   if (t < 44.0) return feature(t, 41, 44, 'ui-magnifier', clipLen('ui-magnifier') - 3.0, clipLen('ui-magnifier'), 'NOTHING', [['NOTHING…', 0.1], ['TOO', 1.0], ['SMALL', 1.2], ['TO', 1.4], ['SEE.', 1.55]], { size: 175 });
-  if (t < 45.0) { sub(t, [['ONE', 44.1], ['BOARD.', 44.4]], 45.0, H / 2); return; }
+  if (t < 45.0) { sub(t, [['ONE', 44.0], ['BOARD.', 44.35]], 45.0, H / 2); return; }
   if (t < 48.0) {
     const shots = ['ui-pen', 'ui-shapes', 'ui-laser', 'ui-graph', 'ui-ruler', 'ui-compass', 'ui-spotlight', 'ui-magnifier', 'ui-eraser'];
     const i = Math.min(shots.length - 1, Math.floor((t - 45) / (3 / shots.length))), n = shots[i], local = t - 45 - i * (3 / shots.length);

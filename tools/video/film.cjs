@@ -77,20 +77,23 @@ function serve() {
     for (const t of list.split(',').map(Number)) fs.writeFileSync(path.join(OUT, `still-${t}.jpg`), await grab(t));
   } else {
     const dur = await p.evaluate(() => window.DURATION);
-    const tmp = OUT.replace(/\.mp4$/, '') + '.video.mp4';
+    const tmp = OUT.replace(/\.mp4$/, '') + (process.env.PART ? `.part${process.env.PART.split('/')[0]}.mp4` : '.video.mp4');
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '5.2', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
-    const n = Math.round(dur * FPS);
+    const total = Math.round(dur * FPS);
+    const [pi, pn] = (process.env.PART || '0/1').split('/').map(Number);
+    const first = Math.floor((total * pi) / pn), n = Math.floor((total * (pi + 1)) / pn) - first;
     const t0 = Date.now();
     for (let i = 0; i < n; i++) {
-      const buf = await grab(i / FPS);
+      const buf = await grab((first + i) / FPS);
       if (!ff.stdin.write(buf)) await new Promise((ok) => ff.stdin.once('drain', ok));
       if (i % 90 === 0) console.log(`${i}/${n} frames, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     }
     ff.stdin.end();
     await new Promise((ok) => ff.on('close', ok));
+    if (process.env.PART) { console.log('part done', tmp); await b.close(); srv.close(); return; }
     const wav = OUT.replace(/\.mp4$/, '') + '.wav';
-    execFileSync('python3', [path.join(HERE, 'film-sound.py'), wav]);
+    execFileSync(process.env.PY || 'python3', [path.join(HERE, process.env.SOUND || 'film-sound.py'), wav], { stdio: 'inherit' });
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', OUT]);
     fs.rmSync(tmp); fs.rmSync(wav);
     console.log('done', OUT);
