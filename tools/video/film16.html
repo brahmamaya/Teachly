@@ -379,6 +379,43 @@ async function boardShot(t, name, tau, fx, fy, z, at = 1240, glow = 0.85, plain 
   g.restore();
 }
 
+/** the real app on a tablet floating in the dark: bezel, screen light spilling around, glass glare, a slow push */
+async function deviceShot(t, name, tau, opt = {}) {
+  draw(g, BOARDTEX);
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.filter = 'blur(30px)';
+  const bg = g.createLinearGradient(1900, 0, 900, 1080); bg.addColorStop(0, 'rgba(160,255,230,0.22)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = bg; g.beginPath(); g.moveTo(1500, 0); g.lineTo(1920, 0); g.lineTo(1300, 1080); g.lineTo(800, 1080); g.fill(); g.restore();
+  const im = await img(clipFrame(name, tau));
+  const cx = opt.cx ?? 1230, cy = (opt.cy ?? 545) + Math.sin(t * 0.9) * 4, SW = opt.w ?? 960, SH = SW * 0.625, z = (opt.z ?? 1) * (1 + (opt.push ?? 0.012) * (t % 10));
+  g.save(); g.translate(cx, cy); g.scale(z, z); g.transform(1, -0.025, 0.015, 1, 0, 0);
+  if (opt.fx != null) { g.scale(opt.zoom, opt.zoom); g.translate(-(opt.fx - 0.5) * SW, -(opt.fy - 0.5) * SH); }
+  // light from the screen on the surroundings
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; g.filter = 'blur(60px)'; g.drawImage(im, -SW * 0.6, -SH * 0.6, SW * 1.2, SH * 1.2); g.restore();
+  // body: graphite bezel with a teal rim of window light
+  const R = 34, bw = 26;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 70; g.shadowOffsetY = 30;
+  const body = g.createLinearGradient(0, -SH / 2 - bw, 0, SH / 2 + bw); body.addColorStop(0, '#2a3331'); body.addColorStop(0.5, '#111716'); body.addColorStop(1, '#070a0a');
+  rr(-SW / 2 - bw, -SH / 2 - bw, SW + 2 * bw, SH + 2 * bw, R); g.fillStyle = body; g.fill(); g.restore();
+  g.save(); rr(-SW / 2 - bw, -SH / 2 - bw, SW + 2 * bw, SH + 2 * bw, R); const rim = g.createLinearGradient(SW / 2, -SH / 2, -SW / 2, SH / 2); rim.addColorStop(0, 'rgba(170,255,235,0.85)'); rim.addColorStop(0.35, 'rgba(90,200,180,0.25)'); rim.addColorStop(1, 'rgba(40,60,58,0.4)'); g.lineWidth = 2.5; g.strokeStyle = rim; g.stroke(); g.restore();
+  g.fillStyle = '#0b0f0f'; g.beginPath(); g.arc(0, -SH / 2 - bw / 2, 4, 0, 7); g.fill(); // camera dot
+  // the screen
+  g.save(); rr(-SW / 2, -SH / 2, SW, SH, 12); g.clip();
+  g.drawImage(im, -SW / 2, -SH / 2, SW, SH);
+  if (opt.glow !== 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = opt.glow ?? 0.35; g.filter = 'blur(10px)'; g.drawImage(im, -SW / 2, -SH / 2, SW, SH); g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  // glass glare
+  const gl = g.createLinearGradient(-SW / 2, -SH / 2, SW / 2, SH / 2); gl.addColorStop(0, 'rgba(255,255,255,0.08)'); gl.addColorStop(0.38, 'rgba(255,255,255,0.02)'); gl.addColorStop(0.4, 'rgba(255,255,255,0.07)'); gl.addColorStop(0.47, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gl; g.fillRect(-SW / 2, -SH / 2, SW, SH);
+  g.restore();
+  g.restore();
+  fog(t, 0.08); dust(t, 140);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 12; i++) { const x = rnd(i + 40) * W, y = BAR + rnd(i + 41) * (H - 2 * BAR), r = 20 + rnd(i + 42) * 60; const b2 = g.createRadialGradient(x, y, r * 0.3, x, y, r); b2.addColorStop(0, 'rgba(120,255,220,0.03)'); b2.addColorStop(0.85, 'rgba(120,255,220,0.06)'); b2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = b2; g.beginPath(); g.arc(x + Math.sin(t * 0.4 + i) * 20, y, r, 0, 7); g.fill(); }
+  g.restore();
+}
+/** clip time for a scene from t0 to t1 that plays the clip from a to b */
+const span = (t, t0, t1, a, b) => a + clamp((t - t0) / (t1 - t0)) * (b - a);
+
 // ---------- transitions ----------
 const [TA, tax] = layer();
 /** draw scene `a` into TA, scene `b` into the main canvas, then mix them by kind at progress p */
@@ -431,9 +468,9 @@ function gSwap(x) { g = x; }
 window.DURATION = 60;
 const FLASHES = [16.5, 51.0];
 /** a feature scene on the board: a big word on the left, the subtitle, the clip glowing on the right */
-async function feature(t, t0, t1, clip, tau, fx, fy, z, word, subWords, opt = {}) {
-  await boardShot(t, clip, tau, fx, fy, z, opt.at ?? 1250, opt.glow ?? 0.85, opt.plain);
-  bigType(t, [{ w: word, x: 150, y: opt.y ?? 540, size: opt.size ?? 240, at: t0 + 0.1 }], t1 - 0.05);
+async function feature(t, t0, t1, clip, a, b, word, subWords, opt = {}) {
+  await deviceShot(t, clip, span(t, t0 + 0.2, t1 - 0.2, a, b), { w: 960, cx: 1255, cy: 500, z: 1 + 0.04 * (t - t0), push: 0, ...opt });
+  bigType(t, [{ w: word, x: 110, y: opt.y ?? 560, size: opt.size ?? 190, at: t0 + 0.1 }], t1 - 0.05);
   sub(t, subWords.map(([w, d]) => [w, t0 + d]), t1 - 0.05);
 }
 async function scene(t) {
@@ -460,24 +497,24 @@ async function scene(t) {
   if (t < 15.0) { sub(t, [['NEVER', 13.7], ['KEPT', 14.0], ['UP.', 14.3]], 15.0, H / 2); return; }
   if (t < 16.5) { spark(t, 15.1, 960, 540); sub(t, [['AND', 15.25], ['THEN…', 15.7]], 16.5); return; }
   if (t < 20.0) {
-    await boardShot(t, 'pen', 0.2 + (t - 16.5) * 1.75, 540, 900, 2.6 + (t - 16.5) * 0.04, 1200);
-    bigType(t, [{ w: 'SHE', x: 150, y: 420, size: 200, at: 16.6 }, { w: 'PICKED UP', x: 150, y: 560, size: 140, at: 17.0 }, { w: 'THE PEN.', x: 150, y: 760, size: 200, at: 18.0 }], 19.95);
+    await deviceShot(t, 'ui-pen', span(t, 16.6, 19.8, 0.2, clipLen('ui-pen')), { w: 960, cx: 1255, cy: 500, z: 1 + 0.04 * (t - 16.5), push: 0 });
+    bigType(t, [{ w: 'SHE', x: 110, y: 420, size: 170, at: 16.6 }, { w: 'PICKED UP', x: 110, y: 540, size: 110, at: 17.0 }, { w: 'THE PEN.', x: 110, y: 700, size: 160, at: 18.0 }], 19.95);
     sub(t, [['SHE', 16.6], ['PICKED', 16.9], ['UP', 17.1], ['THE', 17.9], ['PEN.', 18.1]], 19.95);
     return;
   }
-  if (t < 23.0) return feature(t, 20, 23, 'shapes', (t - 20) * 1.5, 540, 1050, 1.5 + (t - 20) * 0.04, 'SHAPES', [['SHAPES…', 0.1], ['OBEYED.', 1.0]], { size: 260 });
-  if (t < 26.0) return feature(t, 23, 26, 'laser', 0.4 + (t - 23) * 2.4, 540, 1050, 1.45, 'LIGHT', [['LIGHT…', 0.1], ['FOLLOWED', 0.9], ['HER', 1.15], ['HAND.', 1.35]], { size: 280 });
-  if (t < 29.0) { const e0 = window.ERASE_AT || 6; return feature(t, 26, 29, 'eraser', e0 - 0.4 + (t - 26) * ((clipLen('eraser') - e0 + 0.4) / 2.7), 540, 1010, 1.7, 'MISTAKES', [['MISTAKES…', 0.1], ['VANISHED.', 1.1]], { glow: 0.4 }); }
-  if (t < 32.0) return feature(t, 29, 32, 'graph', clipLen('graph'), 545, 420, 1.75 + (t - 29) * 0.04, 'GRAPHS', [['EQUATIONS…', 0.1], ['BECAME', 1.0], ['GRAPHS.', 1.25]], { glow: 0.1, at: 1390, size: 230 });
-  if (t < 35.0) return feature(t, 32, 35, 'ruler', clipLen('ruler') * clamp(0.3 + (t - 32) * 0.3), 480, 1080, 1.05, 'STRAIGHT', [['EVERY', 0.1], ['LINE…', 0.4], ['STRAIGHT.', 1.1]], { glow: 0.1, size: 220, at: 1330 });
-  if (t < 38.0) return feature(t, 35, 38, 'compass', clipLen('compass') * clamp((t - 35) / 2.4), 640, 955, 1.7, 'PERFECT', [['EVERY', 0.1], ['CIRCLE…', 0.4], ['PERFECT.', 1.1]], { size: 230, at: 1330 });
-  if (t < 41.0) return feature(t, 38, 41, 'spotlight', clipLen('spotlight') * clamp(0.5 + (t - 38) * 0.2), 540, 950, 1.35, 'ALL EYES', [['ALL', 0.1], ['EYES…', 0.35], ['ON', 1.1], ['ONE', 1.3], ['POINT.', 1.5]], { size: 220 });
-  if (t < 44.0) return feature(t, 41, 44, 'magnifier', clipLen('magnifier') * clamp(0.5 + (t - 41) * 0.2), 500, 900, 1.6, 'NOTHING', [['NOTHING…', 0.1], ['TOO', 1.0], ['SMALL', 1.2], ['TO', 1.4], ['SEE.', 1.55]], { size: 230 });
+  if (t < 23.0) return feature(t, 20, 23, 'ui-shapes', 0.2, clipLen('ui-shapes'), 'SHAPES', [['SHAPES…', 0.1], ['OBEYED.', 1.0]]);
+  if (t < 26.0) return feature(t, 23, 26, 'ui-laser', 0.2, clipLen('ui-laser'), 'LIGHT', [['LIGHT…', 0.1], ['FOLLOWED', 0.9], ['HER', 1.15], ['HAND.', 1.35]], { size: 220 });
+  if (t < 29.0) { const e0 = window.UI_ERASE_AT || 10; return feature(t, 26, 29, 'ui-eraser', e0 - 0.6, clipLen('ui-eraser'), 'MISTAKES', [['MISTAKES…', 0.1], ['VANISHED.', 1.1]], { size: 170 }); }
+  if (t < 32.0) return feature(t, 29, 32, 'ui-graph', 0.2, clipLen('ui-graph'), 'GRAPHS', [['EQUATIONS…', 0.1], ['BECAME', 1.0], ['GRAPHS.', 1.25]], { glow: 0.12 });
+  if (t < 35.0) return feature(t, 32, 35, 'ui-ruler', 0.2, clipLen('ui-ruler'), 'STRAIGHT', [['EVERY', 0.1], ['LINE…', 0.4], ['STRAIGHT.', 1.1]], { glow: 0.15, size: 170 });
+  if (t < 38.0) return feature(t, 35, 38, 'ui-compass', 2.2, clipLen('ui-compass'), 'PERFECT', [['EVERY', 0.1], ['CIRCLE…', 0.4], ['PERFECT.', 1.1]], { size: 175 });
+  if (t < 41.0) return feature(t, 38, 41, 'ui-spotlight', clipLen('ui-spotlight') - 3.6, clipLen('ui-spotlight'), 'ALL EYES', [['ALL', 0.1], ['EYES…', 0.35], ['ON', 1.1], ['ONE', 1.3], ['POINT.', 1.5]], { size: 170 });
+  if (t < 44.0) return feature(t, 41, 44, 'ui-magnifier', clipLen('ui-magnifier') - 3.0, clipLen('ui-magnifier'), 'NOTHING', [['NOTHING…', 0.1], ['TOO', 1.0], ['SMALL', 1.2], ['TO', 1.4], ['SEE.', 1.55]], { size: 175 });
   if (t < 45.0) { sub(t, [['ONE', 44.1], ['BOARD.', 44.4]], 45.0, H / 2); return; }
   if (t < 48.0) {
-    const shots = [['pen', 540, 900, 2.6, false], ['shapes', 540, 1050, 1.5, false], ['laser', 540, 1050, 1.45, false], ['graph', 545, 330, 2.0, true], ['ruler', 480, 1080, 1.7, true], ['protractor', 745, 990, 2.3, true], ['compass', 640, 955, 1.6, false], ['spotlight', 540, 950, 1.2, false], ['magnifier', 500, 900, 1.5, false]];
-    const i = Math.min(shots.length - 1, Math.floor((t - 45) / (3 / shots.length))), [n, fx, fy, z, plain] = shots[i], local = t - 45 - i * (3 / shots.length);
-    await boardShot(t, n, clipLen(n) * (n === 'laser' ? 0.3 : 0.95), fx, fy, z * (1 + local * 0.25), 960, plain ? 0.15 : 0.6, plain);
+    const shots = ['ui-pen', 'ui-shapes', 'ui-laser', 'ui-graph', 'ui-ruler', 'ui-compass', 'ui-spotlight', 'ui-magnifier', 'ui-eraser'];
+    const i = Math.min(shots.length - 1, Math.floor((t - 45) / (3 / shots.length))), n = shots[i], local = t - 45 - i * (3 / shots.length);
+    await deviceShot(t, n, clipLen(n) * (n === 'ui-laser' ? 0.35 : n === 'ui-eraser' ? 0.6 : 0.97), { cx: 960, cy: 500, w: 1180, z: 1 + local * 0.35, push: 0, glow: 0.25 });
     const band = g.createLinearGradient(0, 600, 0, H); band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, 'rgba(0,0,0,0.8)'); band.addColorStop(1, 'rgba(0,0,0,0.95)'); g.fillStyle = band; g.fillRect(0, 600, W, H - 600);
     const word = t < 46 ? ['EVERY', 45.05] : t < 47 ? ['SINGLE', 46.05] : ['TOOL.', 47.05];
     bigType(t, [{ w: word[0], x: 960, y: 880, size: 230, align: 'center', at: word[1] }], word[0] === 'TOOL.' ? 47.95 : word[1] + 0.95);
