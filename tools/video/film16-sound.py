@@ -1,6 +1,6 @@
 """Sound for the 16:9 film (60 s): the female voice-over placed on the exact time of each subtitle, a trailer music bed
 (drone, a dark pad, a pulse, risers) and sound effects on every cut and hit, with the bed ducked under the voice.
-Voice: Kokoro-82M (Apache-2.0), voice af_nicole, via kokoro-onnx; everything else is made here from plain waves.
+Voice: Kokoro-82M (Apache-2.0), voice af_nicole blended with af_bella, via kokoro-onnx; everything else is made here from plain waves.
     KOKORO=dir-with-kokoro.onnx-and-voices.bin  python tools/video/film16-sound.py out.wav
 (run with a Python that has kokoro-onnx and soundfile installed)
 """
@@ -38,6 +38,11 @@ VO = [
 rng = np.random.default_rng(5)
 
 
+def VOICE(k):
+    """voice 3 (af_nicole) with some body from af_bella: the same low, close voice, firmer and less breathy"""
+    return 0.7 * k.get_voice_style('af_nicole') + 0.3 * k.get_voice_style('af_bella')
+
+
 def onepole(x, cut, sr=SR):
     a = 1 - np.exp(-2 * np.pi * cut / sr)
     y = np.empty_like(x)
@@ -63,22 +68,22 @@ def voice_track():
     k = Kokoro(os.path.join(d, 'kokoro.onnx'), os.path.join(d, 'voices.bin'))
     out = np.zeros(int(SR * (DUR + 2)))
     for at, text, speed, br in VO:
-        a, sr = k.create(text, voice='af_nicole', speed=speed, lang='en-us')
+        a, sr = k.create(text, voice=VOICE(k), speed=speed, lang='en-us')
         a = trim(a, sr)
         a = np.interp(np.arange(int(len(a) * SR / sr)) / SR, np.arange(len(a)) / sr, a.astype(np.float64))
         if br:  # a soft breath just before the line
             n = int(SR * 0.42)
             t = np.arange(n) / SR
             b = onepole(rng.normal(0, 1, n), 2600) - onepole(rng.normal(0, 1, n), 500)
-            fs.add(out, b * np.sin(np.pi * t / 0.42) ** 2 * 0.03, at - 0.45)
+            fs.add(out, b * np.sin(np.pi * t / 0.42) ** 2 * 0.015, at - 0.45)
         fs.add(out, a, at)
     x = out - onepole(out, 75)
-    x = x + 0.45 * (onepole(x, 230) - onepole(x, 90))
-    x = x + 0.25 * (x - onepole(x, 3000))
+    x = x + 0.75 * (onepole(x, 230) - onepole(x, 90))
+    x = x + 0.35 * (x - onepole(x, 3000) - (x - onepole(x, 7000)))
     air = x - onepole(x, 5000)
-    x = x + 0.5 * np.roll(air, int(SR * 0.012))
+    x = x + 0.12 * np.roll(air, int(SR * 0.012))
     x = x / (np.max(np.abs(x)) + 1e-9)
-    x = np.tanh(x * 2.0) / np.tanh(2.0)
+    x = np.tanh(x * 2.6) / np.tanh(2.6)
     n = int(SR * 2.4)
     t = np.arange(n) / SR
     ir = onepole(rng.normal(0, 1, n) * np.exp(-t * 3.0), 3200)
@@ -165,7 +170,7 @@ def main():
     # duck the bed under the voice
     env = onepole(np.abs(vo), 8)
     env = env / (np.max(env) + 1e-9)
-    mix = vo * 0.95 + b * (1 - 0.5 * np.clip(env * 3, 0, 1))
+    mix = vo * 1.1 + b * (1 - 0.65 * np.clip(env * 3, 0, 1))
     fade = int(SR * 0.8)
     mix[-fade:] *= np.linspace(1, 0, fade)
     mix = np.tanh(mix / (np.max(np.abs(mix)) + 1e-9) * 1.25) * 0.93
