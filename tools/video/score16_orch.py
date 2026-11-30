@@ -23,7 +23,7 @@ TPB = 480
 SF2 = os.environ.get('SF2', '/usr/share/sounds/sf2/FluidR3_GM.sf2')
 CH = {'piano': (0, 0), 'strings': (1, 48), 'trem': (2, 44), 'celli': (3, 42), 'basses': (4, 43), 'horns': (5, 60),
       'trombones': (6, 57), 'tuba': (7, 58), 'choir': (8, 52), 'timpani': (10, 47), 'taiko': (11, 116), 'brass': (12, 61),
-      'pizz': (13, 45), 'drums': (9, None)}
+      'pizz': (13, 45), 'violins': (14, 49), 'oohs': (15, 53), 'drums': (9, None)}
 CHORDS = [['D', 'F', 'A'], ['A#', 'D', 'F'], ['G', 'A#', 'D'], ['A', 'C#', 'E']]
 ROOT = ['D', 'A#', 'G', 'A']
 PC = {'C': 0, 'C#': 1, 'D': 2, 'D#': 3, 'E': 4, 'F': 5, 'F#': 6, 'G': 7, 'G#': 8, 'A': 9, 'A#': 10, 'B': 11}
@@ -42,10 +42,30 @@ def level(t):
 def write_midi(dur, path):
     ev = []  # (time s, channel, kind, a, b)
 
+    hr = np.random.default_rng(9)
+
     def note(inst, pitch, at, d, vel):
+        """a note played by a person: a few ms early or late, a little softer or harder"""
         ch = CH[inst][0]
-        ev.append((at, ch, 'on', pitch, int(np.clip(vel, 1, 127))))
+        at = max(0.0, at + hr.normal(0, 0.006))
+        ev.append((at, ch, 'on', pitch, int(np.clip(vel + hr.normal(0, 5), 1, 127))))
         ev.append((at + d, ch, 'off', pitch, 0))
+
+    def cc(inst, ctrl, at, value):
+        ev.append((at, CH[inst][0], 'cc', ctrl, int(np.clip(value, 0, 127))))
+
+    def swell(inst, at, d, a, b, steps=24):
+        """expression (CC11) rising from a to b over d seconds: the section grows through the chord"""
+        for k in range(steps + 1):
+            cc(inst, 11, at + d * k / steps, a + (b - a) * (k / steps) ** 1.5)
+
+    def run(inst, at, d, octv, up=True, vel=100):
+        """a fast scale run in D minor into a hit"""
+        scale = ['D', 'E', 'F', 'G', 'A', 'A#', 'C#']
+        n = 16
+        for k in range(n):
+            i = k if up else n - 1 - k
+            note(inst, m(scale[i % 7], octv + i // 7), at + k * d / n, d / n * 0.9, vel)
 
     def chord_notes(inst, chord, octv, at, d, vel):
         for c in chord:
@@ -75,6 +95,9 @@ def write_midi(dur, path):
         span = 2 * BAR
         chord, root = CHORDS[ci % 4], ROOT[ci % 4]
         if lv > 0.05:
+            # every section breathes: it grows through the two bars of the chord
+            for inst in ('strings', 'violins', 'horns', 'choir', 'oohs', 'trem'):
+                swell(inst, t, span, 55 + 40 * lv, 90 + 37 * lv)
             # sustained strings and choir; basses on the root
             chord_notes('strings', chord, 3, t, span, 50 + 60 * lv)
             note('basses', m(root, 1 if root in ('A#', 'A') else 2), t, span, 60 + 60 * lv)
@@ -89,6 +112,15 @@ def write_midi(dur, path):
                     note('piano', m(p, o), t + k * BEAT / 2, BEAT / 2, 58)
                 for k in range(8):
                     note('pizz', m(root, 2), t + k * BEAT, BEAT / 2, 55)
+            # violins high above: 16ths on the chord when it drives, long notes when it waits
+            if lv >= 0.8:
+                pat = [0, 1, 2, 1, 0, 2, 1, 2]
+                for k in range(32):
+                    note('violins', m(chord[pat[k % 8]], 5), t + k * BEAT / 4, BEAT / 4 * 0.75, 70 + 40 * lv)
+            elif lv > 0.5:
+                chord_notes('violins', chord, 5, t, span, 50 + 40 * lv)
+            if lv > 0.6:
+                chord_notes('oohs', chord, 4, t, span, 50 + 50 * lv)
             # driving celli 16ths when it moves
             if lv >= 0.6:
                 for k in range(32):
@@ -116,6 +148,15 @@ def write_midi(dur, path):
         t += span
         ci += 1
 
+    for hit in (16.5, 48.0, 51.0, 57.5):
+        for k in range(10):  # a cymbal roll swelling into the hit
+            ev.append((hit - 1.2 + k * 0.12, 9, 'on', 49 if k % 2 else 57, 30 + k * 9)); ev.append((hit - 1.2 + k * 0.12 + 0.1, 9, 'off', 49, 0))
+        for k, tom in enumerate((50, 48, 47, 45, 43, 41)):  # a tom fill down the kit
+            ev.append((hit - 0.55 + k * 0.09, 9, 'on', tom, 95 + k * 5)); ev.append((hit - 0.55 + k * 0.09 + 0.08, 9, 'off', tom, 0))
+    run('violins', 15.6, 0.85, 4)
+    run('strings', 47.15, 0.8, 4)
+    run('violins', 50.2, 0.75, 4)
+    run('violins', 56.7, 0.75, 5)
     # the horn theme over the climax (from the start of the build to the last line)
     tt = 45.0
     for p, o, beats in theme:
@@ -143,14 +184,16 @@ def write_midi(dur, path):
         if prog is not None:
             tr.append(mido.Message('program_change', channel=ch, program=prog, time=0))
         tr.append(mido.Message('control_change', channel=ch, control=91, value=70, time=0))  # reverb send
-        tr.append(mido.Message('control_change', channel=ch, control=10, value={'celli': 40, 'basses': 50, 'horns': 75, 'trombones': 85, 'strings': 64, 'choir': 64, 'piano': 60, 'pizz': 70}.get(name, 64), time=0))
-    ev.sort(key=lambda e: (e[0], 0 if e[2] == 'off' else 1))
+        tr.append(mido.Message('control_change', channel=ch, control=10, value={'celli': 40, 'basses': 50, 'horns': 75, 'trombones': 85, 'strings': 64, 'choir': 64, 'piano': 60, 'pizz': 70, 'violins': 30, 'oohs': 90}.get(name, 64), time=0))
+    ev.sort(key=lambda e: (e[0], {'off': 0, 'cc': 1}.get(e[2], 2)))
     last = 0
     for at, ch, kind, a, b in ev:
         dt = int(round((at - last) / BEAT * TPB))
         last += dt * BEAT / TPB
         if kind == 'on':
             tr.append(mido.Message('note_on', channel=ch, note=a, velocity=b, time=dt))
+        elif kind == 'cc':
+            tr.append(mido.Message('control_change', channel=ch, control=a, value=b, time=dt))
         else:
             tr.append(mido.Message('note_off', channel=ch, note=a, velocity=0, time=dt))
     mid.save(path)
@@ -181,4 +224,19 @@ def score(dur, sr):
     hyb = hy.score(dur, sr)
     hyb = hyb / (np.max(np.abs(hyb)) + 1e-9)
     mix = orch * 0.85 + hyb * 0.55
-    return mix / (np.max(np.abs(mix)) + 1e-9)
+    return master(mix, sr)
+
+
+def master(x, sr):
+    """final polish: clean lows, a little air, wider sides, warm saturation and a gentle limiter"""
+    from scipy.signal import butter, sosfilt
+    x = sosfilt(butter(2, 28, 'high', fs=sr, output='sos'), x, axis=-1)                       # rumble out
+    mud = sosfilt(butter(2, [200, 450], 'band', fs=sr, output='sos'), x, axis=-1)
+    air = sosfilt(butter(2, 9000, 'high', fs=sr, output='sos'), x, axis=-1)
+    x = x - 0.25 * mud + 0.35 * air                                                           # less mud, more air
+    mid, side = (x[0] + x[1]) / 2, (x[0] - x[1]) / 2
+    side = sosfilt(butter(2, 150, 'high', fs=sr, output='sos'), side) * 1.3                  # wider, lows stay centred
+    x = np.stack([mid + side, mid - side])
+    x = x / (np.max(np.abs(x)) + 1e-9)
+    x = np.tanh(x * 1.6) / np.tanh(1.6)                                                       # warmth and glue
+    return x / (np.max(np.abs(x)) + 1e-9)
