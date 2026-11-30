@@ -75,16 +75,48 @@ function roomLayer() {
   x.fillStyle = '#17120c'; x.fillRect(548, 288, 824, 336);
   x.fillStyle = '#0d1915'; x.fillRect(560, 300, 800, 312);
   x.fillStyle = '#1a140e'; x.fillRect(540, 612, 840, 12);
-  // windows on the right wall: bright panes behind dark bars
+  // windows on the right wall, drawn like real ones: a deep opening in the wall, the bright sky through dusty glass with
+  // the soft shape of a tree outside, thin bars with lit edges, a sill, and the glare blooming over the frame
   for (const [f0, f1] of WINDOWS) {
-    const q = [rw(f0, 0.12), rw(f1, 0.12), rw(f1, 0.62), rw(f0, 0.62)];
-    const pg = x.createLinearGradient(q[0][0], 0, q[1][0], 0); pg.addColorStop(0, '#e9fffa'); pg.addColorStop(1, '#8af2de');
-    poly(q, pg);
-    x.strokeStyle = '#020605'; x.lineWidth = 5;
-    for (let k = 1; k < 3; k++) { const f = f0 + (f1 - f0) * k / 3; const a = rw(f, 0.12), b = rw(f, 0.62); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }
-    for (let k = 1; k < 4; k++) { const h = 0.12 + 0.5 * k / 4; const a = rw(f0, h), b = rw(f1, h); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }
-    x.lineWidth = 10; x.beginPath(); q.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.stroke();
+    const H0 = 0.1, H1 = 0.64, P = (u, v) => rw(f0 + (f1 - f0) * u, H0 + (H1 - H0) * v);
+    const quad = (pts) => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); };
+    // the opening and its inner side (the wall is thick: the far jamb and the top show)
+    quad([P(-0.06, -0.05), P(1.06, -0.05), P(1.06, 1.07), P(-0.06, 1.07)]); x.fillStyle = '#020504'; x.fill();
+    const j0 = P(1, 0), j1 = P(1, 1); quad([j0, [j0[0] - 22 * (1 - f1 * 0.6), j0[1] + 6], [j1[0] - 22 * (1 - f1 * 0.6), j1[1] - 4], j1]);
+    const jg = x.createLinearGradient(j0[0], 0, j0[0] - 24, 0); jg.addColorStop(0, '#2f5a52'); jg.addColorStop(1, '#0c1715'); x.fillStyle = jg; x.fill();
+    // the sky: overexposed in the middle, cooler at the edges
+    const c0 = P(0.5, 0.45), sky = x.createRadialGradient(c0[0], c0[1], 10, c0[0], c0[1], 420 * (1 - f0 * 0.5));
+    sky.addColorStop(0, '#ffffff'); sky.addColorStop(0.5, '#f0fffb'); sky.addColorStop(0.85, '#bdf5e8'); sky.addColorStop(1, '#8fe6d2');
+    quad([P(0, 0), P(1, 0), P(1, 1), P(0, 1)]); x.fillStyle = sky; x.fill();
+    // a tree outside, soft and out of focus
+    x.save(); quad([P(0, 0), P(1, 0), P(1, 1), P(0, 1)]); x.clip(); x.filter = 'blur(8px)'; x.globalAlpha = 0.18; x.fillStyle = '#2d6f62';
+    for (let i = 0; i < 26; i++) { const pt = P(0.2 + rnd(i + f0 * 100) * 0.9, 0.05 + rnd(i + 7 + f0 * 100) * 0.55); x.beginPath(); x.arc(pt[0], pt[1], (14 + rnd(i + 3) * 28) * (1 - f0 * 0.5), 0, 7); x.fill(); }
+    x.lineWidth = 6 * (1 - f0 * 0.5); x.strokeStyle = '#2d6f62'; const tb = P(0.75, 1), tt = P(0.62, 0.3); x.beginPath(); x.moveTo(...tb); x.quadraticCurveTo(tt[0] + 10, (tb[1] + tt[1]) / 2, tt[0], tt[1]); x.stroke();
+    x.filter = 'none'; x.globalAlpha = 1;
+    // dust and streaks on the glass
+    x.globalAlpha = 0.08; x.fillStyle = '#0a2a24';
+    for (let i = 0; i < 40; i++) { const pt = P(rnd(i * 3 + f0 * 50), rnd(i * 5 + f0 * 50)); x.fillRect(pt[0], pt[1], 2, 8 + rnd(i) * 30); }
+    x.globalAlpha = 1; x.restore();
+    // the frame: thin bars with a lit edge facing the room
+    const bar = (a, b2, w) => { x.lineCap = 'butt'; x.strokeStyle = '#030807'; x.lineWidth = w; x.beginPath(); x.moveTo(...a); x.lineTo(...b2); x.stroke(); x.strokeStyle = 'rgba(160,255,232,0.35)'; x.lineWidth = Math.max(1, w * 0.25); x.beginPath(); x.moveTo(a[0] - w * 0.4, a[1]); x.lineTo(b2[0] - w * 0.4, b2[1]); x.stroke(); };
+    const sw = (u) => 8 * (1 - (f0 + (f1 - f0) * u) * 0.55);
+    bar(P(0.5, 0), P(0.5, 1), sw(0.5) * 1.3);
+    for (const u of [0.25, 0.75]) bar(P(u, 0), P(u, 1), sw(u) * 0.9);
+    for (const v of [0.25, 0.5, 0.75]) { const a2 = P(0, v), b3 = P(1, v); x.strokeStyle = '#030807'; x.lineWidth = sw(0.5) * (v === 0.5 ? 1.4 : 0.9); x.beginPath(); x.moveTo(...a2); x.lineTo(...b3); x.stroke(); }
+    quad([P(0, 0), P(1, 0), P(1, 1), P(0, 1)]); x.strokeStyle = '#040a09'; x.lineWidth = sw(0.5) * 1.8; x.stroke();
+    // sill: a thin lit ledge under the glass
+    { const s0 = P(-0.06, 1.04), s1 = P(1.06, 1.04); x.strokeStyle = '#6fa99c'; x.lineWidth = 5 * (1 - f0 * 0.5); x.beginPath(); x.moveTo(...s0); x.lineTo(...s1); x.stroke(); }
+    // glare blooming over the frame
+    x.save(); x.globalCompositeOperation = 'lighter'; x.filter = 'blur(40px)'; x.globalAlpha = 0.8; quad([P(0.05, 0.05), P(0.95, 0.05), P(0.95, 0.95), P(0.05, 0.95)]); x.fillStyle = '#bffcee'; x.fill(); x.restore();
   }
+  // plaster: soft stains and grain on the walls, darker where walls meet
+  x.save(); x.globalAlpha = 0.06; for (let i = 0; i < 160; i++) { const r = 30 + rnd(i + 200) * 160, X = rnd(i + 201) * W, Y = rnd(i + 202) * 760; const gr2 = x.createRadialGradient(X, Y, 0, X, Y, r); gr2.addColorStop(0, rnd(i) > 0.5 ? '#000' : '#5a8f85'); gr2.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr2; x.fillRect(X - r, Y - r, 2 * r, 2 * r); } x.restore();
+  x.save(); x.filter = 'blur(18px)'; x.strokeStyle = 'rgba(0,0,0,0.7)'; x.lineWidth = 40;
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(BW.l, BW.t); x.lineTo(BW.l, BW.b); x.lineTo(0, H); x.moveTo(W, 0); x.lineTo(BW.r, BW.t); x.lineTo(BW.r, BW.b); x.lineTo(W, H); x.moveTo(BW.l, BW.t); x.lineTo(BW.r, BW.t); x.stroke(); x.restore();
+  // wooden board frame with grain, a chalk tray with chalk and a duster
+  x.save(); x.beginPath(); x.rect(548, 288, 824, 336); x.rect(560, 300, 800, 312); x.clip('evenodd');
+  x.strokeStyle = 'rgba(120,80,45,0.35)'; x.lineWidth = 1; for (let i = 0; i < 60; i++) { const y = 288 + rnd(i + 300) * 336; x.beginPath(); x.moveTo(548, y); x.bezierCurveTo(800, y + 3, 1100, y - 3, 1372, y + 1); x.stroke(); } x.restore();
+  x.fillStyle = '#e8ece8'; x.fillRect(700, 604, 34, 7); x.fillRect(748, 605, 22, 6); x.fillStyle = '#4a3a2a'; x.fillRect(1180, 598, 70, 14); x.fillStyle = '#d8d8d0'; x.fillRect(1180, 608, 70, 4);
   // hanging lamps
   for (const [lx, d] of [[700, 0.55], [1220, 0.55], [560, 0.25], [1360, 0.25]]) {
     const y0 = BW.t * d, s = 0.5 + (1 - d) * 0.9;
@@ -100,6 +132,10 @@ function beamsLayer() {
   for (const [f0, f1] of WINDOWS) {
     const a = rw(f0, 0.12), b = rw(f1, 0.12), cc = rw(f1, 0.62), d = rw(f0, 0.62);
     const shift = (p, k) => [p[0] - 820 * k, p[1] + 520 * k];
+    // the glass itself glows (it is the light source): overexposed panes and a halo around them
+    { const PQ = (u, v) => rw(f0 + (f1 - f0) * u, 0.1 + 0.54 * v); x.filter = 'blur(1px)'; x.fillStyle = 'rgba(235,255,250,0.45)';
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const u0 = i / 4 + 0.035, u1 = (i + 1) / 4 - 0.035, v0 = j / 4 + 0.03, v1 = (j + 1) / 4 - 0.03; x.beginPath(); [PQ(u0, v0), PQ(u1, v0), PQ(u1, v1), PQ(u0, v1)].forEach(([a2, b2], k) => (k ? x.lineTo(a2, b2) : x.moveTo(a2, b2))); x.closePath(); x.fill(); }
+      x.filter = 'blur(50px)'; x.fillStyle = 'rgba(150,255,230,0.3)'; x.beginPath(); [PQ(0, 0), PQ(1, 0), PQ(1, 1), PQ(0, 1)].forEach(([a2, b2], i) => (i ? x.lineTo(a2, b2) : x.moveTo(a2, b2))); x.closePath(); x.fill(); }
     const fa = shift(a, 1.05), fb = shift(b, 0.9), fc = shift(cc, 0.62), fd = shift(d, 0.7);
     x.filter = 'blur(16px)';
     const gr = x.createLinearGradient(a[0], a[1], fa[0], fa[1]); gr.addColorStop(0, 'rgba(200,255,240,0.42)'); gr.addColorStop(1, 'rgba(60,210,180,0.02)');
@@ -110,6 +146,15 @@ function beamsLayer() {
     x.globalCompositeOperation = 'destination-out'; x.filter = 'blur(6px)';
     for (let k = 1; k < 3; k++) { const f = f0 + (f1 - f0) * k / 3; const p = rw(f, 0.12), q = rw(f, 0.62); x.lineWidth = 10; x.strokeStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.moveTo(...p); x.lineTo(...shift(p, 1.0)); x.stroke(); x.beginPath(); x.moveTo(...q); x.lineTo(...shift(q, 0.66)); x.stroke(); }
     x.globalCompositeOperation = 'lighter';
+    // the window's panes laid on the floor as light (each pane a bright parallelogram with the bar shadows between)
+    x.save(); x.beginPath(); x.moveTo(BW.l, BW.b); x.lineTo(BW.r, BW.b); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.clip();
+    x.filter = 'blur(5px)';
+    const PP = (u, v) => rw(f0 + (f1 - f0) * u, 0.1 + 0.54 * v), sh = (pt, v) => [pt[0] - 820 * (1.05 - 0.4 * v), pt[1] + 520 * (1.05 - 0.4 * v)];
+    for (const [u0, u1] of [[0.03, 0.47], [0.53, 0.97]]) for (const [v0, v1] of [[0.03, 0.47], [0.53, 0.97]]) {
+      const q2 = [sh(PP(u0, v0), v0), sh(PP(u1, v0), v0), sh(PP(u1, v1), v1), sh(PP(u0, v1), v1)];
+      x.fillStyle = 'rgba(170,255,232,0.22)'; x.beginPath(); q2.forEach(([a2, b2], i) => (i ? x.lineTo(a2, b2) : x.moveTo(a2, b2))); x.closePath(); x.fill();
+    }
+    x.restore();
     // patch of light on the floor
     x.filter = 'blur(30px)';
     const fp = x.createRadialGradient((fc[0] + fd[0]) / 2, (fc[1] + fd[1]) / 2 + 20, 10, (fc[0] + fd[0]) / 2, (fc[1] + fd[1]) / 2 + 20, 260);
@@ -281,16 +326,19 @@ function fog(t, a = 0.12, tint = '#2ee6d0') {
 }
 /** desks in rows on the floor (dark shapes; their tops catch a thin line of window light) */
 function desks(x) {
-  const rows = [[0.92, 4, 300], [0.75, 4, 330], [0.56, 3, 370]];
+  const rows = [[0.5, 4, 300], [0.32, 4, 330], [0.16, 3, 370]];
   for (const [d, n, gap] of rows) {
     const y = BW.b + (H - BW.b) * d, s = 0.5 + d * 0.9;
     for (let k = 0; k < n; k++) {
       const cx = 960 + (k - (n - 1) / 2) * gap * s * 1.2;
-      if (Math.abs(cx - 960) < 120 && d > 0.9) continue; // an aisle in the middle front
+      if (Math.abs(cx - 960) < 120 && d > 0.45) continue; // an aisle in the middle front
       x.fillStyle = '#010202';
       x.beginPath(); x.moveTo(cx - 110 * s, y - 40 * s); x.lineTo(cx + 110 * s, y - 40 * s); x.lineTo(cx + 125 * s, y - 20 * s); x.lineTo(cx - 125 * s, y - 20 * s); x.closePath(); x.fill();
       x.fillRect(cx - 118 * s, y - 20 * s, 12 * s, 120 * s); x.fillRect(cx + 106 * s, y - 20 * s, 12 * s, 120 * s);
       x.strokeStyle = 'rgba(140,255,225,0.28)'; x.lineWidth = 1.5 * s; x.beginPath(); x.moveTo(cx - 110 * s, y - 40 * s); x.lineTo(cx + 110 * s, y - 40 * s); x.stroke();
+      // the chair behind it: back rest and legs
+      x.fillStyle = '#010202'; x.fillRect(cx - 60 * s, y - 120 * s, 120 * s, 14 * s); x.fillRect(cx - 56 * s, y - 120 * s, 8 * s, 90 * s); x.fillRect(cx + 48 * s, y - 120 * s, 8 * s, 90 * s);
+      x.strokeStyle = 'rgba(140,255,225,0.18)'; x.lineWidth = 1 * s; x.beginPath(); x.moveTo(cx - 60 * s, y - 120 * s); x.lineTo(cx + 60 * s, y - 120 * s); x.stroke();
     }
   }
 }
@@ -577,7 +625,7 @@ window.frameAt = async (t) => {
   // grade: punchier contrast and colour, a soft bloom on the highlights
   { const [Gc, gq] = layer(); draw(gq, cv); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.filter = 'contrast(1.18) saturate(1.3) brightness(1.04)'; draw(g, Gc); g.filter = 'blur(26px) brightness(0.9)'; g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.28; draw(g, Gc); reset(g); }
   // grade: vignette, grain, letterbox, fades
-  const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.85)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.62)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
   g.save(); g.globalAlpha = 0.06; g.globalCompositeOperation = 'overlay'; g.drawImage(GRAIN[Math.floor(t * 24) % GRAIN.length], 0, 0, W, H); g.restore();
   g.fillStyle = '#000'; g.fillRect(0, 0, W, BAR); g.fillRect(0, H - BAR, W, BAR);
   g.fillStyle = `rgba(0,0,0,${1 - lin(t, 0, 0.5) + lin(t, 59.5, 60)})`; g.fillRect(0, 0, W, H);
