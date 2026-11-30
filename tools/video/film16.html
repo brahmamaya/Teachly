@@ -394,10 +394,11 @@ function title(t, sweep, tag = 'NOW ON GOOGLE PLAY') {
   const [L, lq] = layer(); lq.globalCompositeOperation = 'lighter';
   const core = lq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, 430); core.addColorStop(0, 'rgba(220,255,240,1)'); core.addColorStop(0.14, 'rgba(90,240,190,.7)'); core.addColorStop(0.5, 'rgba(15,100,75,.12)'); core.addColorStop(1, 'rgba(0,0,0,0)');
   lq.fillStyle = core; lq.fillRect(0, 0, W, H);
-  lq.filter = 'blur(10px)';
-  for (let i = 0; i < 46; i++) { const ang = -Math.PI / 2 + (rnd(i) - 0.5) * 3.3 + Math.sin(t * 0.3 + i) * 0.01, len = 500 + rnd(i + 5) * 1100, w = 0.006 + rnd(i + 9) * 0.03; const gr = lq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, len); gr.addColorStop(0, `rgba(160,255,220,${0.25 + rnd(i + 2) * 0.45})`); gr.addColorStop(0.45, 'rgba(40,200,150,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lq.fillStyle = gr; lq.beginPath(); lq.moveTo(CX, CY - 30); lq.arc(CX, CY - 30, len, ang - w, ang + w); lq.fill(); }
-  lq.filter = 'blur(3px)';
-  for (let i = 0; i < 140; i++) { const ang = -Math.PI / 2 + (rnd(i + 900) - 0.5) * 3.4, len = 400 + rnd(i + 905) * 1200, w = 0.0015 + rnd(i + 909) * 0.006; const gr = lq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, len); gr.addColorStop(0, `rgba(200,255,235,${0.15 + rnd(i + 902) * 0.3})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); lq.fillStyle = gr; lq.beginPath(); lq.moveTo(CX, CY - 30); lq.arc(CX, CY - 30, len, ang - w, ang + w); lq.fill(); }
+  // the beams are drawn sharp into their own layer and blurred once (a blur per beam is far too slow at 4K)
+  const [RY, rq] = layer(); rq.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) { const ang = -Math.PI / 2 + (rnd(i) - 0.5) * 3.3 + Math.sin(t * 0.3 + i) * 0.01, len = 500 + rnd(i + 5) * 1100, w = 0.006 + rnd(i + 9) * 0.03; const gr = rq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, len); gr.addColorStop(0, `rgba(160,255,220,${0.25 + rnd(i + 2) * 0.45})`); gr.addColorStop(0.45, 'rgba(40,200,150,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); rq.fillStyle = gr; rq.beginPath(); rq.moveTo(CX, CY - 30); rq.arc(CX, CY - 30, len, ang - w, ang + w); rq.fill(); }
+    for (let i = 0; i < 140; i++) { const ang = -Math.PI / 2 + (rnd(i + 900) - 0.5) * 3.4, len = 400 + rnd(i + 905) * 1200, w = 0.0015 + rnd(i + 909) * 0.006; const gr = rq.createRadialGradient(CX, CY - 30, 0, CX, CY - 30, len); gr.addColorStop(0, `rgba(200,255,235,${0.15 + rnd(i + 902) * 0.3})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); rq.fillStyle = gr; rq.beginPath(); rq.moveTo(CX, CY - 30); rq.arc(CX, CY - 30, len, ang - w, ang + w); rq.fill(); }
+  lq.filter = 'blur(6px)'; draw(lq, RY);
   lq.filter = 'none'; lq.globalCompositeOperation = 'destination-out'; draw(lq, LMASK.c);
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.42 * reveal; draw(g, L);
   for (let k = 1; k <= 22; k++) { const s = 1 + k * 0.035; g.globalAlpha = 0.07 * reveal * (1 - k / 26); g.drawImage(L, CX - CX * s, CY - 30 - (CY - 30) * s, W * s, H * s); }
@@ -783,8 +784,11 @@ async function scene(t) {
     room(t, 1.04 + (t - 51) * 0.01, 960, 500, 1, null); g.fillStyle = 'rgba(0,0,0,0.78)'; g.fillRect(0, 0, W, H); fog(t, 0.08);
     // light bursting behind the words
     const k = ease(lin(t, 51.0, 51.6)) * (1 - lin(t, 53.1, 53.5));
-    g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(10px)';
-    for (let i = 0; i < 40; i++) { const ang = (rnd(i + 600) - 0.5) * 6.28, len = 500 + rnd(i + 601) * 900, w = 0.01 + rnd(i + 602) * 0.03; const gr = g.createRadialGradient(960, 600, 0, 960, 600, len); gr.addColorStop(0, `rgba(160,255,225,${0.3 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(960, 600); g.arc(960, 600, len, ang - w, ang + w); g.fill(); }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    { const [RY, rq] = layer(); rq.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 40; i++) { const ang = (rnd(i + 600) - 0.5) * 6.28, len = 500 + rnd(i + 601) * 900, w = 0.01 + rnd(i + 602) * 0.03; const gr = rq.createRadialGradient(960, 600, 0, 960, 600, len); gr.addColorStop(0, `rgba(160,255,225,${0.3 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); rq.fillStyle = gr; rq.beginPath(); rq.moveTo(960, 600); rq.arc(960, 600, len, ang - w, ang + w); rq.fill(); }
+    g.filter = 'blur(10px)'; draw(g, RY); }
+
     g.filter = 'none'; const fg = g.createLinearGradient(0, 0, W, 0); fg.addColorStop(0, 'rgba(60,220,255,0)'); fg.addColorStop(0.5, `rgba(210,255,250,${0.7 * k})`); fg.addColorStop(1, 'rgba(60,220,255,0)'); g.fillStyle = fg; g.fillRect(0, 597, W, 5);
     g.restore();
     bigType(t, [{ w: 'ANSWERS', x: 960, y: 560, size: 280, align: 'center', at: 51.05 }, { w: 'TO HER.', x: 960, y: 760, size: 200, align: 'center', at: 51.45 }], 53.45, { grow: true });
@@ -851,9 +855,9 @@ async function lineup(t, t0) {
   const lt = t - t0;
   // studio: dark floor, teal back light, haze
   const bg = g.createRadialGradient(960, 420, 50, 960, 420, 1100); bg.addColorStop(0, '#0d2a25'); bg.addColorStop(1, '#010303'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(12px)';
-  for (let i = 0; i < 30; i++) { const ang = -Math.PI / 2 + (rnd(i + 800) - 0.5) * 2.6, len = 700 + rnd(i + 801) * 700, w = 0.01 + rnd(i + 802) * 0.03; const gr = g.createRadialGradient(960, 300, 0, 960, 300, len); gr.addColorStop(0, 'rgba(140,255,220,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(960, 300); g.arc(960, 300, len, ang - w, ang + w); g.fill(); }
-  g.restore();
+  { const [RY, rq] = layer(); rq.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 30; i++) { const ang = -Math.PI / 2 + (rnd(i + 800) - 0.5) * 2.6, len = 700 + rnd(i + 801) * 700, w = 0.01 + rnd(i + 802) * 0.03; const gr = rq.createRadialGradient(960, 300, 0, 960, 300, len); gr.addColorStop(0, 'rgba(140,255,220,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); rq.fillStyle = gr; rq.beginPath(); rq.moveTo(960, 300); rq.arc(960, 300, len, ang - w, ang + w); rq.fill(); }
+  g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(12px)'; draw(g, RY); g.restore(); }
   const fl = g.createLinearGradient(0, 760, 0, H); fl.addColorStop(0, 'rgba(0,0,0,0)'); fl.addColorStop(1, 'rgba(0,0,0,0.6)'); g.fillStyle = fl; g.fillRect(0, 760, W, H - 760);
   g.save(); g.strokeStyle = 'rgba(120,255,225,0.18)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 790); g.lineTo(W, 790); g.stroke(); g.restore();
   const board = await img(clipFrame('ui-shapes', 99)), tab = await img(clipFrame('ui-pen', 99)), ph = await img(clipFrame('pen', 99));
