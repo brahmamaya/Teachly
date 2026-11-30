@@ -188,6 +188,107 @@ function boardTexture() {
   return c;
 }
 
+// ---------- the board close up (scene 3) ----------
+/** chalk marks: a stroke with a dry, broken edge (drawn several times with jitter, then grains knocked out) */
+function chalkLine(x, pts, w = 5, a = 0.85, seed = 1) {
+  x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
+  for (let k = 0; k < 4; k++) {
+    x.globalAlpha = a * (k ? 0.35 : 0.8); x.lineWidth = w * (1 - k * 0.18); x.strokeStyle = '#eef3ee';
+    x.beginPath(); pts.forEach(([px, py], i) => { const jx = (rnd(seed * 31 + i * 7 + k) - 0.5) * 1.6, jy = (rnd(seed * 17 + i * 3 + k) - 0.5) * 1.6; i ? x.lineTo(px + jx, py + jy) : x.moveTo(px + jx, py + jy); }); x.stroke();
+  }
+  x.restore();
+}
+function chalkText(x, str, px, py, size, a = 0.85, seed = 1) {
+  x.save(); x.font = `500 ${size}px Oswald`; x.globalAlpha = a; x.fillStyle = '#eef3ee';
+  for (let k = 0; k < 3; k++) { x.globalAlpha = a * (k ? 0.3 : 0.85); x.fillText(str, px + (rnd(seed + k) - 0.5) * 1.5, py + (rnd(seed + k + 9) - 0.5) * 1.5); }
+  x.restore();
+}
+let BC;
+function buildBoardClose() {
+  const [sh, x] = layer();
+  // slate: deep green-black, uneven, with years of wiping
+  const gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#11231e'); gr.addColorStop(0.5, '#0c1b17'); gr.addColorStop(1, '#08130f');
+  x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  x.save(); x.globalAlpha = 0.05; x.fillStyle = '#dfeee8';
+  for (let i = 0; i < 90; i++) { x.save(); x.translate(rnd(i + 11) * W, rnd(i + 12) * H); x.rotate((rnd(i + 13) - 0.5) * 0.5); const ww = 200 + rnd(i + 14) * 700, hh = 40 + rnd(i + 15) * 120; const eg = x.createLinearGradient(-ww / 2, 0, ww / 2, 0); eg.addColorStop(0, 'rgba(255,255,255,0)'); eg.addColorStop(0.5, '#fff'); eg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = eg; x.fillRect(-ww / 2, -hh / 2, ww, hh); x.restore(); }
+  // eraser arcs (the felt duster leaves curved swipes)
+  x.globalAlpha = 0.04; x.strokeStyle = '#e6f0ea'; x.lineWidth = 60;
+  for (let i = 0; i < 14; i++) { const cx = rnd(i + 70) * W, cy = rnd(i + 71) * H, r = 200 + rnd(i + 72) * 400; x.beginPath(); x.arc(cx, cy, r, rnd(i + 73) * 6, rnd(i + 73) * 6 + 1.2); x.stroke(); }
+  x.restore();
+  // ghost of older lessons
+  x.save(); x.globalAlpha = 0.06; x.font = '500 90px Oswald'; x.fillStyle = '#e6f0ea'; x.fillText('λ = h / p', 1150, 300); x.fillText('E = mc²', 260, 820); x.restore();
+  // today's notes in chalk
+  chalkText(x, 'Laws of Motion', 230, 260, 76, 0.9, 3);
+  chalkLine(x, [[230, 285], [520, 282], [760, 286]], 4, 0.8, 4);
+  chalkText(x, 'F = m a', 260, 420, 96, 0.92, 5);
+  chalkText(x, 'v = u + at', 260, 560, 80, 0.85, 6);
+  chalkText(x, 's = ut + ½ at²', 260, 690, 70, 0.8, 7);
+  // inclined plane with a block and force arrows
+  chalkLine(x, [[1060, 760], [1620, 760], [1620, 420], [1060, 760]], 5, 0.85, 8);
+  // the block sits on the slope; weight straight down, normal force square to the slope
+  const ang = Math.atan2(-340, 560), bx = 1340, by = 760 - (1340 - 1060) * 340 / 560, nx = Math.sin(ang), ny = -Math.cos(ang), cx = bx + nx * 47, cy = by + ny * 47;
+  x.save(); x.translate(bx, by); x.rotate(ang); chalkLine(x, [[-60, -2], [60, -2], [60, -92], [-60, -92], [-60, -2]], 4.5, 0.85, 9); x.restore();
+  chalkLine(x, [[cx, cy], [cx, cy + 170]], 4, 0.85, 10); chalkLine(x, [[cx - 15, cy + 150], [cx, cy + 170], [cx + 15, cy + 150]], 4, 0.85, 11);
+  chalkText(x, 'mg', cx + 14, cy + 205, 46, 0.85, 12);
+  const ex = cx + nx * 190, ey = cy + ny * 190; chalkLine(x, [[cx, cy], [ex, ey]], 4, 0.85, 13);
+  const ha = Math.atan2(ey - cy, ex - cx); chalkLine(x, [[ex - 22 * Math.cos(ha - 0.5), ey - 22 * Math.sin(ha - 0.5)], [ex, ey], [ex - 22 * Math.cos(ha + 0.5), ey - 22 * Math.sin(ha + 0.5)]], 4, 0.85, 14);
+  chalkText(x, 'N', ex - 40, ey - 6, 46, 0.85, 15);
+  chalkText(x, 'θ', 1150, 745, 44, 0.8, 16); x.save(); x.strokeStyle = '#eef3ee'; x.globalAlpha = 0.7; x.lineWidth = 3; x.beginPath(); x.arc(1060, 760, 70, -0.55, 0); x.stroke(); x.restore();
+  // chalk grain: tiny holes in every mark
+  x.save(); x.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 26000; i++) { x.globalAlpha = 0.4 + rnd(i * 1.3) * 0.6; x.fillRect(rnd(i * 2.7) * W, rnd(i * 3.9) * H, 1 + rnd(i) * 1.2, 1 + rnd(i + 1) * 1.2); }
+  x.restore();
+  // put the slate back under the holes
+  const [base, bq] = layer(); bq.fillStyle = gr; bq.fillRect(0, 0, W, H); draw(bq, sh);
+  // the wooden frame top and left (close to camera)
+  bq.fillStyle = '#1a120b'; bq.fillRect(0, 0, W, 70); bq.fillRect(0, 0, 60, H);
+  bq.strokeStyle = 'rgba(140,95,55,0.35)'; bq.lineWidth = 1.2; for (let i = 0; i < 30; i++) { const y = rnd(i + 400) * 70; bq.beginPath(); bq.moveTo(0, y); bq.bezierCurveTo(600, y + 3, 1300, y - 3, W, y + 1); bq.stroke(); }
+  const edge = bq.createLinearGradient(0, 60, 0, 90); edge.addColorStop(0, 'rgba(0,0,0,0.8)'); edge.addColorStop(1, 'rgba(0,0,0,0)'); bq.fillStyle = edge; bq.fillRect(0, 60, W, 30);
+  // depth of field: sharp in the middle, soft towards the edges
+  const [bl, lq] = layer(); lq.filter = 'blur(7px)'; draw(lq, base);
+  const [m, mq] = layer(); draw(mq, bl); mq.globalCompositeOperation = 'destination-out';
+  const rg = mq.createRadialGradient(900, 520, 200, 900, 520, 900); rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(0.55, 'rgba(0,0,0,0.6)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); mq.fillStyle = rg; mq.fillRect(0, 0, W, H);
+  const [out, oq] = layer(); draw(oq, base); draw(oq, m);
+  BC = out;
+}
+/** the board close up: slow push, a window beam sliding across with dust, the chalk writing a line and snapping */
+function boardClose(t, t0, snapAt) {
+  const lt = t - t0, z = 1.04 + lt * 0.03;
+  g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2 - lt * 6, -H / 2);
+  draw(g, BC);
+  // the line being written under "v = u + at" until the chalk snaps
+  const p = clamp((t - (snapAt - 1.0)) / 1.0), x1 = 270 + 360 * p;
+  if (p > 0) { const pts = []; for (let xx = 270; xx <= x1; xx += 12) pts.push([xx, 585 + Math.sin(xx * 0.05) * 1.5]); if (pts.length > 1) chalkLine(g, pts, 4, 0.85, 21); }
+  chalk3d(t, snapAt, Math.min(x1, 630) + 14, 578);
+  g.restore();
+  // window light falling across the board, slowly moving, with dust floating in it
+  g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(26px)';
+  const off = lt * 20;
+  for (const [a0, a1, al] of [[0, 150, 0.16], [190, 300, 0.12], [340, 420, 0.1]]) {
+    const lg = g.createLinearGradient(1500, 0, 600, H); lg.addColorStop(0, `rgba(190,255,235,${al})`); lg.addColorStop(1, 'rgba(60,200,170,0.02)');
+    g.fillStyle = lg; g.beginPath(); g.moveTo(1250 + a0 + off, 0); g.lineTo(1250 + a1 + off, 0); g.lineTo(450 + a1 + off, H); g.lineTo(450 + a0 + off, H); g.closePath(); g.fill();
+  }
+  g.restore();
+  dust(t, 220); fog(t, 0.07);
+}
+/** a stick of chalk with round shading; it writes, then snaps in two with a puff of dust */
+function chalk3d(t, at, x, y) {
+  const piece = (len) => { const sg = g.createLinearGradient(0, -10, 0, 10); sg.addColorStop(0, '#b9c0ba'); sg.addColorStop(0.35, '#ffffff'); sg.addColorStop(1, '#8e968f'); g.fillStyle = sg; g.beginPath(); g.roundRect(-len / 2, -10, len, 20, 8); g.fill(); g.fillStyle = 'rgba(0,0,0,0.06)'; for (let i = 0; i < 20; i++) g.fillRect(-len / 2 + rnd(i) * len, -9 + rnd(i + 3) * 16, 2, 2); };
+  const p = t - at;
+  g.save(); g.translate(x, y); g.rotate(-0.55);
+  g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 18; g.shadowOffsetY = 10;
+  if (p < 0) { g.translate(60, 0); piece(140); g.restore(); return; }
+  const k = ease(p / 0.9);
+  g.save(); g.translate(30 - k * 30, k * 140); g.rotate(-k * 1.6); piece(60); g.restore();
+  g.save(); g.translate(100 + k * 50, k * 220); g.rotate(k * 1.1); piece(80); g.restore();
+  g.restore();
+  // the dust puff
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const cl = g.createRadialGradient(x + 20, y, 0, x + 20, y, 40 + p * 160); cl.addColorStop(0, `rgba(235,240,235,${0.35 * clamp(1 - p / 1.4)})`); cl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = cl; g.fillRect(x - 300, y - 300, 600, 600);
+  for (let i = 0; i < 140; i++) { const a = rnd(i) * 6.28, v = 30 + rnd(i + 3) * 260; g.globalAlpha = clamp(1 - p / (1 + rnd(i + 5))) * 0.85; g.fillStyle = '#e6ebe6'; g.beginPath(); g.arc(x + 20 + Math.cos(a) * v * p, y + Math.sin(a) * v * p * 0.7 + p * p * 120, 0.7 + rnd(i + 4) * 2.2, 0, 7); g.fill(); }
+  g.restore();
+}
+
 // ---------- the studio title (metal letters lit like a real object) ----------
 function buildTitle() {
   const [m, mq] = layer();
@@ -352,15 +453,15 @@ function room(t, z, cx, cy, glow = 0, art = null) {
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = flick; draw(g, BEAMS); g.restore();
   // warm practical light: the hanging lamps glow amber, a soft pool on the board's top edge
   g.save(); g.globalCompositeOperation = 'lighter';
-  for (const [lx, d] of [[700, 0.55], [1220, 0.55], [560, 0.25], [1360, 0.25]]) {
-    const y0 = BW.t * d, s2 = 0.5 + (1 - d) * 0.9, ly = y0 + 96 * s2;
+  for (const [li, [lx, d]] of [[700, 0.55], [1220, 0.55], [560, 0.25], [1360, 0.25]].entries()) {
+    const y0 = BW.t * d, s2 = 0.5 + (1 - d) * 0.9, ly = y0 + 96 * s2; g.globalAlpha = LAMPS[li];
     const lg = g.createRadialGradient(lx, ly, 0, lx, ly, 160 * s2); lg.addColorStop(0, 'rgba(255,190,110,0.55)'); lg.addColorStop(0.25, 'rgba(255,150,70,0.18)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = lg; g.fillRect(lx - 200 * s2, ly - 200 * s2, 400 * s2, 400 * s2);
     g.fillStyle = 'rgba(255,220,170,0.9)'; g.beginPath(); g.ellipse(lx, ly, 22 * s2, 4 * s2, 0, 0, 7); g.fill();
     const cone = g.createLinearGradient(0, ly, 0, ly + 380 * s2); cone.addColorStop(0, 'rgba(255,170,90,0.10)'); cone.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = cone; g.beginPath(); g.moveTo(lx - 30 * s2, ly); g.lineTo(lx + 30 * s2, ly); g.lineTo(lx + 160 * s2, ly + 380 * s2); g.lineTo(lx - 160 * s2, ly + 380 * s2); g.fill();
   }
-  const bp = g.createLinearGradient(0, 300, 0, 420); bp.addColorStop(0, 'rgba(255,170,90,0.10)'); bp.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = bp; g.fillRect(560, 300, 800, 120);
+  g.globalAlpha = 1; const bp = g.createLinearGradient(0, 300, 0, 420); bp.addColorStop(0, 'rgba(255,170,90,0.10)'); bp.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = bp; g.fillRect(560, 300, 800, 120);
   g.restore();
   desks(g);
   g.restore();
@@ -429,16 +530,29 @@ async function boardShot(t, name, tau, fx, fy, z, at = 1240, glow = 0.85, plain 
 
 /** the real app on a tablet floating in the dark: bezel, screen light spilling around, glass glare, a slow push */
 async function deviceShot(t, name, tau, opt = {}) {
-  draw(g, BOARDTEX);
-  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; g.filter = 'blur(30px)';
-  const bg = g.createLinearGradient(1900, 0, 900, 1080); bg.addColorStop(0, 'rgba(160,255,230,0.22)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = bg; g.beginPath(); g.moveTo(1500, 0); g.lineTo(1920, 0); g.lineTo(1300, 1080); g.lineTo(800, 1080); g.fill(); g.restore();
+  // the classroom behind, far out of focus (lamps and windows become soft discs), drifting slowly
+  g.save(); g.translate(-20 - Math.sin(t * 0.2) * 14, 0); g.drawImage(ROOMBLUR, -40, -60, W + 120, H + 90); g.restore();
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [bx, by, br, col] of BOKEH) { const bg2 = g.createRadialGradient(bx, by, br * 0.2, bx, by, br); bg2.addColorStop(0, col.replace('A', '0.10')); bg2.addColorStop(0.8, col.replace('A', '0.22')); bg2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = bg2; g.beginPath(); g.arc(bx - Math.sin(t * 0.2) * 14, by, br, 0, 7); g.fill(); }
+  g.restore();
+  // the desk the tablet stands on: dark wood in perspective, lit by the screen
+  { g.save(); g.beginPath(); g.moveTo(560, 840); g.lineTo(W, 820); g.lineTo(W, H); g.lineTo(380, H); g.closePath();
+    const dg = g.createLinearGradient(0, 820, 0, H); dg.addColorStop(0, '#1d1812'); dg.addColorStop(1, '#0a0806'); g.fillStyle = dg; g.fill(); g.clip();
+    g.strokeStyle = 'rgba(150,110,70,0.16)'; g.lineWidth = 1.2; for (let i = 0; i < 26; i++) { const y = 826 + i * 9 + rnd(i) * 4; g.beginPath(); g.moveTo(380, y); g.bezierCurveTo(900, y + 2, 1400, y - 3, W, y - (y - 826) * 0.05); g.stroke(); }
+    g.globalCompositeOperation = 'lighter'; const sl = g.createRadialGradient(1255, 850, 20, 1255, 850, 620); sl.addColorStop(0, 'rgba(90,230,200,0.22)'); sl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sl; g.fillRect(380, 800, W, 300);
+    g.globalCompositeOperation = 'source-over'; const ed = g.createLinearGradient(0, 820, 0, 846); ed.addColorStop(0, 'rgba(170,220,200,0.25)'); ed.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = ed; g.fillRect(380, 818, W, 28);
+    g.restore(); }
   const im = await img(clipFrame(name, tau));
   const cx = opt.cx ?? 1230, cy = (opt.cy ?? 545) + Math.sin(t * 0.9) * 4, SW = opt.w ?? 960, SH = SW * 0.625, z = (opt.z ?? 1) * (1 + (opt.push ?? 0.012) * (t % 10));
   g.save(); g.translate(cx, cy); g.scale(z, z); g.transform(1, -0.025, 0.015, 1, 0, 0);
   if (opt.fx != null) { g.scale(opt.zoom, opt.zoom); g.translate(-(opt.fx - 0.5) * SW, -(opt.fy - 0.5) * SH); }
   // light from the screen on the surroundings
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; g.filter = 'blur(60px)'; g.drawImage(im, -SW * 0.6, -SH * 0.6, SW * 1.2, SH * 1.2); g.restore();
+  // contact shadow on the desk
+  g.save(); g.filter = 'blur(22px)'; g.fillStyle = 'rgba(0,0,0,0.85)'; g.beginPath(); g.ellipse(0, SH / 2 + 40, SW * 0.52, 26, 0, 0, 7); g.fill(); g.restore();
+  // the edge of the body (its thickness) seen below and to the right
+  { const bw2 = 26; g.save(); g.fillStyle = '#05080a'; g.beginPath(); g.roundRect(-SW / 2 - bw2 + 6, -SH / 2 - bw2 + 9, SW + 2 * bw2, SH + 2 * bw2, 34); g.fill();
+    const eg = g.createLinearGradient(0, SH / 2, 0, SH / 2 + bw2 + 9); eg.addColorStop(0, '#3a4644'); eg.addColorStop(1, '#0d1212'); g.fillStyle = eg; g.fillRect(-SW / 2 - 10, SH / 2 + bw2 - 2, SW + 20, 10); g.restore(); }
   // body: graphite bezel with a teal rim of window light
   const R = 34, bw = 26;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
@@ -454,12 +568,15 @@ async function deviceShot(t, name, tau, opt = {}) {
   // glass glare
   const gl = g.createLinearGradient(-SW / 2, -SH / 2, SW / 2, SH / 2); gl.addColorStop(0, 'rgba(255,255,255,0.08)'); gl.addColorStop(0.38, 'rgba(255,255,255,0.02)'); gl.addColorStop(0.4, 'rgba(255,255,255,0.07)'); gl.addColorStop(0.47, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gl; g.fillRect(-SW / 2, -SH / 2, SW, SH);
+  // the windows of the room reflected faintly in the glass
+  g.globalCompositeOperation = 'lighter'; g.filter = 'blur(3px)';
+  for (let i = 0; i < 3; i++) { const wx = SW * 0.18 + i * 70, wy = -SH / 2 + 30; g.fillStyle = 'rgba(210,255,245,0.035)'; g.fillRect(wx, wy, 52, SH * 0.5); g.fillStyle = 'rgba(0,0,0,0)'; }
+  g.filter = 'none'; g.globalCompositeOperation = 'source-over';
   g.restore();
+  // power and volume buttons on the top edge
+  g.fillStyle = '#1b2322'; g.fillRect(SW / 2 - 160, -SH / 2 - 26 - 4, 60, 5); g.fillRect(SW / 2 - 80, -SH / 2 - 26 - 4, 40, 5);
   g.restore();
-  fog(t, 0.08); dust(t, 140);
-  g.save(); g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 12; i++) { const x = rnd(i + 40) * W, y = BAR + rnd(i + 41) * (H - 2 * BAR), r = 20 + rnd(i + 42) * 60; const b2 = g.createRadialGradient(x, y, r * 0.3, x, y, r); b2.addColorStop(0, 'rgba(120,255,220,0.03)'); b2.addColorStop(0.85, 'rgba(120,255,220,0.06)'); b2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = b2; g.beginPath(); g.arc(x + Math.sin(t * 0.4 + i) * 20, y, r, 0, 7); g.fill(); }
-  g.restore();
+  fog(t, 0.06); dust(t, 70);
 }
 /** clip time for a scene from t0 to t1 that plays the clip from a to b */
 const span = (t, t0, t1, a, b) => a + clamp((t - t0) / (t1 - t0)) * (b - a);
@@ -536,14 +653,12 @@ async function scene(t) {
     return;
   }
   if (t < 13.5) {
-    room(t, 2.1 + (t - 10.5) * 0.05, 900, 470);
-    chalkBreak(t, 11.6);
-    fog(t, 0.1); dust(t, 140);
+    boardClose(t, 10.5, 11.9);
     sub(t, [['BUT', 10.8], ['THE', 11.05], ['BOARD…', 11.35]], 13.5);
     return;
   }
-  if (t < 15.0) { sub(t, [['NEVER', 13.7], ['KEPT', 14.0], ['UP.', 14.3]], 15.0, H / 2); return; }
-  if (t < 16.5) { spark(t, 15.1, 960, 540); sub(t, [['AND', 15.25], ['THEN…', 15.7]], 16.5); return; }
+  if (t < 15.0) { darkBoard(t); sub(t, [['NEVER', 13.7], ['KEPT', 14.0], ['UP.', 14.3]], 15.0, H / 2); return; }
+  if (t < 16.5) { sparkScene(t, 15.1); sub(t, [['AND', 15.25], ['THEN…', 15.7]], 16.5); return; }
   if (t < 20.0) {
     await deviceShot(t, 'ui-pen', span(t, 16.6, 19.8, 0.2, clipLen('ui-pen')), { w: 960, cx: 1255, cy: 500, z: 1 + 0.04 * (t - 16.5), push: 0 });
     bigType(t, [{ w: 'SHE', x: 110, y: 420, size: 170, at: 16.6 }, { w: 'PICKED UP', x: 110, y: 540, size: 110, at: 17.0 }, { w: 'THE PEN.', x: 110, y: 700, size: 160, at: 18.0 }], 19.95);
@@ -571,23 +686,65 @@ async function scene(t) {
   }
   if (t < 51.0) {
     const pen = await img(clipFrame('pen', 99)), sh = await img(clipFrame('shapes', 99));
+    // the lamps come on one by one (with a flicker), as if the room wakes up
+    const on = (at) => { const q = t - at; return q < 0 ? 0.15 : q < 0.25 ? 0.15 + 0.85 * (Math.sin(q * 90) > 0 ? 1 : 0.3) : 1; };
+    LAMPS = [on(48.5), on(48.8), on(49.1), on(49.4)];
     room(t, 1.12 - (t - 48) * 0.025, 960, 500, ease(lin(t, 48.1, 49.2)), () => {
       g.globalCompositeOperation = 'lighter';
-      for (const blur of [0, 14]) { g.filter = blur ? `blur(${blur}px)` : 'none'; g.drawImage(pen, 200, 780, 700, 280, 600, 340, 420, 168); g.drawImage(sh, 300, 640, 560, 820, 1080, 320, 190, 278); }
-      g.filter = 'none';
+      for (const blur of [0, 14, 40]) { g.filter = blur ? `blur(${blur}px)` : 'none'; g.globalAlpha = blur === 40 ? 0.6 : 1; g.drawImage(pen, 200, 780, 700, 280, 600, 340, 420, 168); g.drawImage(sh, 300, 640, 560, 820, 1080, 320, 190, 278); }
+      g.filter = 'none'; g.globalAlpha = 1;
     });
-    fog(t, 0.14); dust(t);
+    LAMPS = [1, 1, 1, 1];
+    // a wave of teal light rolling out from the board
+    const wv = lin(t, 48.4, 50.6); if (wv > 0 && wv < 1) { g.save(); g.globalCompositeOperation = 'lighter'; const r0 = 100 + wv * 1400; const rg = g.createRadialGradient(960, 460, r0 * 0.85, 960, 460, r0); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(0.7, `rgba(120,255,225,${0.18 * (1 - wv)})`); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); g.restore(); }
+    fog(t, 0.14); dust(t); embers(t, 0.6, 980, 500, 1600, 30);
     sub(t, [['THE', 48.3], ['CLASSROOM…', 48.7]], 50.95);
     return;
   }
   if (t < 53.5) {
-    room(t, 1.04, 960, 500, 1, null); g.fillStyle = 'rgba(0,0,0,0.72)'; g.fillRect(0, 0, W, H); fog(t, 0.08);
+    room(t, 1.04 + (t - 51) * 0.01, 960, 500, 1, null); g.fillStyle = 'rgba(0,0,0,0.78)'; g.fillRect(0, 0, W, H); fog(t, 0.08);
+    // light bursting behind the words
+    const k = ease(lin(t, 51.0, 51.6)) * (1 - lin(t, 53.1, 53.5));
+    g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(10px)';
+    for (let i = 0; i < 40; i++) { const ang = (rnd(i + 600) - 0.5) * 6.28, len = 500 + rnd(i + 601) * 900, w = 0.01 + rnd(i + 602) * 0.03; const gr = g.createRadialGradient(960, 600, 0, 960, 600, len); gr.addColorStop(0, `rgba(160,255,225,${0.3 * k})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(960, 600); g.arc(960, 600, len, ang - w, ang + w); g.fill(); }
+    g.filter = 'none'; const fg = g.createLinearGradient(0, 0, W, 0); fg.addColorStop(0, 'rgba(60,220,255,0)'); fg.addColorStop(0.5, `rgba(210,255,250,${0.7 * k})`); fg.addColorStop(1, 'rgba(60,220,255,0)'); g.fillStyle = fg; g.fillRect(0, 597, W, 5);
+    g.restore();
     bigType(t, [{ w: 'ANSWERS', x: 960, y: 560, size: 280, align: 'center', at: 51.05 }, { w: 'TO HER.', x: 960, y: 760, size: 200, align: 'center', at: 51.45 }], 53.45, { grow: true });
+    // a bright band sliding across the letters
+    { const sx = 400 + lin(t, 51.6, 52.8) * 1200; g.save(); g.globalCompositeOperation = 'lighter'; g.font = '280px Bebas'; g.letterSpacing = '2px'; g.textAlign = 'center'; const sg = g.createLinearGradient(sx - 120, 0, sx + 120, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, `rgba(255,255,255,${0.55 * k})`); sg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sg; g.fillText('ANSWERS', 960, 560); g.font = '200px Bebas'; g.fillText('TO HER.', 960, 760); g.restore(); }
+    embers(t, k, 980, 500, 1500, 40);
     sub(t, [['…ANSWERS', 51.05], ['TO', 51.35], ['HER.', 51.5]], 53.45);
     return;
   }
   title(t - 53.5 + 1.6, clamp((t - 53.9) / 2.6));
   if (t > 56.2) { g.save(); g.globalAlpha = ease(lin(t, 56.2, 56.9)); g.font = '500 30px Oswald'; g.letterSpacing = '8px'; g.textAlign = 'center'; g.fillStyle = '#bff8ec'; g.shadowColor = '#000'; g.shadowBlur = 14; g.fillText('NO LOGIN  ·  NO ADS  ·  WORKS OFFLINE', 960, LMASK.base + 205); g.restore(); }
+}
+/** the board left in the dark: barely visible, the last chalk dust settling through one cold line of light */
+function darkBoard(t) {
+  g.save(); g.globalAlpha = 0.22; g.translate(W / 2, H / 2); g.scale(1.12, 1.12); g.translate(-W / 2 - 40, -H / 2); draw(g, BC); g.restore();
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, W, H);
+  const fade = 1 - lin(t, 13.6, 15.0) * 0.7;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.filter = 'blur(14px)';
+  const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, `rgba(170,240,225,${0.22 * fade})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = lg; g.beginPath(); g.moveTo(1180, 0); g.lineTo(1240, 0); g.lineTo(900, H); g.lineTo(820, H); g.closePath(); g.fill(); g.restore();
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 120; i++) { const x = 760 + rnd(i) * 560 + Math.sin(t * 0.8 + i) * 8, y = (rnd(i + 1) * H + t * (8 + rnd(i + 2) * 14)) % H; const inB = Math.abs(x - (1210 - (y / H) * 350)) < 70 ? 1 : 0.18; g.globalAlpha = inB * (0.3 + 0.6 * rnd(i + 3)) * fade; g.fillStyle = '#e4f2ec'; g.beginPath(); g.arc(x, y, 0.6 + rnd(i + 4) * 1.6, 0, 7); g.fill(); }
+  g.restore();
+}
+/** a teal spark wakes on the dark board, lighting the slate around it, with lens ghosts and embers */
+function sparkScene(t, at) {
+  const p = Math.max(0, t - at), x = 960, y = 540;
+  // the board seen only where the spark lights it
+  const [L, lq] = layer(); lq.save(); lq.translate(W / 2, H / 2); lq.scale(1.12, 1.12); lq.translate(-W / 2 - 40, -H / 2); draw(lq, BC); lq.restore();
+  lq.globalCompositeOperation = 'multiply'; lq.fillStyle = '#7ff5dc'; lq.fillRect(0, 0, W, H);
+  lq.globalCompositeOperation = 'destination-in'; const rv = lq.createRadialGradient(x, y, 0, x, y, 80 + p * 520); rv.addColorStop(0, 'rgba(0,0,0,0.9)'); rv.addColorStop(1, 'rgba(0,0,0,0)'); lq.fillStyle = rv; lq.fillRect(0, 0, W, H);
+  draw(g, L);
+  spark(t, at, x, y);
+  // lens ghosts along the line through the centre of the frame
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 6; k++) { const f = [-0.6, -0.3, 0.4, 0.7, 1.1, 1.5][k], gx = x + (x - 960) * f + (k - 2.5) * 140 * clamp(p), gy = y + (k % 2 ? -1 : 1) * 30 * clamp(p); const r = 18 + k * 9; g.globalAlpha = 0.12 * clamp(p * 2); g.strokeStyle = '#9ff8e6'; g.lineWidth = 2; g.beginPath(); for (let j = 0; j < 6; j++) { const a2 = j / 6 * 6.28; j ? g.lineTo(gx + Math.cos(a2) * r, gy + Math.sin(a2) * r) : g.moveTo(gx + Math.cos(a2) * r, gy + Math.sin(a2) * r); } g.closePath(); g.stroke(); g.fillStyle = '#3fd9bd'; g.globalAlpha = 0.04 * clamp(p * 2); g.fill(); }
+  g.restore();
+  embers(t, clamp(p * 1.5), 700, 400, 900, 40);
 }
 function chalkBreak(t, at) {
   const p = t - at;
@@ -631,12 +788,15 @@ window.frameAt = async (t) => {
   g.fillStyle = `rgba(0,0,0,${1 - lin(t, 0, 0.5) + lin(t, 59.5, 60)})`; g.fillRect(0, 0, W, H);
 };
 
-let BEAMS;
+let BEAMS, ROOMBLUR, BOKEH = [], LAMPS = [1, 1, 1, 1];
 window.ready = (async () => {
   await document.fonts.load('100px Bebas'); await document.fonts.load('500 40px Oswald'); await document.fonts.load('700 40px Oswald');
   FOG = fogLayer(4, 60); FOG2 = fogLayer(8, 90); GRAIN = [1, 2, 3, 4].map(grainLayer); DIRT = dirtLayer();
   ROOM = roomLayer(); BEAMS = beamsLayer(); CHALK = chalkLayer(); BOARDTEX = boardTexture();
-  buildTitle();
+  buildTitle(); buildBoardClose();
+  { const [R, rq] = layer(); await withCtx(rq, () => room(0, 1.0, 960, 520)); const [B2, bq] = layer(); bq.filter = 'blur(16px) brightness(0.75)'; draw(bq, R); ROOMBLUR = B2;
+    for (const [lx, d] of [[700, 0.55], [1220, 0.55], [560, 0.25], [1360, 0.25]]) BOKEH.push([lx, BW.t * d + 96 * (0.5 + (1 - d) * 0.9), 40 + (1 - d) * 30, 'rgba(255,190,120,A)']);
+    for (let i = 0; i < 9; i++) BOKEH.push([1560 + rnd(i + 900) * 340, 120 + rnd(i + 901) * 500, 30 + rnd(i + 902) * 40, 'rgba(170,255,230,A)']); }
   NOISE = new Float32Array(W * H);
   { const s = document.createElement('canvas'); s.width = 96; s.height = 54; const x = s.getContext('2d'), d = x.createImageData(96, 54); for (let i = 0; i < 96 * 54; i++) { const v = rnd(i * 3.3) * 255; d.data.set([v, v, v, 255], i * 4); } x.putImageData(d, 0, 0);
     const o = document.createElement('canvas'); o.width = W; o.height = H; const q = o.getContext('2d', { willReadFrequently: true }); q.filter = 'blur(18px)'; q.drawImage(s, 0, 0, W, H); const s3 = document.createElement('canvas'); s3.width = 384; s3.height = 216; const x3 = s3.getContext('2d'), d3 = x3.createImageData(384, 216); for (let i = 0; i < 384 * 216; i++) { const v = rnd(i * 1.9 + 7) * 255; d3.data.set([v, v, v, 255], i * 4); } x3.putImageData(d3, 0, 0); q.globalAlpha = 0.45; q.filter = 'blur(5px)'; q.drawImage(s3, 0, 0, W, H); q.globalAlpha = 1;
