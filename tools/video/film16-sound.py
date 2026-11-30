@@ -105,10 +105,6 @@ def note(f, d, vol, a=0.6, r=1.5):
 def bed():
     x = np.zeros(int(SR * (DUR + 3)))
     t = np.arange(len(x)) / SR
-    # the original trailer score (score16.py) carries the music; the effects below sit on top of it
-    sys.path.insert(0, HERE)
-    from score16 import score
-    x[: int(SR * DUR)] += score(DUR, SR) * 0.9
     # effects
     fs.add(x, fs.whoosh(1.6, 150, 6000), 0.0, 0.5)
     fs.add(x, fs.braaam(3.2, 41.2), 1.0, 0.8)
@@ -156,30 +152,35 @@ def bed():
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'film16.wav'
     vo = voice_track()
-    b = bed()
-    # music as loud as a trailer bed: about -17 dB RMS where it plays (the loud hits are caught by the limiter below)
-    playing = np.abs(b) > 1e-4
-    b = b / (np.sqrt(np.mean(b[playing] ** 2)) + 1e-9) * 10 ** (-17 / 20)
+    # the original trailer score (score16.py, stereo) carries the music; the film's effects sit on top of it
+    sys.path.insert(0, HERE)
+    from score16 import score
+    music = score(DUR, SR)
+    fx = bed()
+    fx = fx / (np.max(np.abs(fx)) + 1e-9)
+    music = music / (np.max(np.abs(music)) + 1e-9)
+    b = music + fx[None, :] * 0.45
+    # as loud as a trailer bed: about -16 dB RMS where it plays (the loud hits are caught by the limiter below)
+    b = b / (np.sqrt(np.mean(b[:, np.abs(b[0]) > 1e-4] ** 2)) + 1e-9) * 10 ** (-16 / 20)
     # duck the music under the voice: the voice's own band (300 Hz - 5 kHz) much more than the lows and the top
     from scipy.signal import butter, sosfilt
     env = onepole(np.abs(vo), 6)
     env = np.clip(env / (np.percentile(env, 99) + 1e-9) * 2.5, 0, 1)
     env = onepole(env, 4)
-    low = sosfilt(butter(2, 300, 'low', fs=SR, output='sos'), b)
-    mid = sosfilt(butter(2, [300, 5000], 'band', fs=SR, output='sos'), b)
+    low = sosfilt(butter(2, 300, 'low', fs=SR, output='sos'), b, axis=-1)
+    mid = sosfilt(butter(2, [300, 5000], 'band', fs=SR, output='sos'), b, axis=-1)
     top = b - low - mid
-    b = low * (1 - 0.35 * env) + mid * (1 - 0.75 * env) + top * (1 - 0.45 * env)
+    b = low * (1 - 0.3 * env) + mid * (1 - 0.75 * env) + top * (1 - 0.45 * env)
     vo = vo / (np.max(np.abs(vo)) + 1e-9) * 0.75
-    mix = vo + b
+    mix = b + vo[None, :]
     fade = int(SR * 0.8)
-    mix[-fade:] *= np.linspace(1, 0, fade)
+    mix[:, -fade:] *= np.linspace(1, 0, fade)
     mix = np.tanh(mix * 1.1) * 0.95
-    st = np.stack([mix, np.roll(mix, int(SR * 0.009))], axis=1)
     with wave.open(out, 'wb') as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(SR)
-        w.writeframes((st * 32767).astype(np.int16).tobytes())
+        w.writeframes((mix.T * 32767).astype(np.int16).tobytes())
 
 
 if __name__ == '__main__':
