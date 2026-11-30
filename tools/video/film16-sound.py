@@ -1,5 +1,5 @@
 """Sound for the 16:9 film (60 s): the female voice-over placed on the exact time of each subtitle, a trailer music bed
-(drone, a dark pad, a pulse, risers) and sound effects on every cut and hit, with the bed ducked under the voice.
+(the original score in score16.py) and sound effects on every cut and hit, with the bed ducked under the voice.
 Voice: Kokoro-82M (Apache-2.0), voice af_nicole blended with af_bella, via kokoro-onnx; everything else is made here from plain waves.
     KOKORO=dir-with-kokoro.onnx-and-voices.bin  python tools/video/film16-sound.py out.wav
 (run with a Python that has kokoro-onnx and soundfile installed)
@@ -105,19 +105,10 @@ def note(f, d, vol, a=0.6, r=1.5):
 def bed():
     x = np.zeros(int(SR * (DUR + 3)))
     t = np.arange(len(x)) / SR
-    # drone that drops out for the two silences
-    drone = fs.lowpass(sum(fs.saw(f, t) for f in (36.7, 55.0, 73.4)), 200) * 0.07
-    gate = np.ones_like(t)
-    for a, b in ((13.5, 15.0), (44.0, 45.0)):
-        gate[(t > a) & (t < b)] = 0.15
-    x += drone * onepole(gate, 5)
-    # a dark pad: D minor, swelling from the spark to the last line
-    for st, d, chord, v in ((15.0, 8, (73.4, 110.0, 174.6), 0.05), (23, 8, (65.4, 98.0, 155.6), 0.06), (31, 8, (58.3, 87.3, 146.8), 0.07), (39, 6, (73.4, 110.0, 174.6), 0.08), (48, 6, (55.0, 82.4, 130.8), 0.1)):
-        for f in chord:
-            fs.add(x, note(f, d, v), st)
-    # a soft pulse under the feature scenes (100 bpm)
-    for k2 in range(int((44 - 20) / 0.6)):
-        fs.add(x, fs.tom(70) * 0.25, 20 + k2 * 0.6)
+    # the original trailer score (score16.py) carries the music; the effects below sit on top of it
+    sys.path.insert(0, HERE)
+    from score16 import score
+    x[: int(SR * DUR)] += score(DUR, SR) * 0.9
     # effects
     fs.add(x, fs.whoosh(1.6, 150, 6000), 0.0, 0.5)
     fs.add(x, fs.braaam(3.2, 41.2), 1.0, 0.8)
@@ -166,14 +157,23 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'film16.wav'
     vo = voice_track()
     b = bed()
-    b = b / (np.max(np.abs(b)) + 1e-9) * 0.5
-    # duck the bed under the voice
-    env = onepole(np.abs(vo), 8)
-    env = env / (np.max(env) + 1e-9)
-    mix = vo * 1.1 + b * (1 - 0.65 * np.clip(env * 3, 0, 1))
+    # music as loud as a trailer bed: about -17 dB RMS where it plays (the loud hits are caught by the limiter below)
+    playing = np.abs(b) > 1e-4
+    b = b / (np.sqrt(np.mean(b[playing] ** 2)) + 1e-9) * 10 ** (-17 / 20)
+    # duck the music under the voice: the voice's own band (300 Hz - 5 kHz) much more than the lows and the top
+    from scipy.signal import butter, sosfilt
+    env = onepole(np.abs(vo), 6)
+    env = np.clip(env / (np.percentile(env, 99) + 1e-9) * 2.5, 0, 1)
+    env = onepole(env, 4)
+    low = sosfilt(butter(2, 300, 'low', fs=SR, output='sos'), b)
+    mid = sosfilt(butter(2, [300, 5000], 'band', fs=SR, output='sos'), b)
+    top = b - low - mid
+    b = low * (1 - 0.35 * env) + mid * (1 - 0.75 * env) + top * (1 - 0.45 * env)
+    vo = vo / (np.max(np.abs(vo)) + 1e-9) * 0.75
+    mix = vo + b
     fade = int(SR * 0.8)
     mix[-fade:] *= np.linspace(1, 0, fade)
-    mix = np.tanh(mix / (np.max(np.abs(mix)) + 1e-9) * 1.25) * 0.93
+    mix = np.tanh(mix * 1.1) * 0.95
     st = np.stack([mix, np.roll(mix, int(SR * 0.009))], axis=1)
     with wave.open(out, 'wb') as w:
         w.setnchannels(2)
