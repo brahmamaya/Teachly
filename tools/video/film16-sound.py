@@ -152,9 +152,9 @@ def bed():
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'film16.wav'
     vo = voice_track()
-    # the original trailer score (score16.py, stereo) carries the music; the film's effects sit on top of it
+    # the original orchestral trailer score (score16_orch.py: real instrument samples + the hybrid layer) carries the music; the film's effects sit on top of it
     sys.path.insert(0, HERE)
-    from score16 import score
+    from score16_orch import score
     music = score(DUR, SR)
     fx = bed()
     fx = fx / (np.max(np.abs(fx)) + 1e-9)
