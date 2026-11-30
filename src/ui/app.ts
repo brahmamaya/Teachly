@@ -397,6 +397,7 @@ export class App {
         if (size === lastSize) return;
         lastSize = size;
         this.applyScale();
+        this.fitPills();
       });
     };
     window.addEventListener('resize', relayout);
@@ -505,6 +506,15 @@ export class App {
   }
 
   /** Quick path: only mark the active tool and the slide switch (no markup rebuild, a few class changes). */
+  /** On a phone the row cannot hold both pills' buttons: then only the chosen tool's pill shows them (no slide). */
+  private fitPills(): void {
+    const left = this.toolbar.querySelector<HTMLElement>('.tb-left');
+    if (!left) return;
+    left.classList.remove('tb-tight');
+    if (left.scrollWidth > left.clientWidth + 1) left.classList.add('tb-tight');
+    this.placeMiddle(); // the "Middle" bar is placed for the row's real width
+  }
+
   private markActive(): void {
     const t = store.tool;
     // which menu / panel is open: only a class changes (the whole toolbar used to be rebuilt each time a menu opened)
@@ -515,22 +525,12 @@ export class App {
     this.markReadOnly();
     const left = this.toolbar.querySelector('.tb-left') as HTMLElement;
     left.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === t.tool));
-    // 'unfold', not 'open': closing a menu takes 'open' off every toolbar button, and the pill folded shut with it.
-    // The toolbar half grows / shrinks by what the pills will be once their slide is done: the "Middle" bar is placed
-    // for that width now and glides there with them (it kept the old width: a gap, or the next buttons over the pill).
-    // (Measured before the change: on a lite board the pills open at once, with no slide.)
-    let grow = 0, L0 = 0;
-    for (const [sel, on] of [['.pen-pill', t.tool === 'pen'], ['.shape-pill', t.tool === 'shape']] as const) {
-      const pill = left.querySelector(sel);
-      if (!pill || pill.classList.contains('unfold') === on) continue;
-      const items = pill.querySelector('.pill-items') as HTMLElement;
-      L0 ||= left.offsetWidth;
-      const was = items.offsetWidth;
-      pill.classList.toggle('unfold', on);
-      const kids = [...items.children] as HTMLElement[];
-      grow += (on ? kids.reduce((a, k) => a + k.offsetWidth, 0) + 8 * (kids.length - 1) + 20 : 0) - was; // + its side padding (10 + 10)
-    }
-    if (grow) this.placeMiddle(L0 + grow, true);
+    // 'unfold', not 'open': closing a menu takes 'open' off every toolbar button. The pill's colours / shapes always
+    // show (owner, 2026-11-30); 'unfold' only tints the chosen tool's pill and marks its current colour / shape.
+    left.querySelector('.pen-pill')?.classList.toggle('unfold', t.tool === 'pen');
+    left.querySelector('.shape-pill')?.classList.toggle('unfold', t.tool === 'shape');
+    this.fitPills();
+    requestAnimationFrame(() => this.fitPills()); // once the new toolbar has its real size
     left.querySelectorAll<HTMLElement>('.ps-btn').forEach((b) => b.classList.toggle('cur', b.dataset.qshape === t.shape));
     const sl = left.querySelector<HTMLElement>('[data-act=slide]');
     if (sl) {
@@ -2409,14 +2409,6 @@ export class App {
       if (!b || b.hasAttribute('disabled') || e.button > 0 || handled(b)) return;
       done = { k: keyOf(b), t: performance.now() };
       this.onToolbarClick(b);
-    });
-    // the pen's colours slid open / shut: the buttons after them moved, so the teal marker follows its button
-    this.toolbar.addEventListener('transitionend', (e) => {
-      const el = e.target as HTMLElement;
-      if (el.classList?.contains('pill-items') && e.propertyName === 'max-width') {
-        this.placeMiddle(); // exact width once the slide is done (no change when the guess was right)
-        this.moveIndicator(this.toolbar.querySelector('.tb-left') as HTMLElement);
-      }
     });
     this.toolbar.addEventListener('click', (e) => {
       const b = buttonOf(e);
