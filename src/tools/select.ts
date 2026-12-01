@@ -14,7 +14,7 @@ import { cellAt, type TableEditor } from './table';
 import type { TextEditor } from './text';
 
 type Mode =
-  | { k: 'move'; sx: number; sy: number; moved: boolean; clicked: El | null; r0: Rect | null; targets: Rect[] | null; segs?: Surface[] }
+  | { k: 'move'; sx: number; sy: number; moved: boolean; clicked: El | null; r0: Rect | null; targets: Rect[] | null; segs?: Surface[]; nudged?: boolean }
   /** hx / hy: which side is dragged (-1 left/top, 1 right/bottom, 0 untouched). */
   | { k: 'resize'; r: Rect; hx: number; hy: number; keep: boolean }
   | { k: 'rotate'; cx: number; cy: number; a0: number }
@@ -169,6 +169,11 @@ export class SelectTool implements Tool {
     return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
   }
 
+  /** The chosen things include one the teacher locked in place: they cannot be moved, resized or turned. */
+  private pinned(): boolean {
+    return store.selectedEls().some((e) => e.pinned);
+  }
+
   get busy(): boolean {
     return !!this.mode;
   }
@@ -177,7 +182,8 @@ export class SelectTool implements Tool {
     if (this.mode) return;
     this.pid = p.id;
     this.mat = IDENTITY;
-    const arc = this.hitsArcHandle(p);
+    const pin = this.pinned();
+    const arc = pin ? null : this.hitsArcHandle(p);
     if (arc) {
       this.mode = { k: 'bend', el: arc, preview: null };
       return;
@@ -186,7 +192,7 @@ export class SelectTool implements Tool {
     // dragging it moves it along its side of the string and the other body follows. The rest of the piece moves
     // as usual when dragged by the pulley, the table or the wedge.
     const under = p.shift ? null : this.topHit(p.x, p.y);
-    if (under?.mech && under.mech !== 'rope' && under.group && !under.locked) {
+    if (under?.mech && under.mech !== 'rope' && under.group && !under.locked && !under.pinned) {
       const els = store.page.els.filter((e) => e.group === under.group && e.mech);
       const rope = els.find((e) => e.mech === 'rope') as PathEl | undefined;
       if (rope && rope.pts.length >= 12) {
@@ -195,7 +201,7 @@ export class SelectTool implements Tool {
         return;
       }
     }
-    const sl = this.selectedLine();
+    const sl = pin ? null : this.selectedLine();
     if (sl) {
       const ends = this.lineEnds(sl.line);
       for (const i of [0, 1] as const) {
@@ -206,7 +212,7 @@ export class SelectTool implements Tool {
       }
     }
     const r = this.bounds();
-    if (r) {
+    if (r && !pin) {
       const h = this.handles(r);
       if (Math.hypot(p.x - h.rot[0], p.y - h.rot[1]) < this.hitRadius(p)) {
         const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
@@ -253,6 +259,14 @@ export class SelectTool implements Tool {
       case 'move': {
         let dx = p.x - m.sx, dy = p.y - m.sy;
         if (!m.moved && Math.hypot(dx, dy) < 3 * this.board.px) return;
+        // Locked in place: it stays put; the first try to drag it points to the Unlock button (once per drag).
+        if (this.pinned()) {
+          if (!m.nudged && Math.hypot(dx, dy) > 12 * this.board.px) {
+            m.nudged = true;
+            window.dispatchEvent(new CustomEvent('teachly:pinned-drag'));
+          }
+          return;
+        }
         m.moved = true;
         // Smart guides: line up with other drawings and the page (Alt = free move).
         m.r0 ??= this.bounds();
@@ -503,7 +517,8 @@ export class SelectTool implements Tool {
     if (!p) return;
     const r = this.bounds();
     let cursor = 'default';
-    if (r) {
+    if (r && this.pinned()) cursor = p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h ? 'not-allowed' : 'default';
+    else if (r) {
       const h = this.handles(r);
       const g = this.gripAt(p, r);
       const sl = this.selectedLine();
@@ -579,6 +594,22 @@ export class SelectTool implements Tool {
     this.polyRect(ctx, R, mat);
     ctx.stroke();
     ctx.setLineDash([]);
+    if (this.pinned()) {
+      // Locked in place: no handles, a small teal lock badge at the top-right corner instead.
+      const bx = R.x + R.w, by = R.y, br = 13 * hp;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = '#0d9488';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6 * hp;
+      ctx.beginPath();
+      ctx.arc(bx, by - 2.2 * hp, 3.6 * hp, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx - 5.4 * hp, by - 2.2 * hp, 10.8 * hp, 8 * hp);
+      return;
+    }
     const h = this.handles(r);
     const full = mat;
     const [tx, ty] = applyMat(full, r.x + r.w / 2, r.y);

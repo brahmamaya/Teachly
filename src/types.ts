@@ -33,6 +33,8 @@ export interface PathEl {
   region?: boolean;
   rings?: number[][];
   locked?: boolean;
+  /** Locked in place by the teacher (the Lock button): it can be chosen, but not moved, resized or turned until unlocked. */
+  pinned?: boolean;
   /** Other things (a block) can sit on this edge / outline (ground, table, wedge slope, top of a block). */
   surf?: boolean;
   /** A block that seats itself on the nearest surface (Auto set). */
@@ -61,6 +63,8 @@ export interface BoxBase {
   /** Pieces with the same group id are selected and moved together. */
   group?: string;
   locked?: boolean;
+  /** Locked in place by the teacher (the Lock button): it can be chosen, but not moved, resized or turned until unlocked. */
+  pinned?: boolean;
   /** A label riding on one end of a string over a pulley (see PathEl.mech). */
   mech?: 'a' | 'b' | 'rope';
 }

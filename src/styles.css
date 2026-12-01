@@ -4934,6 +4934,46 @@ button,
   box-shadow: var(--shadow);
   max-width: 260px;
 }
+/* The selection bar in teal (owner, 2026-12-01), its icons and names in white. */
+#app .props-v .props-row {
+  background: linear-gradient(180deg, #14b8a6, #0d9488 60%, #0f766e);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 10px 28px rgba(13, 148, 136, 0.35), 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+#app .props-v .props-row .pv-btn {
+  color: #ffffff;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+#app .props-v .props-row .pv-btn:hover,
+#app .props-v .props-row .pv-btn.on {
+  background: rgba(255, 255, 255, 0.2);
+}
+#app .props-v .props-row .pv-btn:active {
+  transform: scale(0.92);
+}
+#app .props-v .props-row .pv-btn.danger {
+  color: #ffe1e1;
+}
+/* Unlock stands out (white chip) and pulses when someone tries to drag the locked thing */
+#app .props-v .props-row .pv-btn.pv-unlock {
+  background: #ffffff;
+  color: #0f766e;
+}
+#app .props-v .props-row .pv-btn.pv-unlock.nudge {
+  animation: pv-nudge 0.5s ease 3;
+}
+@keyframes pv-nudge {
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .props-v .props-row .pv-btn.pv-unlock.nudge {
+    animation: none;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.6);
+  }
+}
 /* the Style panel: colour, thickness and fill one under the other, each with a small heading */
 .props-v .pv-part + .pv-part {
   border-top: 1px solid var(--border);

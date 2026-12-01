@@ -401,6 +401,16 @@ export class App {
       });
     };
     window.addEventListener('resize', relayout);
+    // Someone tried to drag a thing that is locked in place: point at the Unlock button.
+    window.addEventListener('teachly:pinned-drag', () => {
+      const b = this.props.querySelector<HTMLElement>('[data-pact=unlock]');
+      if (b) {
+        b.classList.remove('nudge');
+        void b.offsetWidth; // restart the animation
+        b.classList.add('nudge');
+      }
+      toast('This is locked in place. Tap Unlock to move it.', 2600);
+    });
     window.addEventListener('orientationchange', () => {
       relayout();
       window.setTimeout(relayout, 350);
@@ -511,7 +521,10 @@ export class App {
     const left = this.toolbar.querySelector<HTMLElement>('.tb-left');
     if (!left) return;
     left.classList.remove('tb-tight');
-    if (left.scrollWidth > left.clientWidth + 1) left.classList.add('tb-tight');
+    // (its buttons' far edge, not scrollWidth: in "Middle" the half's background is drawn as wide as both halves)
+    let end = 0;
+    for (const k of left.children as HTMLCollectionOf<HTMLElement>) end = Math.max(end, k.offsetLeft + k.offsetWidth);
+    if (end > left.clientWidth + 1) left.classList.add('tb-tight');
     this.placeMiddle(); // the "Middle" bar is placed for the row's real width
   }
 
@@ -2045,6 +2058,7 @@ export class App {
     const width = (paths[0]?.size ?? 0) / inkScale();
     const fill = paths.find(canFill)?.fill ?? tables[0]?.fill ?? null;
     const sec = this.propSection;
+    const pinned = els.some((e) => e.pinned);
 
     let panel = '';
     // One "Style" panel holds the colour, the thickness and the fill together (owner, 2026-12-01: one button for the three).
@@ -2064,20 +2078,21 @@ export class App {
       `<button class="pv-btn ${sec === s ? 'on' : ''}" data-sec="${s}" title="${label}" aria-label="${label}">${preview}</button>`;
     const act = (attr: string, ic: string, label: string, cls = '') => `<button class="pv-btn ${cls}" ${attr} title="${label}" aria-label="${label}">${icon(ic, 22)}</button>`;
     // Copy and Clone look alike at a glance: their names are written under their icons.
-    const capt = (attr: string, ic: string, name: string, label: string) => `<button class="pv-btn has-cap" ${attr} title="${label}" aria-label="${label}">${icon(ic, 22)}<span class="pv-cap">${name}</span></button>`;
+    const capt = (attr: string, ic: string, name: string, label: string, cls = '') => `<button class="pv-btn has-cap ${cls}" ${attr} title="${label}" aria-label="${label}">${icon(ic, 22)}<span class="pv-cap">${name}</span></button>`;
     bar.classList.add('props-v');
     bar.innerHTML = `
       <div class="props-row">
         ${act('data-pact="delete"', 'trash', 'Delete', 'danger')}
         ${colorable || paths.length || fillable ? `<button class="pv-btn has-cap ${sec === 'style' ? 'on' : ''}" data-sec="style" title="Style: colour, thickness and fill" aria-label="Style: colour, thickness and fill">${this.stylePreview(color, fill, paths.length > 0, fillable)}<span class="pv-cap">Style</span></button>` : ''}
         ${texts.length === 1 && paths.length ? act('data-pact="edittext"', 'text', 'Edit the label (mass, name …)') : ''}
-        ${this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
-        ${els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
-        ${els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
+        ${!pinned && this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
+        ${!pinned && els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
+        ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
         ${capt('data-pact="dup"', 'clone', 'Clone', 'Clone: the same thing again, right beside it')}
         ${capt('data-pact="forward"', 'layerUp', 'Front', 'Bring forward: one step in front of what is over it')}
         ${capt('data-pact="backward"', 'layerDown', 'Back', 'Send backward: one step behind what is under it')}
+        ${pinned ? capt('data-pact="unlock"', 'unlock', 'Unlock', 'Unlock: it can be moved, resized and turned again', 'pv-unlock') : capt('data-pact="lock"', 'lock', 'Lock', 'Lock in place: it stays where it is until you unlock it')}
         ${els.some((e) => e.group) ? act('data-pact="ungroup"', 'shapes', 'Ungroup') : ''}
         ${
           table
@@ -2195,6 +2210,11 @@ export class App {
     }
     else if (d.pact === 'flipx' || d.pact === 'flipy') this.flip(d.pact === 'flipx');
     else if (d.pact === 'moveto') this.movePicker(e.target as HTMLElement);
+    else if (d.pact === 'lock' || d.pact === 'unlock') {
+      const on = d.pact === 'lock';
+      store.mapEls(store.selection, (el) => ({ ...el, pinned: on || undefined }) as El);
+      toast(on ? 'Locked in place. Tap Unlock to move it again.' : 'Unlocked: you can move it now.', 2200);
+    }
     else if (d.pact === 'dup') this.duplicate();
     else if (d.pact === 'forward' || d.pact === 'backward') store.reorder(store.selection, d.pact === 'forward' ? 1 : -1);
     else if (d.pact === 'delete') this.deleteSelection();
@@ -2344,7 +2364,8 @@ export class App {
 
   private duplicate(): void {
     const off = 30 / this.board.cam.z;
-    const copies = regroup(store.selectedEls().map((e) => ({ ...translateEl(e, off, off), id: uid() }) as El));
+    // (a clone of a locked thing comes out unlocked, ready to be moved)
+    const copies = regroup(store.selectedEls().map((e) => ({ ...translateEl(e, off, off), id: uid(), pinned: undefined }) as El));
     store.addEls(copies);
     store.select(copies.map((c) => c.id));
   }
