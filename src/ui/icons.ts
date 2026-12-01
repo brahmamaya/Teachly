@@ -51,6 +51,10 @@ const P: Record<string, string> = {
   bin: '<path d="M4.5 7.5h15"/><path d="M9.5 7.5V6a2.5 2.5 0 0 1 5 0v1.5"/><path d="M6.3 7.5l.9 11.2a2 2 0 0 0 2 1.8h5.6a2 2 0 0 0 2-1.8l.9-11.2"/><path d="M9.7 13c.6 1.1 1.4 1.6 2.3 1.6s1.7-.5 2.3-1.6"/>',
   trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+  /** Bring forward: two stacked layers, the top one solid, an arrow rising from it. */
+  layerUp: '<path d="M3 15.5l7 3.6 7-3.6"/><path d="M10 6.2l7 3.6-7 3.6-7-3.6z" fill="currentColor" fill-opacity=".85"/><path d="M20 15V4M17.2 6.8L20 4l2.8 2.8"/>',
+  /** Send backward: two stacked layers, the bottom one solid, an arrow going down. */
+  layerDown: '<path d="M10 13.9l7 3.6-7 3.6-7-3.6z" fill="currentColor" fill-opacity=".85"/><path d="M3 9.8l7-3.6 7 3.6"/><path d="M20 4v11M17.2 12.2L20 15l2.8-2.8"/>',
   front: '<rect x="8" y="8" width="13" height="13" rx="2" fill="currentColor" fill-opacity=".25"/><path d="M4 16V4h12"/>',
   back: '<rect x="3" y="3" width="13" height="13" rx="2"/><path d="M20 8v12H8"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
