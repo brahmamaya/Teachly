@@ -2385,7 +2385,11 @@ export class App {
     const [x2] = this.board.toScreen(r.x + r.w, r.y + r.h);
     scaleFloating(bar);
     const k = ui();
-    const bw = bar.offsetWidth * k, bh = bar.offsetHeight * k;
+    // The bar of buttons is placed by itself (an open panel never moves it: owner, 2026-12-01); the panel then opens
+    // on whichever side of the bar has room, never over the bar.
+    const row = bar.querySelector('.props-row') as HTMLElement;
+    const panel = bar.querySelector('.props-panel') as HTMLElement | null;
+    const bw = row.offsetWidth * k, bh = row.offsetHeight * k;
     // The open Pages panel covers the right edge: keep the bar clear of it.
     const pp = this.root.querySelector('.pages-panel') as HTMLElement | null;
     const W = pp ? Math.min(this.board.w, pp.getBoundingClientRect().left - 8) : this.board.w, H = this.board.h, gap = 26 * k;
@@ -2394,10 +2398,23 @@ export class App {
     if (left + bw > W - 8) left = x1 - gap - bw;
     if (left < 8) left = Math.max(8, Math.min(W - bw - 8, x2 - bw - 8));
     const top = Math.max(12, Math.min(H - bh - 90 * k, y1));
-    bar.style.left = `${left}px`;
+    let barLeft = left, onLeft = left < x1;
+    if (panel) {
+      const pw = panel.offsetWidth * k, ph = panel.offsetHeight * k, g = 8 * k;
+      const roomR = W - 8 - (left + bw + g), roomL = left - g - 8;
+      // away from the selection when it fits there, else the other side, else the roomier one
+      const away = onLeft ? 'L' : 'R';
+      const fits = (side: string) => (side === 'R' ? roomR : roomL) >= pw;
+      const side = fits(away) ? away : fits(away === 'R' ? 'L' : 'R') ? (away === 'R' ? 'L' : 'R') : roomR >= roomL ? 'R' : 'L';
+      onLeft = side === 'L';
+      if (onLeft) barLeft = left - g - pw;
+      // a tall panel is lifted (only the panel) so it stays on the screen
+      const over = top + ph - (H - 8);
+      panel.style.marginTop = over > 0 ? `${-Math.min(over, Math.max(0, top - 8)) / k}px` : '';
+    }
+    bar.style.left = `${barLeft}px`;
     bar.style.top = `${top}px`;
-    // Options open towards the free side.
-    bar.classList.toggle('pv-left', left < x1);
+    bar.classList.toggle('pv-left', onLeft);
   }
 
 
