@@ -2069,15 +2069,15 @@ export class App {
     bar.innerHTML = `
       <div class="props-row">
         ${act('data-pact="delete"', 'trash', 'Delete', 'danger')}
-        ${colorable || paths.length || fillable ? btn('style', 'Style: colour, thickness and fill', `${icon('palette', 22)}<i class="pv-dot" style="background:${color ?? fill ?? 'transparent'}"></i>`) : ''}
+        ${colorable || paths.length || fillable ? `<button class="pv-btn has-cap ${sec === 'style' ? 'on' : ''}" data-sec="style" title="Style: colour, thickness and fill" aria-label="Style: colour, thickness and fill">${this.stylePreview(color, fill, paths.length > 0, fillable)}<span class="pv-cap">Style</span></button>` : ''}
         ${texts.length === 1 && paths.length ? act('data-pact="edittext"', 'text', 'Edit the label (mass, name …)') : ''}
         ${this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
         ${els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
         ${capt('data-pact="dup"', 'clone', 'Clone', 'Clone: the same thing again, right beside it')}
-        ${capt('data-pact="forward"', 'front', 'Forward', 'Bring forward: one step in front of what is over it')}
-        ${capt('data-pact="backward"', 'back', 'Backward', 'Send backward: one step behind what is under it')}
+        ${capt('data-pact="forward"', 'layerUp', 'Front', 'Bring forward: one step in front of what is over it')}
+        ${capt('data-pact="backward"', 'layerDown', 'Back', 'Send backward: one step behind what is under it')}
         ${els.some((e) => e.group) ? act('data-pact="ungroup"', 'shapes', 'Ungroup') : ''}
         ${
           table
@@ -2099,6 +2099,17 @@ export class App {
       if (el.dataset.pwidth !== undefined) this.setWidth(Number(el.value) * inkScale(), true);
     };
     this.positionProps();
+  }
+
+  /** The Style button's picture shows its three parts at a glance: a little square in the chosen colour (its border)
+   *  and fill (inside), and three lines from thin to thick for the thickness. */
+  private stylePreview(color: string | null, fill: string | null, hasWidth: boolean, hasFill: boolean): string {
+    const c = color ?? 'currentColor';
+    const f = hasFill && fill ? fill : '#ffffff';
+    const none = hasFill && !fill ? '<path d="M5.5 16.5l8-9" stroke="#e11d48" stroke-width="1.5"/>' : '';
+    const lines = hasWidth ? '<path d="M22 6.5h10" stroke-width="1.3"/><path d="M22 12h10" stroke-width="2.6"/><path d="M22 18h10" stroke-width="4"/>' : '';
+    return `<svg viewBox="0 0 34 24" width="${hasWidth ? 34 : 20}" height="24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+      <rect x="2" y="3.5" width="15" height="16" rx="3.5" fill="${f}" stroke="${c}" stroke-width="3"/>${none}${lines}</svg>`;
   }
 
   /** Table style: ready-made looks, then the details (header, stripes, first column, corners, lines, text). */
