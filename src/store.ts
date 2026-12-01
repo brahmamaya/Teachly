@@ -286,6 +286,19 @@ export class Store {
     this.setEls([...this.page.els.filter((e) => !removeIds.has(e.id)), ...add]);
   }
 
+  /** Bring the chosen elements one step forward (dir 1) or send them one step back (-1) in the drawing order:
+   *  each chosen block swaps with the one element just above / below it, so several chosen things keep their order. */
+  reorder(ids: Set<string>, dir: 1 | -1): void {
+    const els = this.page.els.slice();
+    let moved = false;
+    if (dir === 1) {
+      for (let i = els.length - 2; i >= 0; i--) if (ids.has(els[i].id) && !ids.has(els[i + 1].id)) { [els[i], els[i + 1]] = [els[i + 1], els[i]]; moved = true; }
+    } else {
+      for (let i = 1; i < els.length; i++) if (ids.has(els[i].id) && !ids.has(els[i - 1].id)) { [els[i], els[i - 1]] = [els[i - 1], els[i]]; moved = true; }
+    }
+    if (moved) this.setEls(els);
+  }
+
   /** Update elements in place (keeping z-order) via a mapping function. */
   mapEls(ids: Set<string>, fn: (e: El) => El): void {
     this.setEls(this.page.els.map((e) => (ids.has(e.id) ? fn(e) : e)));
