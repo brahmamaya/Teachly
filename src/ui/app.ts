@@ -2066,8 +2066,8 @@ export class App {
       const part = (title: string, body: string) => `<div class="pv-part"><div class="pv-title">${title}</div>${body}</div>`;
       if (colorable) panel += part('Colour', this.swatches(boardColors(), color, 'pcolor'));
       if (paths.length)
-        panel += part('Thickness', `<div class="width-row"><input type="range" id="prop-width" min="1" max="30" value="${Math.round(width)}" data-pwidth><span class="width-val">${Math.round(width)}</span></div>
-        <div class="sizes">${[2, 4, 8, 14].map((s) => `<button class="size ${Math.round(width) === s ? 'on' : ''}" data-pw="${s}"><span style="width:${s + 3}px;height:${s + 3}px;background:var(--text)"></span></button>`).join('')}</div>`);
+        panel += part('Thickness', `<div class="width-row"><input type="range" id="prop-width" min="1" max="100" value="${Math.round(width)}" data-pwidth><span class="width-val">${Math.round(width)}</span></div>
+        <div class="sizes">${[2, 6, 14, 40].map((s) => `<button class="size ${Math.round(width) === s ? 'on' : ''}" data-pw="${s}" aria-label="Thickness ${s}"><span style="width:${Math.min(22, 3 + s * 0.5)}px;height:${Math.min(22, 3 + s * 0.5)}px;background:var(--text)"></span></button>`).join('')}</div>`);
       if (fillable) panel += part('Fill', this.swatches(FILLS, fill, 'pfill', `<button class="swatch none ${!fill ? 'on' : ''}" data-pfill="none" aria-label="No fill"></button>`));
     }
     if (sec === 'table' && table) panel = this.tableStylePanel(table);
