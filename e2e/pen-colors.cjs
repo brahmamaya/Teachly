@@ -11,6 +11,9 @@ const { check, finish } = require('./lib.cjs');
   await page.click('[data-tool=pen]');
   await page.waitForTimeout(400);
   check('the My pens row is gone', !(await page.$('.n3-presets')));
+  // all ten pens (the bar shows three; the arrow opens the rest)
+  if (await page.$('.pt-more:not(.open)')) await page.click('.pt-more');
+  await page.waitForTimeout(300);
   const tool = () => page.evaluate(() => { const t = window.__teachly.store.tool; return { s: t.penStyle, c: t.color, h: t.hlColor }; });
   const pick = async (style, color) => { await page.click(`.pt-pen[data-style=${style}]`); await page.waitForTimeout(150); await page.click(`.pt-col[data-color="${color}"]`); await page.waitForTimeout(150); };
   await pick('pen', '#fb2d48');

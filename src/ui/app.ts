@@ -1047,6 +1047,7 @@ export class App {
 
   private closePopover(): void {
     if (!this.popover) return;
+    this.penMore = false;
     fadeOut(this.popover, 260);
     this.popover = null;
     this.root.classList.remove('pop-open');
@@ -1553,16 +1554,33 @@ export class App {
   private penOpts = true; // size and colour sliders always show under the pens (owner, 2026-11-20)
   private penLift = '';
   private penWheel = false;
+  /** The pen bar shows the teacher's three pens; the arrow opens all of them (owner, 2026-12-01: ten looked confusing). */
+  private penMore = false;
+
+  /** The three starred pens (in the bar's order); a default set until the teacher picks. */
+  private favPens(): string[] {
+    const known = new Set(PEN_TYPES.map(([k]) => k as string));
+    const f = (store.settings.favPens ?? []).filter((k) => known.has(k));
+    return f.length ? f : ['pen', 'fineliner', 'highlighter'];
+  }
 
   /** All pens stand in a row, tip up; only the top part shows. The pen in use stands higher and shows its size. */
   private trayPens(): string {
     const t = store.tool;
-    return PEN_TYPES.map(([k, n]) => {
+    const fav = this.favPens();
+    const list = this.penMore ? PEN_TYPES : PEN_TYPES.filter(([k]) => fav.includes(k) || k === t.penStyle);
+    const pens = list.map(([k, n]) => {
       const on = t.penStyle === k;
       const col = k === 'highlighter' ? t.hlColor : on ? t.color : readableInk(t.penColors[k as PenKind] ?? '#f2f2f0', store.page.bg);
       const num = on ? String(k === 'highlighter' ? t.hlSize : t.size) : '';
-      return `<button class="pt-pen${on ? ' on' : ''}${this.penLift === k ? ' rise' : ''}" data-style="${k}" title="${n}" aria-label="${n}" role="option" aria-selected="${on}">${penSvg(k as PenKind, col, num)}</button>`;
+      const pen = `<button class="pt-pen${on ? ' on' : ''}${this.penLift === k ? ' rise' : ''}" data-style="${k}" title="${n}" aria-label="${n}" role="option" aria-selected="${on}">${penSvg(k as PenKind, col, num)}</button>`;
+      if (!this.penMore) return pen;
+      // with all pens open, a star under each: the starred three stay in the bar
+      const f = fav.includes(k);
+      return `<span class="pt-slot">${pen}<button class="pt-fav${f ? ' on' : ''}" data-fav="${k}" aria-pressed="${f}" title="${f ? 'In the bar (tap to take it out)' : 'Keep in the bar'}" aria-label="${f ? `Take ${n} out of the bar` : `Keep ${n} in the bar`}">${f ? '★' : '☆'}</button></span>`;
     }).join('');
+    const more = PEN_TYPES.length - list.length;
+    return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
   }
 
   private onPopoverClick(e: MouseEvent): void {
@@ -1584,6 +1602,27 @@ export class App {
     const t = store.tool;
     if (d.wheel !== undefined) {
       this.penWheel = !this.penWheel;
+      this.fillPopover();
+      this.placePenPop();
+      return;
+    }
+    if (d.penmore !== undefined) {
+      this.penMore = !this.penMore;
+      this.fillPopover();
+      this.placePenPop();
+      return;
+    }
+    if (d.fav) {
+      // star / unstar a pen: three stay in the bar (take one out to put another in), at least one
+      const cur = this.favPens();
+      let f = cur.filter((k) => k !== d.fav);
+      if (f.length === cur.length) {
+        if (cur.length >= 3) return void toast('Three pens are in the bar. Tap a ★ to take one out first.', 2800);
+        f = [...cur, d.fav];
+      }
+      if (!f.length) return void toast('Keep at least one pen in the bar.', 2200);
+      const order = PEN_TYPES.map(([k]) => k as string);
+      store.setSettings({ favPens: f.sort((a, b) => order.indexOf(a) - order.indexOf(b)) });
       this.fillPopover();
       this.placePenPop();
       return;

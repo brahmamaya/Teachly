@@ -9810,6 +9810,74 @@ button,
   overscroll-behavior-x: contain;
 }
 .pop-tray .pt-pens::-webkit-scrollbar { display: none; }
+/* The bar holds the teacher's three pens; the arrow opens all ten, each with a star to keep it in the bar. */
+.pop-tray .pt-more {
+  flex: none;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 40px;
+  height: 64px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.pop-tray .pt-more b {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+}
+.pop-tray .pt-more:active {
+  transform: scale(0.92);
+}
+.pop-tray .pt-more.open {
+  background: rgba(20, 184, 166, 0.35);
+}
+.pop-tray .pt-slot {
+  flex: none;
+  position: relative;
+  display: block;
+  width: 32px;
+  height: 112px;
+}
+.pop-tray .pt-fav {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  z-index: 2;
+}
+.pop-tray .pt-fav.on {
+  color: #ffffff;
+  background: #0d9488;
+}
+.pop-tray .pt-fav:active {
+  transform: scale(0.9);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-tray .pt-more {
+    transition: none;
+  }
+}
 .pop-tray .pt-pen {
   flex: none;
   position: relative;
