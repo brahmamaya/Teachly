@@ -35,6 +35,12 @@ const { check, finish } = require('./lib.cjs');
   await fillBtn.click();
   await p.waitForTimeout(300);
   const sq = await p.evaluate((id) => window.__teachly.store.page.els.find((e) => e.id === id), ids[0]);
+  // the thickness goes up to 100 (owner, 2026-12-01)
+  const max = await p.$eval('#prop-width', (e) => e.max);
+  await p.$eval('#prop-width', (e) => { e.value = '100'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await p.waitForTimeout(300);
+  const big = await p.evaluate((id) => window.__teachly.store.page.els.find((e) => e.id === id).size, ids[0]);
+  check('the thickness slider goes up to 100', max === '100' && big > sq.size * 5, JSON.stringify({ max, before: sq.size, big }));
   check('thickness and fill both change from the one panel', !!sq.fill && sq.size > size0, JSON.stringify({ size0, size: sq.size, fill: sq.fill }));
   // order
   await p.click('.props-row [data-pact=forward]');
