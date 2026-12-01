@@ -138,7 +138,7 @@ const SHAPES: [ShapeKind, string, string][] = [
 // The three shapes a teacher draws most, shown beside the Shapes button while that tool is chosen (one tap, no menu).
 const QUICK_SHAPES = (['circle', 'line', 'rect'] as ShapeKind[]).map((k) => SHAPES.find((x) => x[0] === k)!);
 
-type PropSection = 'color' | 'width' | 'fill' | 'table' | null;
+type PropSection = 'style' | 'table' | null;
 
 /** Toolbar buttons the teacher can show or hide (Menu → Edit toolbar). Menu itself always stays. */
 /** Buttons that are off until the teacher ticks them in Edit toolbar. */
@@ -2047,12 +2047,15 @@ export class App {
     const sec = this.propSection;
 
     let panel = '';
-    if (sec === 'color') panel = this.swatches(boardColors(), color, 'pcolor');
-    if (sec === 'width')
-      panel = `<div class="width-row"><input type="range" id="prop-width" min="1" max="30" value="${Math.round(width)}" data-pwidth><span class="width-val">${Math.round(width)}</span></div>
-        <div class="sizes">${[2, 4, 8, 14].map((s) => `<button class="size ${Math.round(width) === s ? 'on' : ''}" data-pw="${s}"><span style="width:${s + 3}px;height:${s + 3}px;background:var(--text)"></span></button>`).join('')}</div>`;
-    if (sec === 'fill')
-      panel = this.swatches(FILLS, fill, 'pfill', `<button class="swatch none ${!fill ? 'on' : ''}" data-pfill="none" aria-label="No fill"></button>`);
+    // One "Style" panel holds the colour, the thickness and the fill together (owner, 2026-12-01: one button for the three).
+    if (sec === 'style') {
+      const part = (title: string, body: string) => `<div class="pv-part"><div class="pv-title">${title}</div>${body}</div>`;
+      if (colorable) panel += part('Colour', this.swatches(boardColors(), color, 'pcolor'));
+      if (paths.length)
+        panel += part('Thickness', `<div class="width-row"><input type="range" id="prop-width" min="1" max="30" value="${Math.round(width)}" data-pwidth><span class="width-val">${Math.round(width)}</span></div>
+        <div class="sizes">${[2, 4, 8, 14].map((s) => `<button class="size ${Math.round(width) === s ? 'on' : ''}" data-pw="${s}"><span style="width:${s + 3}px;height:${s + 3}px;background:var(--text)"></span></button>`).join('')}</div>`);
+      if (fillable) panel += part('Fill', this.swatches(FILLS, fill, 'pfill', `<button class="swatch none ${!fill ? 'on' : ''}" data-pfill="none" aria-label="No fill"></button>`));
+    }
     if (sec === 'table' && table) panel = this.tableStylePanel(table);
 
     // A slim vertical bar of icons beside the selection; its options open
@@ -2066,15 +2069,15 @@ export class App {
     bar.innerHTML = `
       <div class="props-row">
         ${act('data-pact="delete"', 'trash', 'Delete', 'danger')}
-        ${colorable ? btn('color', 'Colour', `${icon('palette', 22)}<i class="pv-dot" style="background:${color}"></i>`) : ''}
-        ${paths.length ? btn('width', 'Thickness', icon('thick', 22)) : ''}
-        ${fillable ? btn('fill', 'Fill', `${icon('bucket', 22)}<i class="pv-dot ${fill ? '' : 'empty'}" style="background:${fill ?? 'transparent'}"></i>`) : ''}
+        ${colorable || paths.length || fillable ? btn('style', 'Style: colour, thickness and fill', `${icon('palette', 22)}<i class="pv-dot" style="background:${color ?? fill ?? 'transparent'}"></i>`) : ''}
         ${texts.length === 1 && paths.length ? act('data-pact="edittext"', 'text', 'Edit the label (mass, name …)') : ''}
         ${this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
         ${els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
         ${capt('data-pact="dup"', 'clone', 'Clone', 'Clone: the same thing again, right beside it')}
+        ${capt('data-pact="forward"', 'front', 'Forward', 'Bring forward: one step in front of what is over it')}
+        ${capt('data-pact="backward"', 'back', 'Backward', 'Send backward: one step behind what is under it')}
         ${els.some((e) => e.group) ? act('data-pact="ungroup"', 'shapes', 'Ungroup') : ''}
         ${
           table
@@ -2182,6 +2185,7 @@ export class App {
     else if (d.pact === 'flipx' || d.pact === 'flipy') this.flip(d.pact === 'flipx');
     else if (d.pact === 'moveto') this.movePicker(e.target as HTMLElement);
     else if (d.pact === 'dup') this.duplicate();
+    else if (d.pact === 'forward' || d.pact === 'backward') store.reorder(store.selection, d.pact === 'forward' ? 1 : -1);
     else if (d.pact === 'delete') this.deleteSelection();
   }
 
