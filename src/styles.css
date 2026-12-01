@@ -4974,18 +4974,55 @@ button,
     box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.6);
   }
 }
+/* The Style panel kept small (owner, 2026-12-01: it covered too much of the board): smaller colours, seven to a row,
+   the thickness slider and its four sizes compact. */
+#app .props-v .props-panel {
+  padding: 8px 10px;
+  max-width: none;
+}
+#app .props-v .pv-part .swatches {
+  gap: 6px;
+  max-width: calc(7 * 26px + 6 * 6px);
+}
+#app .props-v .pv-part .swatch {
+  width: 26px;
+  height: 26px;
+  border-width: 2px;
+}
+#app .props-v .pv-part .swatch.on {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+#app .props-v .pv-part .width-row {
+  gap: 8px;
+}
+#app .props-v .pv-part .width-row input {
+  height: 22px;
+}
+#app .props-v .pv-part .sizes {
+  gap: 6px;
+  margin-top: 4px;
+}
+#app .props-v .pv-part .size {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+#app .props-v .pv-part .size.on {
+  outline-offset: -1px;
+}
 /* the Style panel: colour, thickness and fill one under the other, each with a small heading */
 .props-v .pv-part + .pv-part {
   border-top: 1px solid var(--border);
-  padding-top: 8px;
+  padding-top: 6px;
+  margin-top: -4px;
 }
 .props-v .pv-title {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0 0 6px 2px;
+  margin: 0 0 5px 1px;
 }
 
 /* ---------- Eraser menu (Note 3 style) ---------- */
