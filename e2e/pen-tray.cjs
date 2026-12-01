@@ -15,8 +15,11 @@ const SHOT = process.env.SHOT;
   await page.waitForTimeout(300);
   if (!(await page.$('.pt-pens'))) await page.click('[data-tool=pen]');
   await page.waitForTimeout(500);
+  check('the tray first shows three pens and the arrow', (await page.$$('.pt-pen')).length <= 4 && !!(await page.$('.pt-more')));
+  await page.click('.pt-more'); // all ten (owner, 2026-12-01: three in the bar, the rest behind the arrow)
+  await page.waitForTimeout(400);
   const kinds = await page.$$eval('.pt-pen', (n) => n.map((x) => x.dataset.style));
-  check('the tray shows all 10 pens in a row', kinds.length === 10, kinds.join(','));
+  check('the arrow shows all 10 pens in a row', kinds.length === 10, kinds.join(','));
   const rows = await page.$$eval('.pt-pen', (n) => new Set(n.map((x) => Math.round(x.getBoundingClientRect().top))).size);
   check('they stand side by side on one line', rows === 1, String(rows));
   check('ten colour circles (nine colours and the colour flower)', (await page.$$('.pt-cols .pt-col')).length === 10);

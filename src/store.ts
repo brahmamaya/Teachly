@@ -26,6 +26,8 @@ export interface Settings {
   /** The pen's last three colours, newest first (shown beside the pen button while the pen is chosen). */
   /** The pen's three colour buttons on the toolbar, chosen by the teacher (not the last used ones). */
   penSlots?: string[];
+  /** The three pens shown in the pen bar, chosen by the teacher (starred); the other pens open with the arrow. */
+  favPens?: string[];
   /** Draw the line a little ahead of the pen using the browser's predicted points (less trailing on slow boards). Off unless chosen. */
   inkPredict?: boolean;
   /** A quick scribble over writing erases it. */
