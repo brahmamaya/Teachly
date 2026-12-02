@@ -1,5 +1,5 @@
 import { store } from '../store';
-import { coverMode, pendingMigration, saveNotebookChecked } from './library';
+import { coverMode, coverStale, pendingMigration, saveNotebookChecked } from './library';
 
 // Autosave. Rules:
 //  - a change is saved about half a second after it is made (and never while a
@@ -119,6 +119,9 @@ export async function saveNow(): Promise<boolean> {
   coverMode.final = true;
   try {
     await run();
+    // nothing new to write, but the cover is old (covers are not drawn while writing): one cheap save for it
+    // (only the meta is written: pages already on the device are skipped)
+    if (state.status === 'saved' && store.doc.id && coverStale(store.doc)) await saveNotebookChecked(store.doc).catch(() => false);
   } finally {
     coverMode.final = false;
   }
