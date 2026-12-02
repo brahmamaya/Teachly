@@ -42,6 +42,11 @@ const { check, finish } = require('./lib.cjs');
       await page.click('[data-tool=pen]');
       await page.waitForTimeout(250);
     }
+    // the bar shows three pens; the arrow opens the rest
+    if (!(await page.$(`.pt-pen[data-style=${k}]`)) && (await page.$('.pt-more'))) {
+      await page.click('.pt-more');
+      await page.waitForTimeout(250);
+    }
     await page.click(`.pt-pen[data-style=${k}]`);
     await page.waitForTimeout(150);
     await page.keyboard.press('Escape');
