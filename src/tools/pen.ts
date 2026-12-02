@@ -118,19 +118,13 @@ export class PenTool implements Tool {
   }
 
   /**
-   * The finished line is lightly smoothed (smoothPts: two [1 2 1] passes; the pen's tiny shake and the corners
-   * between samples showed as wobbles and kinks when zoomed in). A smoothed point only depends on the samples up
-   * to two after it, so while writing every point but the last two is already final: those go on the wet layer,
-   * and the line being written is exactly the finished line.
+   * Ink is kept exactly as written (owner, 2026-12-02: "exactly jaisa likhun waise hi aaye"): the finished line has
+   * the very points the pen gave (no smoothing pass that rounded letters off), and the wet line is drawn through all
+   * of them at once (the smoothing held the last two samples back, a small lag behind the pen).
    */
   private settle(l: Live): void {
-    const raw = l.pts, n = raw.length / 3;
-    if (n < 4) return;
-    const p1 = (j: number, c: number) => (j === 0 ? raw[c] : (raw[(j - 1) * 3 + c] + 2 * raw[j * 3 + c] + raw[(j + 1) * 3 + c]) / 4);
-    for (let i = l.sm.length / 3; i <= n - 3; i++) {
-      for (const c of [0, 1]) l.sm.push((p1(i - 1, c) + 2 * p1(i, c) + p1(i + 1, c)) / 4);
-      l.sm.push(raw[i * 3 + 2]);
-    }
+    const raw = l.pts;
+    for (let i = l.sm.length; i < raw.length; i++) l.sm.push(raw[i]);
   }
 
   /** Add only the new part of a marker line to the wet layer (cheap per move). */
@@ -339,8 +333,8 @@ export class PenTool implements Tool {
         id: uid(),
         type: 'path',
         style: l.snapper ? 'shape' : l.style,
-        // Lightly smoothed (pens: the same points the wet line was drawn with, see settle()). Highlighter: exact.
-        pts: l.snapper ? [l.pts[0], l.pts[1], 0.5, l.pts[l.pts.length - 3], l.pts[l.pts.length - 2], 0.5] : l.style === 'highlighter' ? l.pts : smoothPts(l.pts),
+        // Exactly the points written (see settle()).
+        pts: l.snapper ? [l.pts[0], l.pts[1], 0.5, l.pts[l.pts.length - 3], l.pts[l.pts.length - 2], 0.5] : l.pts,
         color: l.color,
         size: l.size,
         opacity: l.snapper && l.style === 'highlighter' ? 0.4 : 1,
@@ -460,8 +454,7 @@ export class PenTool implements Tool {
         ctx.globalAlpha = 1;
         continue;
       }
-      // Same smoothing as the finished stroke, so the line does not jump
-      // when the pen is lifted.
+      // The same points as the finished stroke, so the line does not jump when the pen is lifted.
       if (l.marker) {
         // drawn on the wet-ink layer; the last bit up to the pen tip is on the tip canvas (two or more lines at once:
         // here on the overlay)
@@ -469,30 +462,11 @@ export class PenTool implements Tool {
         continue;
       }
       const raw = l.predicted.length ? l.pts.concat(l.predicted) : l.pts;
-      const pts = l.snapper || isMarker(l) || l.style === 'highlighter' ? raw : smoothPts(raw);
+      const pts = raw;
       ctx.globalAlpha = styleAlpha(l.style);
       ctx.fillStyle = l.color;
       ctx.fill(freehandPath(pts, { style: l.snapper ? 'highlighter' : l.style, size: l.size, sim: l.sim }, false));
       ctx.globalAlpha = 1;
     }
   }
-}
-
-/**
- * Gentle smoothing of a finished stroke (two [1 2 1] passes). It irons out the
- * small zig-zags touch screens add without rounding off real corners much;
- * the end points stay exactly where the pen was.
- */
-export function smoothPts(pts: number[]): number[] {
-  if (pts.length < 12) return pts;
-  let a = pts;
-  for (let pass = 0; pass < 2; pass++) {
-    const b = a.slice();
-    for (let i = 3; i < a.length - 3; i += 3) {
-      b[i] = (a[i - 3] + a[i] * 2 + a[i + 3]) / 4;
-      b[i + 1] = (a[i - 2] + a[i + 1] * 2 + a[i + 4]) / 4;
-    }
-    a = b;
-  }
-  return a;
 }
