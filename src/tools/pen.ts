@@ -386,8 +386,11 @@ export class PenTool implements Tool {
     const diag = Math.hypot(x1 - x0, y1 - y0);
     // Rubbing on one spot: many back-and-forth turns, a lot of line packed
     // into a small area, done quickly.
-    if (turns < 7 || diag < 8 * this.board.px || len < diag * 5 || ms > 1800) return false;
+    // (Fast handwriting such as "mmm", "www" or "minimum" also turns back and forth: it must never be taken for
+    // rubbing, so the bar is high: many turns, densely packed, and the scribble lying on the old ink itself.)
+    if (turns < 9 || diag < 8 * this.board.px || len < diag * 6 || ms > 1500) return false;
     const tol = Math.max(l.size, 4 * this.board.px);
+    const onTol = Math.max(2 * l.size, 8 * this.board.px);
     const near = store.page.els.filter((el) => {
       if (el.locked || el.type === 'tape' || el.type === 'image') return false;
       const b = bbox(el);
@@ -401,15 +404,15 @@ export class PenTool implements Tool {
     for (let i = 0; i < n; i += 2) {
       samples++;
       const x = p[i * 3], y = p[i * 3 + 1];
-      let inArea = false;
+      let on = false;
       for (const el of near) {
-        const b = bbox(el);
-        if (x >= b.x - tol && x <= b.x + b.w + tol && y >= b.y - tol && y <= b.y + b.h + tol) inArea = true;
         if (el.type === 'path' ? hitTest(el, x, y, tol) : x >= el.x && x <= el.x + el.w && y >= el.y && y <= el.y + el.h) hits.add(el.id);
+        if (!on && (el.type === 'path' ? hitTest(el, x, y, onTol) : x >= el.x && x <= el.x + el.w && y >= el.y && y <= el.y + el.h)) on = true;
       }
-      if (inArea) onInk++;
+      if (on) onInk++;
     }
-    if (onInk / Math.max(1, samples) < 0.35) return false;
+    // Half the scribble on (or right next to) the old ink, not just inside its box.
+    if (onInk / Math.max(1, samples) < 0.5) return false;
     if (!hits.size) return false;
     // A graph or other group goes as a whole.
     const groups = new Set(store.page.els.filter((e) => hits.has(e.id) && e.group).map((e) => e.group));
