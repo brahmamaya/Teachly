@@ -801,6 +801,25 @@ export class Board {
     // never cancels that line.
     // (Off in "many writers" mode: every finger draws, like Note 3's group writing.)
     const multi = store.settings.multiWrite;
+    // Fast writing: many boards send the next letter's "down" before the last letter's "up". A touch that is
+    // writing but has stopped moving is a lifted finger whose "up" is late: finish its line and let the new one write
+    // (it was ignored before, and letters went missing).
+    if (!multi && p.type === 'touch' && !store.tool.slide && this.touchCount() >= 2) {
+      for (const [id, r] of [...this.routed]) {
+        const q = this.pointers.get(id);
+        if (id === p.id || (r !== 'tool' && r !== 'override') || q?.type !== 'touch' || now - (this.lastSeen.get(id) ?? 0) < 90) continue;
+        this.pointers.delete(id);
+        this.routed.delete(id);
+        this.lastSeen.delete(id);
+        this.downAt.delete(id);
+        this.startPos.delete(id);
+        this.tool.up(q);
+        if (r === 'override') {
+          (this.override as unknown as { palm?: boolean }).palm = false;
+          this.override = null;
+        }
+      }
+    }
     if (!multi && p.type === 'touch' && this.touchCount() >= 2) {
       const drawing = [...this.routed.entries()].find(([id, r]) => id !== p.id && (r === 'tool' || r === 'override'));
       const started = drawing ? this.downAt.get(drawing[0]) : undefined;
