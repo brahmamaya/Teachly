@@ -6,9 +6,12 @@ import { recognize } from '../shapes';
 import { readableInk, store } from '../store';
 import { inkScale } from '../ui/scale';
 import { tapeAt, toggleTape } from './tape';
+import { fastInkEnd, fastInkStart } from '../io/fastink';
 import type { PathEl, PathStyle } from '../types';
 
 interface Live {
+  /** Android draws this line ahead of the page (fast ink): where it went down, in window CSS pixels. */
+  fast?: [number, number];
   pts: number[];
   style: PathStyle;
   color: string;
@@ -76,6 +79,11 @@ export class PenTool implements Tool {
       drawnTo: 0,
     };
     this.live.set(p.id, l);
+    // Android app: Android draws the even pens at once, ahead of the page (src/io/fastink.ts).
+    if (!snapper && (style === 'pen' || style === 'fineliner')) {
+      const cx = p.sx + this.board.rect.left, cy = p.sy + this.board.rect.top;
+      if (fastInkStart(cx, cy, l.size * (style === 'fineliner' ? 0.55 : 1) * this.board.cam.z, l.color)) l.fast = [cx, cy];
+    }
     if (l.marker) {
       const ctx = this.wetStyle(l);
       ctx.beginPath();
@@ -99,6 +107,8 @@ export class PenTool implements Tool {
       const shape = this.toShape(l);
       if (shape) {
         l.snapped = shape;
+        if (l.fast) fastInkEnd(l.fast[0], l.fast[1], true);
+        l.fast = undefined;
         if (l.marker) this.board.renderWet();
         navigator.vibrate?.(10);
         this.board.invalidate('overlay');
@@ -313,6 +323,8 @@ export class PenTool implements Tool {
     if (!l) return;
     this.live.delete(p.id);
     clearTimeout(l.holdTimer);
+    // Android's fast copy of the line goes once the page shows the finished line (a few frames from now).
+    if (l.fast) fastInkEnd(l.fast[0], l.fast[1]);
     // A quick tap on a tape strip reveals / hides it instead of making a dot.
     if (!l.snapped && !l.snapper && performance.now() - l.t0 < 350 && this.tiny(l)) {
       const t = tapeAt(store.page.els, l.pts[0], l.pts[1], 2 * this.board.px);
@@ -434,7 +446,10 @@ export class PenTool implements Tool {
   }
 
   cancel(): void {
-    for (const l of this.live.values()) clearTimeout(l.holdTimer);
+    for (const l of this.live.values()) {
+      clearTimeout(l.holdTimer);
+      if (l.fast) fastInkEnd(l.fast[0], l.fast[1], true);
+    }
     this.live.clear();
     this.board.renderWet();
     this.board.invalidate('overlay');

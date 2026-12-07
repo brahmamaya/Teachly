@@ -632,7 +632,8 @@ export class Board {
   /** Time of the newest sample used, per pointer (older repeats are dropped). */
   private sampleT = new Map<number, number>();
   /** Board position on screen, measured on resize (not on every pointer event). */
-  private rect = { left: 0, top: 0 };
+  /** Where the board sits in the window (CSS pixels). */
+  rect = { left: 0, top: 0 };
 
   private makePtr(e: PointerEvent): Ptr {
     const r = this.rect;
