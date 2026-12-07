@@ -72,6 +72,24 @@ const { check, finish } = require('./lib.cjs');
   check('the line on the second side is as long as it was drawn (no jump by the frame\'s place)', after.span > 60 && after.span < 600, `${after.span}`);
   check('writing on the second side adds the stroke there only, in the colour just chosen', after.b === nB0 + 1 && after.a === nA0 && after.col === '#0000ff', JSON.stringify(after));
   check('the second side is the side in use', after.focus === 'b');
+  // a tablet's browser inside a frame may give the extra samples' times from another start, or none (iPad: the
+  // second side's writing came out as straight bits with corners). Every sample must still be used.
+  await frame.evaluate(() => {
+    const orig = PointerEvent.prototype.getCoalescedEvents;
+    PointerEvent.prototype.getCoalescedEvents = function () {
+      return orig.call(this).map((c) => ({ clientX: c.clientX, clientY: c.clientY, pressure: c.pressure, pointerType: c.pointerType, timeStamp: 0 }));
+    };
+    window.__restoreCo = () => (PointerEvent.prototype.getCoalescedEvents = orig);
+  });
+  const nB1 = await frame.evaluate(() => window.__teachly.store.page.els.length);
+  await page.mouse.move(900, 450);
+  await page.mouse.down();
+  for (let i = 1; i <= 30; i++) await page.mouse.move(900 + i * 6, 450 + Math.round(Math.sin(i / 3) * 30));
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const pts = await frame.evaluate(() => { window.__restoreCo(); const s = window.__teachly.store; return s.page.els.at(-1).pts.length / 3; });
+  check('with odd sample times inside the frame every sample is still used (smooth writing)', pts >= 28, `${pts} points for 31 moves`);
+  await frame.evaluate((n) => { const s = window.__teachly.store; while (s.page.els.length > n) s.undo(); }, nB1);
   // the eraser's "slide to clear" clears the page of the side in use (here the second side), not the first side
   await page.locator('.toolbars [data-tool=eraser]').first().click();
   await page.waitForTimeout(150);
