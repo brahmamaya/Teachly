@@ -12195,21 +12195,6 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
 #app.split-swap .split-div { --p: calc(1 - var(--g, var(--sa))); }
 #app:not(.split-v) .split-div { top: 0; bottom: 0; left: calc(var(--p) * 100%); width: 28px; translate: -50% 0; cursor: col-resize; }
 #app.split-v .split-div { left: 0; right: 0; top: calc(var(--p) * 100%); height: 28px; translate: 0 -50%; cursor: row-resize; }
-#app .split-div .sd-line { position: absolute; background: #1b1c1f; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06); transition: background 0.15s ease; }
-#app:not(.split-v) .split-div .sd-line { top: 0; bottom: 0; width: 8px; left: 10px; }
-#app.split-v .split-div .sd-line { left: 0; right: 0; height: 8px; top: 10px; }
-#app .split-div .sd-grip {
-  position: relative;
-  border-radius: 99px;
-  background: #e5e7eb;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  transition: scale 0.15s ease, background 0.15s ease;
-}
-#app:not(.split-v) .split-div .sd-grip { width: 6px; height: 46px; }
-#app.split-v .split-div .sd-grip { width: 46px; height: 6px; }
-#app .split-div:hover .sd-grip, #app .split-div:focus-visible .sd-grip { background: #fff; scale: 1.15; }
-#app.split-drag .split-div .sd-line { background: #0d9488; }
-#app.split-drag .split-div .sd-grip { background: #fff; scale: 1.25; }
 /* the shares, shown while dragging */
 #app .split-div .sd-tip {
   position: absolute;
@@ -12370,3 +12355,77 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 }
 @media (hover: hover) { #app .pane-start .ps-row button:hover { background: rgba(255, 255, 255, 0.13); } }
 @media (prefers-reduced-motion: reduce) { #app .pane-start, #app .pane-start .ps-card { animation: none; } }
+/* the divider, finer (owner, 2026-12-07): a hairline that fades at its ends, a small raised handle with grip dots,
+   and arrows that slide out to show the way it moves (once when split screen opens, and while it is held). Held, it
+   turns teal and glows. Only opacity, small moves and scales change. */
+#app .split-div .sd-line {
+  position: absolute;
+  background: linear-gradient(var(--sd-dir, 180deg), transparent, rgba(148, 163, 184, 0.55) 10%, rgba(148, 163, 184, 0.55) 90%, transparent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+#app:not(.split-v) .split-div .sd-line { top: 0; bottom: 0; width: 2px; left: 13px; }
+#app.split-v .split-div .sd-line { --sd-dir: 90deg; left: 0; right: 0; height: 2px; top: 13px; }
+#app .split-div .sd-grip {
+  position: relative;
+  border-radius: 99px;
+  background: linear-gradient(160deg, #34373e, #1a1c20);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.5);
+  transition: scale 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.3), background 0.2s ease, box-shadow 0.2s ease;
+}
+#app:not(.split-v) .split-div .sd-grip { width: 22px; height: 64px; }
+#app.split-v .split-div .sd-grip { width: 64px; height: 22px; }
+/* grip dots: two rows of three */
+#app .split-div .sd-grip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 1.2px, transparent 1.7px) 0 0 / 6px 6px;
+  transition: opacity 0.2s ease;
+}
+#app:not(.split-v) .split-div .sd-grip::before { width: 12px; height: 24px; }
+#app.split-v .split-div .sd-grip::before { width: 24px; height: 12px; }
+#app .split-div:hover .sd-grip, #app .split-div:focus-visible .sd-grip { scale: 1.08; box-shadow: inset 0 0 0 1.5px rgba(94, 234, 212, 0.7), 0 6px 18px rgba(0, 0, 0, 0.5); }
+#app.split-drag .split-div .sd-grip { scale: 1.14; background: linear-gradient(160deg, #2dd4bf, #0d9488); box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.25), 0 8px 22px rgba(13, 148, 136, 0.55); }
+#app.split-drag .split-div .sd-line { background: #14b8a6; box-shadow: 0 0 12px rgba(20, 184, 166, 0.7); }
+/* the arrows beside the handle */
+#app .split-div .sd-arr {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(13, 148, 136, 0.92);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+  transition: opacity 0.18s ease, translate 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3), scale 0.22s ease;
+}
+#app .split-div .sd-arr-b svg { rotate: 180deg; }
+#app.split-v .split-div .sd-arr svg { rotate: 90deg; }
+#app.split-v .split-div .sd-arr-b svg { rotate: 270deg; }
+#app:not(.split-v) .split-div .sd-arr-a { translate: -6px 0; }
+#app:not(.split-v) .split-div .sd-arr-b { translate: 6px 0; }
+#app.split-v .split-div .sd-arr-a { translate: 0 -6px; }
+#app.split-v .split-div .sd-arr-b { translate: 0 6px; }
+#app.split-drag .split-div .sd-arr { opacity: 1; scale: 1; }
+#app:not(.split-v) .split-div .sd-arr-a { --t: -28px 0; }
+#app:not(.split-v) .split-div .sd-arr-b { --t: 28px 0; }
+#app.split-v .split-div .sd-arr-a { --t: 0 -28px; }
+#app.split-v .split-div .sd-arr-b { --t: 0 28px; }
+#app.split-drag .split-div .sd-arr { translate: var(--t); }
+/* once, when split screen opens: the arrows peek out to show the handle can be pulled */
+#app .split.ready .split-div .sd-arr { animation: sd-peek 1.5s ease 0.5s 1 both; }
+@keyframes sd-peek {
+  0%, 100% { opacity: 0; scale: 0.6; }
+  30%, 70% { opacity: 1; scale: 1; translate: var(--t); }
+}
+#app.split-drag .split.ready .split-div .sd-arr { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #app .split-div .sd-arr { animation: none !important; }
+}
