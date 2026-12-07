@@ -53,7 +53,7 @@ import { openCalculator, openPicker, openScoreboard } from '../widgets/classroom
 import { openGraph } from '../widgets/graph';
 import { closeMagnifier, toggleMagnifier } from '../widgets/magnifier';
 import { icon } from './icons';
-import { installApp, isInstalled, shareApp } from './install';
+import { installApp, isAppleTouch, isInstalled, shareApp } from './install';
 import { Library, saveNotebookDialog } from './library';
 import { newNotebookFlow } from './newnotebook';
 import { PagesGrid } from './pagegrid';
@@ -452,7 +452,7 @@ export class App {
       // and the notebooks list to pick the one to open beside the first
       if (IS_PANE && (!doc || doc.id === splitHost()?.otherId('b'))) {
         doc = await saveNotebook(blankNotebook(`Notebook ${(await listNotebooks()).length + 1}`, store.page.bg));
-        window.setTimeout(() => void this.library.show(), 250);
+        window.setTimeout(() => this.paneStart(), 250);
       }
       if (doc) {
         store.loadDoc(doc);
@@ -1064,6 +1064,50 @@ export class App {
 
   // ---------------------------------------------------------------------------
   // Popovers
+
+  /** The second side of a split screen, new: open something in one tap, or just write (the card steps aside). */
+  private paneStart(): void {
+    const c = document.createElement('div');
+    c.className = 'pane-start';
+    c.innerHTML = `<div class="ps-card" role="dialog" aria-label="What goes on this side?">
+        <div class="ps-title">Write here freely, or open:</div>
+        <button class="ps-main" data-ps="open-pdf">${icon('pdf', 26)}<span><b>Open a PDF</b><small>for example the solutions</small></span></button>
+        <div class="ps-row">
+          <button data-ps="library">${icon('notebook', 20)}<span>My notebooks</span></button>
+          <button data-ps="open-pptx">${icon('slides', 20)}<span>PowerPoint</span></button>
+          <button data-ps="blank">${icon('pen', 20)}<span>Just write</span></button>
+        </div>
+        <div class="ps-hint">or simply start writing anywhere on this side</div>
+      </div>`;
+    this.root.appendChild(c);
+    const go = (act?: string) => {
+      off();
+      fadeOut(c, 160);
+      if (act && act !== 'blank') this.action(act);
+    };
+    // writing on this side (outside the card) puts the card away; the stroke is kept
+    const down = (e: PointerEvent) => !c.contains(e.target as Node) && go();
+    const off = () => window.removeEventListener('pointerdown', down, true);
+    window.addEventListener('pointerdown', down, true);
+    c.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('[data-ps]') as HTMLElement | null;
+      if (btn) go(btn.dataset.ps);
+    });
+  }
+
+  /** A PDF or PowerPoint opened as a notebook of its own (the one open stays in My notebooks; an empty one is used). */
+  private async openAsNotebook(f: File, pdf: boolean): Promise<void> {
+    const b = this.board;
+    await saveNow();
+    const name = f.name.replace(/\.\w+$/, '');
+    // a notebook with nothing written in it yet (a new one, the second side of a split screen) takes the file itself
+    const empty = store.doc.pages.length === 1 && !store.page.els.length && !!store.doc.id;
+    if (empty) store.setTitle(name);
+    else store.loadDoc(await saveNotebook(blankNotebook(name, store.page.bg)));
+    // its pages take the PDF's own shape (each PDF page is a whole page)
+    if (pdf) await this.withProgress('Opening PDF', (p) => importPdf(b, f, p, undefined, true));
+    else await this.openSlides(f);
+  }
 
   closePopover(): void {
     if (!this.popover) return;
@@ -1974,16 +2018,7 @@ export class App {
       case 'open-pdf':
       case 'open-pptx': {
         const pdf = act === 'open-pdf';
-        void pickFiles(pdf ? 'application/pdf,.pdf' : '.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation').then(async (files) => {
-          const f = files[0];
-          if (!f) return;
-          // Open it as its own notebook; the current one stays in My notebooks.
-          await saveNow();
-          store.loadDoc(await saveNotebook(blankNotebook(f.name.replace(/\.\w+$/, ''), store.page.bg)));
-          // its pages take the PDF's own shape (each PDF page is a whole page)
-          if (pdf) await this.withProgress('Opening PDF', (p) => importPdf(b, f, p, undefined, true));
-          else await this.openSlides(f);
-        });
+        void pickFiles(pdf ? 'application/pdf,.pdf' : '.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation').then((files) => files[0] && this.openAsNotebook(files[0], pdf));
         return;
       }
       case 'split':
@@ -2002,7 +2037,15 @@ export class App {
         if (RECORDING_ON || isRecording()) void toggleRecording(this.board, this.root);
         return;
       case 'open':
-        void openFile();
+        // iPads show every file here, so a PDF or a PowerPoint picked by mistake opens the way it should
+        void pickFiles(isAppleTouch() ? '' : '.teachly,.pnbackup,.json,application/json,application/octet-stream,.pdf,application/pdf,.pptx,.ppt').then(async (files) => {
+          const f = files[0];
+          if (!f) return;
+          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+          const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || String.fromCharCode(...head) === '%PDF';
+          if (isPdf || /\.pptx?$/i.test(f.name)) return this.openAsNotebook(f, isPdf);
+          return openFile(f);
+        });
         return;
       case 'backup':
         // Every notebook in one file (keep it safe: opening it later brings everything back, even after an uninstall).

@@ -17,6 +17,18 @@ const { check, finish } = require('./lib.cjs');
   await page.locator('.split-guide .sg-ok').click();
   await page.waitForTimeout(400);
   check('"Got it" closes it', (await page.locator('.split-guide').count()) === 0);
+  // the new second side offers a PDF, but writing there straight away is fine: the card steps aside, the line stays
+  const frame = page.frames().find((f) => f.url().includes('pane=b'));
+  await frame.waitForSelector('.pane-start', { timeout: 5000 });
+  const dim = await frame.evaluate(() => getComputedStyle(document.querySelector('.pane-start')).backgroundColor);
+  await page.evaluate(() => window.__teachly.store.setSettings({ penOnly: false }));
+  await page.mouse.move(760, 150);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(760 + i * 10, 150 + (i % 2) * 12);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const w = await frame.evaluate(() => [document.querySelectorAll('.pane-start').length, window.__teachly.store.page.els.length]);
+  check('writing on the new side straight away: the card goes and the line is kept', w[0] === 0 && w[1] === 1, JSON.stringify(w) + ' ' + dim);
   await page.locator('[data-split=close]').click();
   await page.waitForTimeout(500);
   await page.evaluate(() => window.teachly.action('split'));

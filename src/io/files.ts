@@ -368,7 +368,8 @@ export async function openFile(file?: File): Promise<void> {
     const { doc } = migrateDoc({ ...raw, pages: raw.pages.length ? raw.pages : [newPage()] });
     store.loadDoc({ version: 1, schema: doc.schema, title: doc.title || file.name.replace(/\.\w+$/, ''), pages: doc.pages, ...(doc.orient === 'portrait' ? { orient: 'portrait' as const } : {}), ...(doc.shape ? { shape: doc.shape } : {}) });
   } catch (e) {
-    alert(`Could not open file: ${(e as Error).message}`);
+    // (a PDF or PowerPoint never comes here: Open file sends those to PDF / PowerPoint)
+    alert(e instanceof SyntaxError ? 'This is not a Physica Notes file (.teachly), so it could not be opened. PDFs open from ☰ menu → PDF.' : `Could not open file: ${(e as Error).message}`);
   }
 }
 
