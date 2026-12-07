@@ -19,6 +19,8 @@ export interface SplitHost {
   /** The notebook open on the other side (one notebook is never open on both sides). */
   otherId(from: 'a' | 'b'): string | undefined;
   close(): void;
+  /** Do a menu action on the side in use, when that is the second side (true: done there). */
+  actOnSideInUse(name: string): boolean;
 }
 /** The split screen controller of the first side (reachable from both sides; null when there is no split). */
 export function splitHost(): SplitHost | null {
