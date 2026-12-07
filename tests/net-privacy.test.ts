@@ -44,7 +44,8 @@ describe('no outside websites', () => {
     const csp = /const CSP =\s*([\s\S]*?);\n(?:\/\*\*|function)/.exec(cfg)?.[1] ?? '';
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("connect-src 'self' data: blob:");
-    expect(csp).toContain("frame-src 'none'");
+    // frames: only Teachly's own page (the second side of a split screen), never another site
+    expect(csp).toContain("frame-src 'self'");
     expect(csp).not.toMatch(/https?:|\*/);
     expect(readFileSync('index.html', 'utf8')).toContain('name="referrer" content="no-referrer"');
   });

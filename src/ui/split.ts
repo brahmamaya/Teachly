@@ -8,6 +8,12 @@
 import { store, type ToolState } from '../store';
 import type { SplitHost } from '../pane';
 import { fadeOut, toast } from './panel';
+import { pickFiles } from '../io/files';
+
+declare const __BUILD__: string;
+/** The second side's address; the app's build is in it so no saved copy of an older app answers it. */
+const paneUrl = (fresh = false) => `${location.pathname}?pane=b&v=${encodeURIComponent(typeof __BUILD__ === 'string' ? __BUILD__ : 'dev')}${fresh ? `&t=${Date.now()}` : ''}`;
+const PDF_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6m-3 3 3 3 3-3"/></svg>';
 
 type Side = 'a' | 'b';
 interface PaneApp {
@@ -44,6 +50,7 @@ export class Split implements SplitHost {
   private saved = readSaved();
   private unsub: (() => void)[] = [];
   private lock = false;
+  private polling = false;
 
   constructor(
     private root: HTMLElement,
@@ -78,7 +85,9 @@ export class Split implements SplitHost {
     const el = document.createElement('div');
     el.className = 'split';
     el.innerHTML = `
-      <div class="split-pane"><iframe title="Second notebook" src="${location.pathname}?pane=b"></iframe></div>
+      <div class="split-pane"><div class="sp-wait" role="status"><i></i><span>Opening the second side…</span></div><iframe title="Second notebook" src="${paneUrl()}"></iframe></div>
+      <div class="split-tag" data-side="a"><button class="st-use"></button><button class="st-pdf" aria-label="Open a PDF on this side">${PDF_ICON}<span>PDF</span></button></div>
+      <div class="split-tag" data-side="b"><button class="st-use"></button><button class="st-pdf" aria-label="Open a PDF on this side">${PDF_ICON}<span>PDF</span></button></div>
       <div class="split-div" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Divider: drag to give a side more room; double-tap for half and half; arrow keys move it">
         <i class="sd-line"></i><i class="sd-arr sd-arr-a" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></i><i class="sd-grip"></i><i class="sd-arr sd-arr-b" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></i><b class="sd-tip" aria-hidden="true"></b>
       </div>
@@ -96,6 +105,7 @@ export class Split implements SplitHost {
     this.setRatio(this.saved.ratio);
     this.layout();
     this.setFocus('a');
+    this.tags();
     this.bindDivider(el.querySelector('.split-div') as HTMLElement);
     el.querySelector('.split-ctl')!.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-split]') as HTMLElement | null;
@@ -104,7 +114,19 @@ export class Split implements SplitHost {
       if (b?.dataset.split === 'help') this.guide();
     });
     window.addEventListener('resize', this.layout);
+    // each side's tag on top: tap it to use that side; PDF opens a PDF on that side (the file is picked here, by the
+    // tap itself, then handed to the side: a tablet lets only a real tap open its file picker)
+    el.querySelectorAll<HTMLElement>('.split-tag').forEach((t) =>
+      t.addEventListener('click', (e) => {
+        const side = t.dataset.side as Side;
+        this.setFocus(side);
+        if ((e.target as HTMLElement).closest('.st-pdf')) this.pickPdf(side);
+      }),
+    );
+    // touching the second side's place (even before it has started) makes it the side in use
+    el.querySelector('.split-pane')!.addEventListener('pointerdown', () => this.setFocus('b'), true);
     this.frame!.addEventListener('load', () => this.connect());
+    this.connect();
     this.save({ open: true });
     // the arrows by the handle peek out once, now (not again after each drag)
     el.classList.add('peek');
@@ -121,8 +143,8 @@ export class Split implements SplitHost {
       `<svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><rect x="1" y="1" width="62" height="38" rx="5" fill="#1b1c1f" stroke="rgba(255,255,255,.25)"/>${a}<rect x="30.5" y="1" width="3" height="38" fill="#3f3f46"/>${b}</svg>`;
     const steps: [string, string, string][] = [
       [box('<path d="M7 14h16M7 20h12M7 26h14" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"/>', '<path d="M38 14h18M38 20h10M38 26h15" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"/>'), 'Two notebooks side by side', 'For example the question paper on the left and the solution on the right. Each side has its own pages.'],
-      [box('', '<rect x="35" y="3" width="26" height="34" rx="3" fill="none" stroke="#14b8a6" stroke-width="2"/><circle cx="48" cy="20" r="4" fill="#5eead4"/>'), 'Tap a side to use it', 'The side you touched last has a teal frame. The toolbar below (undo, pages, +, ☰ menu) works for that side. Pens and colours are the same on both sides.'],
-      [box('', '<rect x="40" y="9" width="16" height="22" rx="2" fill="#f87171"/><path d="M44 17h8M44 21h8M44 25h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'), 'Open a PDF on a side', 'Tap the side first, then ☰ menu → PDF. Do the same on the other side for the second PDF.'],
+      [box('', '<rect x="35" y="3" width="26" height="34" rx="3" fill="none" stroke="#14b8a6" stroke-width="2"/><circle cx="48" cy="20" r="4" fill="#5eead4"/>'), 'Tap a side to use it', 'The side you touched last has a teal frame and its tag on top says "Using this side". The toolbar below (undo, pages, +, ☰ menu) works for that side. Pens and colours are the same on both sides.'],
+      [box('', '<rect x="40" y="9" width="16" height="22" rx="2" fill="#f87171"/><path d="M44 17h8M44 21h8M44 25h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'), 'Open a PDF on a side', 'Tap PDF on top of that side (or tap the side, then ☰ menu → PDF). Do the same on the other side for the second PDF.'],
       ['<svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><rect x="1" y="1" width="62" height="38" rx="5" fill="#1b1c1f" stroke="rgba(255,255,255,.25)"/><rect x="21" y="1" width="3" height="38" fill="#0d9488"/><rect x="20.5" y="13" width="4" height="14" rx="2" fill="#fff"/><path d="M30 20h12m-4-4 4 4-4 4M15 20H5m4-4-4 4 4 4" stroke="#5eead4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>', 'Drag the middle bar', 'Hold the white line in the middle and drag it to give a side more room. Double-tap it for half and half. ⇄ swaps the sides, ✕ closes split screen.'],
     ];
     const g = document.createElement('div');
@@ -197,20 +219,69 @@ export class Split implements SplitHost {
     this.root.classList.toggle('split-v', r.height > r.width * 1.05);
   };
 
+  /** Open a PDF on one side: the file is chosen here and opened there as that side's notebook. */
+  private pickPdf(side: Side): void {
+    const app = (side === 'a' ? window : this.frame?.contentWindow) as (Window & { teachly?: { openPdf?(f: File): void } }) | null;
+    if (side === 'b' && !this.b) return toast('The second side is still starting. Try again in a moment.');
+    void pickFiles('application/pdf,.pdf').then((f) => f[0] && app?.teachly?.openPdf?.(f[0]));
+  }
+
+  /** The second side has not started in time: say so on it, with the reason if known, and offer to try again. */
+  private failed(w: Window & { __teachlyBootError?: string }): void {
+    const pane = this.el?.querySelector('.split-pane');
+    if (!pane || this.b || pane.querySelector('.sp-fail')) return;
+    let why = '';
+    try {
+      why = w.__teachlyBootError ?? '';
+    } catch {
+      /* ignore */
+    }
+    const c = document.createElement('div');
+    c.className = 'sp-fail';
+    c.innerHTML = `<b>The second side did not start</b><small></small><div><button data-f="retry">Try again</button><button data-f="close">Close split</button></div>`;
+    c.querySelector('small')!.textContent = why ? `Reason: ${why}` : 'Check the internet once, then try again.';
+    c.addEventListener('click', (e) => {
+      const f = (e.target as HTMLElement).closest('[data-f]') as HTMLElement | null;
+      if (f?.dataset.f === 'close') return this.close();
+      if (f?.dataset.f !== 'retry' || !this.frame) return;
+      fadeOut(c, 160);
+      this.frame.src = paneUrl(true);
+      this.connect();
+    });
+    pane.appendChild(c);
+  }
+
   /** The second side has started: share the tools and settings both ways, and see when it is touched. */
   private connect(): void {
     const w = this.frame?.contentWindow as (Window & { __teachly?: PaneApp }) | null;
-    if (!w) return;
+    if (!w || this.b) return;
+    const started = performance.now();
     try {
       void w.document; // a copy opened from a file may not be allowed to reach its frame
     } catch {
       toast('Split screen needs the app opened from the web or installed');
       return this.close();
     }
+    if (this.polling) return;
+    this.polling = true;
     const ready = () => {
-      if (!this.frame || this.frame.contentWindow !== w) return;
-      if (!w.__teachly) return void window.setTimeout(ready, 60);
-      const b = w.__teachly;
+      if (!this.frame || this.frame.contentWindow !== w || this.b) return void (this.polling = false);
+      let app: PaneApp | undefined;
+      try {
+        app = w.__teachly;
+      } catch {
+        /* the frame is between pages */
+      }
+      if (!app) {
+        // still starting: wait (an old tablet can take a few seconds); after 12 s say so on that side
+        if (performance.now() - started > 12000) {
+          this.polling = false;
+          return this.failed(w);
+        }
+        return void window.setTimeout(ready, 80);
+      }
+      this.polling = false;
+      const b = app;
       this.b = b;
       this.lock = true;
       b.store.setSettings({ ...store.settings });
@@ -229,6 +300,7 @@ export class Split implements SplitHost {
       w.addEventListener('pointerdown', () => this.setFocus('b'), true);
       w.addEventListener('keydown', () => this.setFocus('b'), true);
       this.el?.classList.add('ready');
+      this.el?.querySelector('.sp-fail')?.remove();
     };
     ready();
   }
@@ -241,7 +313,19 @@ export class Split implements SplitHost {
     if (s === this.focus && this.root.dataset.splitFocus === s) return;
     this.focus = s;
     this.root.dataset.splitFocus = s;
+    this.tags();
     this.mirror();
+  }
+
+  /** The tag on top of each side says which side is in use. */
+  private tags(): void {
+    this.el?.querySelectorAll<HTMLElement>('.split-tag').forEach((t) => {
+      const on = t.dataset.side === this.focus;
+      t.classList.toggle('on', on);
+      const u = t.querySelector('.st-use')!;
+      u.textContent = on ? 'Using this side' : 'Tap to use this side';
+      u.setAttribute('aria-pressed', String(on));
+    });
   }
 
   /** The page number and undo / redo of the side in use, on the one toolbar. */

@@ -1095,9 +1095,20 @@ export class App {
     });
   }
 
+  /** A PDF chosen on the split screen's side tag (ui/split.ts), opened here as this side's notebook. */
+  openPdf(f: File): void {
+    this.closePopover();
+    // the file was picked on the other side: made this side's own file (no copy of its bytes), as files from another
+    // window are not taken as files here
+    void this.openAsNotebook(new File([f], f.name, { type: f.type || 'application/pdf' }), true);
+  }
+
   /** A PDF or PowerPoint opened as a notebook of its own (the one open stays in My notebooks; an empty one is used). */
   private async openAsNotebook(f: File, pdf: boolean): Promise<void> {
     const b = this.board;
+    // the second side's "what goes here" card is no longer needed
+    const ps = this.root.querySelector('.pane-start') as HTMLElement | null;
+    if (ps) fadeOut(ps, 160);
     await saveNow();
     const name = f.name.replace(/\.\w+$/, '');
     // a notebook with nothing written in it yet (a new one, the second side of a split screen) takes the file itself
