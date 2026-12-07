@@ -72,6 +72,17 @@ const { check, finish } = require('./lib.cjs');
   check('the line on the second side is as long as it was drawn (no jump by the frame\'s place)', after.span > 60 && after.span < 600, `${after.span}`);
   check('writing on the second side adds the stroke there only, in the colour just chosen', after.b === nB0 + 1 && after.a === nA0 && after.col === '#0000ff', JSON.stringify(after));
   check('the second side is the side in use', after.focus === 'b');
+  // the eraser's "slide to clear" clears the page of the side in use (here the second side), not the first side
+  await page.locator('.toolbars [data-tool=eraser]').first().click();
+  await page.waitForTimeout(150);
+  if (!(await page.locator('[data-sclear]').count())) await page.locator('.toolbars [data-tool=eraser]').first().click();
+  await page.waitForSelector('[data-sclear]', { timeout: 3000 });
+  await page.evaluate(() => { const r = document.querySelector('[data-sclear]'); r.value = '100'; r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForTimeout(300);
+  const cl = await page.evaluate(() => [window.__teachly.store.page.els.length, document.querySelector('.split iframe').contentWindow.__teachly.store.page.els.filter((e) => !e.locked).length]);
+  check('slide to clear clears the second side\'s page only', cl[0] === nA0 && cl[1] === 0, JSON.stringify(cl));
+  await frame.evaluate(() => window.__teachly.store.undo());
+  await page.evaluate(() => window.__teachly.store.setTool({ tool: 'pen' }));
   // a second page on B, shown by the toolbar's label
   await frame.evaluate(() => window.__teachly.store.addPage?.());
   await page.waitForTimeout(200);

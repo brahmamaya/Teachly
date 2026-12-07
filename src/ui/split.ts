@@ -73,6 +73,14 @@ export class Split implements SplitHost {
     return from === 'b' ? store.doc.id : this.b?.store.doc.id;
   }
 
+  /** A button of the first side's own panels (the eraser's "slide to clear") acts on the side in use. */
+  actOnSideInUse(name: string): boolean {
+    if (this.focus !== 'b' || !this.b) return false;
+    (this.frame?.contentWindow as (Window & { teachly?: { action(a: string): void } }) | null)?.teachly?.action(name);
+    requestAnimationFrame(() => this.mirror());
+    return true;
+  }
+
   toggle(): void {
     if (this.el) this.close();
     else this.open();

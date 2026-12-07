@@ -1332,6 +1332,8 @@ export class App {
           if (el.dataset.sclear === undefined) return;
           if (Number(el.value) >= 92) {
             this.closePopover();
+            // split screen: the page cleared is the one on the side in use
+            if (!IS_PANE && splitHost()?.actOnSideInUse('clear')) return;
             this.action('clear');
           } else el.value = '0';
         };
