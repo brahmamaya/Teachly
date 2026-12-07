@@ -12093,3 +12093,59 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
 .text-sizebar button:active { background: #ccfbf1; color: #064e47; transform: scale(0.92); }
 .text-sizebar b { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .text-sizebar { animation: none; } }
+
+/* ---------- Pages panel, cleaner (owner, 2026-12-07): every card the same size and lined up (the open one no longer
+   stands bigger and gets cut at the edge), room for the teal ring, soft fades where the list scrolls under the header
+   and the buttons, a gentle settle on a card, and a line saying which page the buttons act on. ---------- */
+#app .pages-list .page-thumb:not(.on) { scale: none; }
+#app .pages-panel .pages-list {
+  gap: 0.85em;
+  padding: 0.55em 0.45em 0.7em;
+  margin: 0 -0.2em;
+  scroll-padding: 0.6em;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 16px), transparent);
+}
+#app .pages-panel .page-thumb { background: #fff; }
+#app .pages-panel .page-thumb img { border-radius: inherit; }
+#app .pages-panel .page-thumb.on {
+  box-shadow: 0 0 0 2.5px #14b8a6, 0 0 0 6px rgba(20, 184, 166, 0.18), 0 8px 20px rgba(13, 148, 136, 0.28);
+}
+@media (hover: hover) {
+  #app .pages-panel .page-thumb:not(.on):hover { box-shadow: 0 0 0 1.5px rgba(20, 184, 166, 0.55), 0 6px 16px rgba(0, 0, 0, 0.18); }
+}
+#app .pages-panel .page-thumb span {
+  top: auto;
+  bottom: 0.5em;
+  left: 0.5em;
+  padding: 0.18em 0.6em;
+  font-size: 0.78em;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+/* the header: title, page count, close in a soft round button */
+#app .pages-panel .pages-head { gap: 0.6em; padding: 0 0.1em 0.15em; }
+#app .pages-panel .pages-head b { flex: none; }
+#app .pages-panel .pages-head span { margin-right: auto; }
+#app .pages-panel .pages-head [data-pg='close'] { border-radius: 50%; background: rgba(127, 127, 127, 0.12); width: 2.1em; height: 2.1em; }
+#app .pages-panel .pages-head [data-pg='close']:active { scale: 0.9; }
+/* which page the buttons act on */
+#app .pages-panel .pages-cur {
+  text-align: center;
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.6;
+  margin-bottom: -0.3em;
+}
+#app .pages-panel .pages-cur b { color: #0d9488; opacity: 1; }
+#app[data-board='dark'] .pages-panel .pages-cur b { color: #5eead4; }
+#app .pages-panel .pages-actions button { transition: opacity 0.15s ease; }
+#app .pages-panel .pages-actions button .icon { transition: transform 0.12s ease; }
+#app .pages-panel .pages-actions button:disabled { opacity: 0.38; }
+#app .pages-panel [data-pg='add'] { transition: transform 0.12s ease, box-shadow 0.2s ease; }
+#app .pages-panel [data-pg='add']:active { transform: scale(0.97); box-shadow: 0 3px 8px rgba(13, 148, 136, 0.3); }
+.lite #app .pages-panel .pages-list, #app.lite .pages-panel .pages-list { -webkit-mask-image: none; mask-image: none; }
+.lite #app .pages-panel .page-thumb span { backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (max-height: 560px) { #app .pages-panel .pages-cur { display: none; } }
