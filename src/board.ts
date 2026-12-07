@@ -643,6 +643,11 @@ export class Board {
     // newest sample is the event itself, so its gap is the frame's offset (0 everywhere else).
     const last = all[all.length - 1];
     const ox = last ? e.clientX - last.clientX : 0, oy = last ? e.clientY - last.clientY : 0;
+    // The same for their times: inside a frame a tablet's browser may count the extra samples' times from another
+    // start (or give none), and the check below then threw most samples away (the second side's writing came out as
+    // straight bits with corners). Measured from the event's own time, they line up everywhere.
+    const ot = last ? e.timeStamp - last.timeStamp : 0;
+    const at = (c: PointerEvent) => c.timeStamp + ot;
     const conv = (ev: PointerEvent): [number, number, number] => {
       const [x, y] = this.toWorld(ev.clientX + ox - r.left, ev.clientY + oy - r.top);
       return [x, y, this.pressure(ev)];
@@ -653,9 +658,9 @@ export class Board {
     // the next move again, and the line then stepped back and forward (a notch, a straight bit, a corner).
     if (e.type === 'pointerdown') this.sampleT.delete(e.pointerId);
     const since = this.sampleT.get(e.pointerId) ?? -Infinity;
-    const co = all.filter((c) => c.timeStamp > since);
+    const co = all.filter((c) => at(c) > since);
     const fresh = co.length > 0 || all.length === 0 && e.timeStamp > since;
-    this.sampleT.set(e.pointerId, Math.max(since, e.timeStamp, ...co.map((c) => c.timeStamp)));
+    this.sampleT.set(e.pointerId, Math.max(since, e.timeStamp, ...co.map(at)));
     if (e.type === 'pointerup' || e.type === 'pointercancel') this.sampleT.delete(e.pointerId);
     return {
       id: e.pointerId,
