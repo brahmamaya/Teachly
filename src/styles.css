@@ -12420,12 +12420,12 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app.split-v .split-div .sd-arr-b { --t: 0 28px; }
 #app.split-drag .split-div .sd-arr { translate: var(--t); }
 /* once, when split screen opens: the arrows peek out to show the handle can be pulled */
-#app .split.ready .split-div .sd-arr { animation: sd-peek 1.5s ease 0.5s 1 both; }
+#app .split.ready.peek .split-div .sd-arr { animation: sd-peek 1.5s ease 0.5s 1 both; }
 @keyframes sd-peek {
   0%, 100% { opacity: 0; scale: 0.6; }
   30%, 70% { opacity: 1; scale: 1; translate: var(--t); }
 }
-#app.split-drag .split.ready .split-div .sd-arr { animation: none; }
+#app.split-drag .split.ready.peek .split-div .sd-arr { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   #app .split-div .sd-arr { animation: none !important; }
 }
