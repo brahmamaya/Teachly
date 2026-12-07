@@ -5,6 +5,16 @@ import { migrateDoc, SCHEMA } from './migrate';
 import { imagesReady, pageRegion, renderRegion } from '../renderer';
 import { PAGE } from '../page';
 import { newPage, pageRect } from '../store';
+import { IS_PANE, paneKey } from '../pane';
+
+/** A split screen is open (or comes back on start). */
+const readSplitOpen = (): boolean => {
+  try {
+    return JSON.parse(localStorage.getItem('teachly.split') ?? 'null')?.open === true;
+  } catch {
+    return false;
+  }
+};
 import type { Doc, ImageEl, Page } from '../types';
 
 // On-device notebook library (IndexedDB). Unlimited notebooks, each saved
@@ -37,7 +47,8 @@ export interface Folder {
 }
 
 const INDEX = 'library';
-const LAST = 'teachly.lastNotebook';
+// (the second side of a split screen remembers its own last notebook)
+const LAST = paneKey('teachly.lastNotebook');
 const FOLDERS = 'folders';
 /** Original PDF files kept for exports: key → ids of the notebooks using it. */
 const SRCREFS = 'srcrefs';
@@ -279,8 +290,15 @@ export async function loadLastNotebook(): Promise<Doc | null> {
       await put([], ['current']);
       return doc;
     }
-    const list = await listNotebooks();
-    return list.length ? loadNotebook(list[0].id) : null;
+    // the latest notebook, but not the one the other side of a split screen keeps open
+    let other: string | null = null;
+    try {
+      other = localStorage.getItem(IS_PANE ? 'teachly.lastNotebook' : 'teachly.lastNotebook.b');
+    } catch {
+      /* ignore */
+    }
+    const m = (await listNotebooks()).find((x) => !(other && x.id === other && (IS_PANE || readSplitOpen())));
+    return m ? loadNotebook(m.id) : null;
   } catch {
     return null;
   }

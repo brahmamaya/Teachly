@@ -1,3 +1,4 @@
+import { IS_PANE, splitHost } from '../pane';
 import {
   blankNotebook,
   createFolder,
@@ -548,6 +549,8 @@ export class Library {
         return toast('New notebook');
       }
       case 'open': {
+        // split screen: one notebook is never open on both sides (two copies would save over each other)
+        if (id !== store.doc.id && id === splitHost()?.otherId(IS_PANE ? 'b' : 'a')) return toast('This notebook is open on the other side');
         if (id !== store.doc.id) {
           const doc = await loadNotebook(id);
           if (!doc) return toast('Could not open this notebook');

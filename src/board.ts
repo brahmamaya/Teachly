@@ -637,14 +637,18 @@ export class Board {
 
   private makePtr(e: PointerEvent): Ptr {
     const r = this.rect;
+    const all = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    const pr = typeof e.getPredictedEvents === 'function' ? e.getPredictedEvents() : [];
+    // Inside a frame (the second side of a split screen) Chrome gives the extra samples in whole-window places: the
+    // newest sample is the event itself, so its gap is the frame's offset (0 everywhere else).
+    const last = all[all.length - 1];
+    const ox = last ? e.clientX - last.clientX : 0, oy = last ? e.clientY - last.clientY : 0;
     const conv = (ev: PointerEvent): [number, number, number] => {
-      const [x, y] = this.toWorld(ev.clientX - r.left, ev.clientY - r.top);
+      const [x, y] = this.toWorld(ev.clientX + ox - r.left, ev.clientY + oy - r.top);
       return [x, y, this.pressure(ev)];
     };
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
     const [x, y] = this.toWorld(sx, sy);
-    const all = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
-    const pr = typeof e.getPredictedEvents === 'function' ? e.getPredictedEvents() : [];
     // Each pen / touch sample is used once and in order: iPad Safari sometimes hands the same (older) samples to
     // the next move again, and the line then stepped back and forward (a notch, a straight bit, a corner).
     if (e.type === 'pointerdown') this.sampleT.delete(e.pointerId);
@@ -718,7 +722,8 @@ export class Board {
     el.addEventListener('pointerdown', (e) => this.onDown(e));
     // pointerrawupdate delivers pen samples as soon as they arrive instead of
     // once per frame, which takes a few milliseconds off the ink latency.
-    const raw = 'onpointerrawupdate' in window;
+    // (not inside a frame, the second side of a split screen: Chrome gives raw samples there in whole-window places)
+    const raw = 'onpointerrawupdate' in window && window === window.top;
     el.addEventListener('pointermove', (e) => {
       if (raw && this.routed.has(e.pointerId)) return;
       this.onMove(e);

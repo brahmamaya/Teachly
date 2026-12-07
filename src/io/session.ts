@@ -1,11 +1,12 @@
 import type { Board } from '../board';
 import { store, type ToolState } from '../store';
+import { paneKey } from '../pane';
 
 // Resume exactly where the lesson stopped — after a power cut, closing the
 // app, or days later: same notebook, same page, same place on the board,
 // same pen and colours.
 
-const KEY = 'teachly.session';
+const KEY = paneKey('teachly.session'); // (the second side of a split screen keeps its own place)
 
 interface Session {
   nb: string;

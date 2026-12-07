@@ -14,7 +14,9 @@ export function fastInkStart(cx: number, cy: number, width: number, color: strin
   const b = bridge();
   if (!b?.inkStart || store.settings.fastInk === false || !/^#[0-9a-f]{6}$/i.test(color)) return false;
   const d = devicePixelRatio || 1;
-  b.inkStart(cx * d, cy * d, Math.max(1, width * d), color);
+  // the second side of a split screen is a frame: Android needs the place on the whole screen
+  const [fx, fy] = frameAt();
+  b.inkStart((cx + fx) * d, (cy + fy) * d, Math.max(1, width * d), color);
   return true;
 }
 
@@ -23,9 +25,20 @@ export function fastInkEnd(cx: number, cy: number, now = false): void {
   const b = bridge();
   if (!b?.inkEnd) return;
   const d = devicePixelRatio || 1;
-  const go = () => b.inkEnd!(cx * d, cy * d);
+  const [fx, fy] = frameAt();
+  const go = () => b.inkEnd!((cx + fx) * d, (cy + fy) * d);
   if (now) go();
   else requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 60)));
+}
+
+/** Where this window's frame sits on the screen (0, 0 for the app itself). */
+function frameAt(): [number, number] {
+  try {
+    const r = window.frameElement?.getBoundingClientRect();
+    return r ? [r.left, r.top] : [0, 0];
+  } catch {
+    return [0, 0];
+  }
 }
 
 /** Settings switch changed. */
