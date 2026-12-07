@@ -21,6 +21,10 @@ if (/Android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height
 
 // The second side of a split screen (ui/split.ts): no opening screen, and the first side's toolbar drives it.
 if (IS_PANE) {
+  // a reason the first side can show if this side fails to start (ui/split.ts)
+  const note = (m: unknown) => ((window as unknown as { __teachlyBootError?: string }).__teachlyBootError ??= String(m).slice(0, 160));
+  window.addEventListener('error', (e) => note(e.message));
+  window.addEventListener('unhandledrejection', (e) => note((e.reason as Error)?.message ?? e.reason));
   document.documentElement.classList.add('pane');
   document.getElementById('splash')?.remove();
 }
