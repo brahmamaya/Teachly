@@ -74,6 +74,8 @@ export interface Settings {
   tableTheme?: string;
   /** The first-open welcome has been shown (or skipped). */
   welcomeDone?: boolean;
+  /** The split screen guide card was seen. */
+  splitGuideDone?: boolean;
 }
 
 /**

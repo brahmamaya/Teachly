@@ -7,7 +7,7 @@
 // a half or two thirds when close to one. Double-tap the divider for half and half.
 import { store, type ToolState } from '../store';
 import type { SplitHost } from '../pane';
-import { toast } from './panel';
+import { fadeOut, toast } from './panel';
 
 type Side = 'a' | 'b';
 interface PaneApp {
@@ -84,6 +84,7 @@ export class Split implements SplitHost {
       </div>
       <div class="split-ctl" role="group" aria-label="Split screen">
         <button data-split="swap" title="Swap the sides" aria-label="Swap the sides"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5"/></svg></button>
+        <button data-split="help" title="How split screen works" aria-label="How split screen works"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.6-3 4.4"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg></button>
         <button data-split="close" title="Close the second side" aria-label="Close split screen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>`;
     // under the toolbars (one toolbar for both sides), above the first side's board
@@ -100,10 +101,47 @@ export class Split implements SplitHost {
       const b = (e.target as HTMLElement).closest('[data-split]') as HTMLElement | null;
       if (b?.dataset.split === 'close') this.close();
       if (b?.dataset.split === 'swap') this.swap();
+      if (b?.dataset.split === 'help') this.guide();
     });
     window.addEventListener('resize', this.layout);
     this.frame!.addEventListener('load', () => this.connect());
     this.save({ open: true });
+    // the first time: a short card on how it works (not during automated browser checks, unless they ask for it)
+    const auto = !navigator.webdriver || (window as unknown as { __teachlySplitGuide?: boolean }).__teachlySplitGuide;
+    if (!store.settings.splitGuideDone && auto) window.setTimeout(() => this.el && this.guide(), 350);
+  }
+
+  /** How split screen works, in four small pictures (shown once by itself; the ? button on the divider shows it again). */
+  guide(): void {
+    if (this.root.querySelector('.split-guide')) return;
+    const box = (a: string, b: string) =>
+      `<svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><rect x="1" y="1" width="62" height="38" rx="5" fill="#1b1c1f" stroke="rgba(255,255,255,.25)"/>${a}<rect x="30.5" y="1" width="3" height="38" fill="#3f3f46"/>${b}</svg>`;
+    const steps: [string, string, string][] = [
+      [box('<path d="M7 14h16M7 20h12M7 26h14" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"/>', '<path d="M38 14h18M38 20h10M38 26h15" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"/>'), 'Two notebooks side by side', 'For example the question paper on the left and the solution on the right. Each side has its own pages.'],
+      [box('', '<rect x="35" y="3" width="26" height="34" rx="3" fill="none" stroke="#14b8a6" stroke-width="2"/><circle cx="48" cy="20" r="4" fill="#5eead4"/>'), 'Tap a side to use it', 'The side you touched last has a teal frame. The toolbar below (undo, pages, +, ☰ menu) works for that side. Pens and colours are the same on both sides.'],
+      [box('', '<rect x="40" y="9" width="16" height="22" rx="2" fill="#f87171"/><path d="M44 17h8M44 21h8M44 25h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'), 'Open a PDF on a side', 'Tap the side first, then ☰ menu → PDF. Do the same on the other side for the second PDF.'],
+      ['<svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true"><rect x="1" y="1" width="62" height="38" rx="5" fill="#1b1c1f" stroke="rgba(255,255,255,.25)"/><rect x="21" y="1" width="3" height="38" fill="#0d9488"/><rect x="20.5" y="13" width="4" height="14" rx="2" fill="#fff"/><path d="M30 20h12m-4-4 4 4-4 4M15 20H5m4-4-4 4 4 4" stroke="#5eead4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>', 'Drag the middle bar', 'Hold the white line in the middle and drag it to give a side more room. Double-tap it for half and half. ⇄ swaps the sides, ✕ closes split screen.'],
+    ];
+    const g = document.createElement('div');
+    g.className = 'split-guide';
+    g.setAttribute('role', 'dialog');
+    g.setAttribute('aria-modal', 'true');
+    g.setAttribute('aria-label', 'How split screen works');
+    g.innerHTML = `<div class="sg-card">
+        <div class="sg-title">Split screen</div>
+        <ol>${steps.map(([pic, h, t], i) => `<li style="--i:${i}"><span class="sg-pic">${pic}</span><span><b>${i + 1}. ${h}</b><small>${t}</small></span></li>`).join('')}</ol>
+        <button class="sg-ok">Got it</button>
+      </div>`;
+    this.root.appendChild(g);
+    const done = () => {
+      store.setSettings({ splitGuideDone: true });
+      window.removeEventListener('keydown', key, true);
+      fadeOut(g, 180);
+    };
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && done();
+    window.addEventListener('keydown', key, true);
+    g.addEventListener('click', (e) => (e.target === g || (e.target as HTMLElement).closest('.sg-ok')) && done());
+    (g.querySelector('.sg-ok') as HTMLElement).focus();
   }
 
   /** Close the second side (its notebook is saved first). */

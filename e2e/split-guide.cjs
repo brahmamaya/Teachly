@@ -1,0 +1,36 @@
+// Split screen guide (owner, 2026-12-07: "pehli baar wala guide bana do"): the first time split screen opens, a card
+// explains it in four steps; "Got it" closes it for good; the ? on the divider shows it again.
+const { chromium } = require('playwright');
+const { check, finish } = require('./lib.cjs');
+(async () => {
+  const b = await chromium.launch();
+  const page = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.addInitScript(() => (window.__teachlySplitGuide = true));
+  await page.goto(process.env.URL || 'http://localhost:5173/');
+  await page.waitForTimeout(1700);
+  await page.evaluate(() => window.teachly.action('split'));
+  await page.waitForSelector('.split-guide', { timeout: 5000 });
+  const n = await page.locator('.split-guide li').count();
+  check('the first time, the guide card shows four steps', n === 4, String(n));
+  await page.locator('.split-guide .sg-ok').click();
+  await page.waitForTimeout(400);
+  check('"Got it" closes it', (await page.locator('.split-guide').count()) === 0);
+  await page.locator('[data-split=close]').click();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.teachly.action('split'));
+  await page.waitForTimeout(900);
+  check('it is not shown again the next time', (await page.locator('.split-guide').count()) === 0);
+  await page.locator('[data-split=help]').click();
+  await page.waitForTimeout(400);
+  check('the ? on the divider shows it again', (await page.locator('.split-guide').count()) === 1);
+  await page.screenshot({ path: process.env.SHOT || '/dev/null' }).catch(() => {});
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  check('Escape closes it', (await page.locator('.split-guide').count()) === 0);
+  await page.evaluate(() => localStorage.removeItem('teachly.split'));
+  check('no page errors', errs.length === 0, errs.join(' | '));
+  await b.close();
+  finish();
+})();

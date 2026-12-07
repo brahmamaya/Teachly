@@ -12240,9 +12240,9 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.08);
   transition: opacity 0.15s ease;
 }
-#app:not(.split-v) .split-ctl { flex-direction: column; left: calc(var(--p, var(--sa)) * 100%); top: calc(50% - 128px); translate: -50% 0; }
+#app:not(.split-v) .split-ctl { flex-direction: column; left: calc(var(--p, var(--sa)) * 100%); top: calc(50% - 170px); translate: -50% 0; }
 #app.split-swap:not(.split-v) .split-ctl { left: calc((1 - var(--sa)) * 100%); }
-#app.split-v .split-ctl { top: calc(var(--sa) * 100%); left: calc(50% - 128px); translate: 0 -50%; }
+#app.split-v .split-ctl { top: calc(var(--sa) * 100%); left: calc(50% - 170px); translate: 0 -50%; }
 #app.split-swap.split-v .split-ctl { top: calc((1 - var(--sa)) * 100%); }
 #app.split-drag .split-ctl { opacity: 0; pointer-events: none; }
 #app .split-ctl button {
@@ -12266,3 +12266,50 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
 /* inside the second side: the first side's toolbar drives it, so its own bar is kept but not seen */
 html.pane #app .toolbar, html.pane #app .hexdock { opacity: 0 !important; pointer-events: none !important; }
 html.pane #app .corner, html.pane .quickbar { display: none !important; }
+/* split screen: the first-time guide card */
+#app .split-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+  animation: fade-in 0.2s ease both;
+}
+#app .split-guide.leaving { opacity: 0; transition: opacity 0.18s ease; }
+#app .split-guide .sg-card {
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px 20px 18px;
+  border-radius: 22px;
+  background: #0d0d0f;
+  color: #f4f4f5;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  animation: box-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+#app .split-guide .sg-title { font: 800 19px/1.2 system-ui, sans-serif; color: #5eead4; margin-bottom: 12px; }
+#app .split-guide ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+#app .split-guide li { display: flex; gap: 14px; align-items: flex-start; animation: soft-in 0.3s ease both; animation-delay: calc(0.08s + var(--i) * 0.06s); }
+#app .split-guide .sg-pic { flex: none; line-height: 0; }
+#app .split-guide li b { display: block; font: 700 14.5px/1.3 system-ui, sans-serif; margin-bottom: 2px; }
+#app .split-guide li small { display: block; font: 500 13px/1.45 system-ui, sans-serif; color: rgba(255, 255, 255, 0.72); }
+#app .split-guide .sg-ok {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #14b8a6;
+  color: #042f2e;
+  font: 800 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: scale 0.12s ease, background 0.15s ease;
+}
+#app .split-guide .sg-ok:active { scale: 0.97; background: #2dd4bf; }
+@media (prefers-reduced-motion: reduce) {
+  #app .split-guide, #app .split-guide .sg-card, #app .split-guide li { animation: none; }
+}
+.lite #app .split-guide li { animation: none; }
