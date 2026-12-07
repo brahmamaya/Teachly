@@ -106,6 +106,9 @@ export class Split implements SplitHost {
     window.addEventListener('resize', this.layout);
     this.frame!.addEventListener('load', () => this.connect());
     this.save({ open: true });
+    // the arrows by the handle peek out once, now (not again after each drag)
+    el.classList.add('peek');
+    window.setTimeout(() => el.classList.remove('peek'), 2600);
     // the first time: a short card on how it works (not during automated browser checks, unless they ask for it)
     const auto = !navigator.webdriver || (window as unknown as { __teachlySplitGuide?: boolean }).__teachlySplitGuide;
     if (!store.settings.splitGuideDone && auto) window.setTimeout(() => this.el && this.guide(), 350);
