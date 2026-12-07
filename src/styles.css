@@ -12218,21 +12218,21 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
   position: absolute;
   z-index: 4;
   display: flex;
-  gap: 6px;
-  padding: 5px;
+  gap: 4px;
+  padding: 4px;
   border-radius: 99px;
-  background: rgba(13, 13, 15, 0.9);
+  background: rgba(13, 13, 15, 0.82);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.08);
   transition: opacity 0.15s ease;
 }
-#app:not(.split-v) .split-ctl { flex-direction: column; left: calc(var(--p, var(--sa)) * 100%); top: calc(50% - 170px); translate: -50% 0; }
+#app:not(.split-v) .split-ctl { flex-direction: column; left: calc(var(--p, var(--sa)) * 100%); top: calc(50% - 138px); translate: -50% 0; }
 #app.split-swap:not(.split-v) .split-ctl { left: calc((1 - var(--sa)) * 100%); }
-#app.split-v .split-ctl { top: calc(var(--sa) * 100%); left: calc(50% - 170px); translate: 0 -50%; }
+#app.split-v .split-ctl { top: calc(var(--sa) * 100%); left: calc(50% - 138px); translate: 0 -50%; }
 #app.split-swap.split-v .split-ctl { top: calc((1 - var(--sa)) * 100%); }
 #app.split-drag .split-ctl { opacity: 0; pointer-events: none; }
 #app .split-ctl button {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: 50%;
   display: grid;
@@ -12444,30 +12444,30 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .split-pane .sp-fail button { padding: 10px 16px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.12); transition: scale 0.12s ease; }
 #app .split-pane .sp-fail [data-f='retry'] { background: #0d9488; }
 #app .split-pane .sp-fail button:active { scale: 0.94; }
-/* the tag on top of each side: which side is in use; tap it to use that side; PDF opens a PDF there */
+/* a small see-through dot on top of each side: filled on the side in use; tap it to use that side. The side in use
+   also shows a small PDF button by its dot (opens a PDF on that side) */
 #app .split-tag {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 3; translate: -50% 0;
-  display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px;
-  background: rgba(24, 24, 27, 0.72); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 3; translate: -50% 0;
+  display: flex; align-items: center; gap: 0; padding: 2px; border-radius: 999px;
+  background: rgba(24, 24, 27, 0.22); transition: background-color 0.2s ease;
 }
 #app:not(.split-v) .split-tag[data-side='a'] { left: calc((var(--a0) + var(--sa) / 2) * 100%); }
 #app:not(.split-v) .split-tag[data-side='b'] { left: calc((var(--b0) + (1 - var(--sa)) / 2) * 100%); }
 #app.split-v .split-tag { left: 50%; }
-#app.split-v .split-tag[data-side='a'] { top: calc(var(--a0) * 100% + 8px); }
-#app.split-v .split-tag[data-side='b'] { top: calc(var(--b0) * 100% + 8px); }
+#app.split-v .split-tag[data-side='a'] { top: calc(var(--a0) * 100% + 6px); }
+#app.split-v .split-tag[data-side='b'] { top: calc(var(--b0) * 100% + 6px); }
 #app .split-tag button {
-  display: flex; align-items: center; gap: 5px; padding: 6px 11px; border: 0; border-radius: 999px; font: inherit; font-size: 12.5px;
-  font-weight: 600; white-space: nowrap; color: rgba(255, 255, 255, 0.8); background: transparent; transition: scale 0.12s ease, background-color 0.2s ease;
+  width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  color: rgba(255, 255, 255, 0.85); background: transparent; transition: scale 0.12s ease, background-color 0.2s ease;
 }
-#app .split-tag button:active { scale: 0.93; }
-#app .split-tag .st-pdf { color: #fecaca; background: rgba(248, 113, 113, 0.16); }
-#app .split-tag.on { background: rgba(13, 148, 136, 0.9); box-shadow: 0 4px 14px rgba(13, 148, 136, 0.4); }
-#app .split-tag.on .st-use { color: #fff; }
-#app .split-tag.on .st-use::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
-#app .split-tag.on .st-pdf { color: #fff; background: rgba(255, 255, 255, 0.2); }
+#app .split-tag button:active { scale: 0.88; }
+#app .split-tag .st-use::before {
+  content: ''; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); transition: background-color 0.2s ease, border-color 0.2s ease, scale 0.2s ease;
+}
+#app .split-tag.on .st-use::before { background: #14b8a6; border-color: #fff; scale: 1.15; }
+#app .split-tag .st-pdf { display: none; }
+#app .split-tag.on .st-pdf { display: grid; animation: fade-in 0.2s ease both; }
+#app .split-tag.on { background: rgba(13, 148, 136, 0.35); }
 #app.split-drag .split-tag { opacity: 0; pointer-events: none; }
-html.lite #app .split-tag { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(24, 24, 27, 0.92); }
-html.lite #app .split-tag.on { background: #0d9488; }
 @media (prefers-reduced-motion: reduce) { #app .split-pane .sp-wait i { animation-duration: 3s; } #app .split-pane .sp-fail { animation: none; } }
