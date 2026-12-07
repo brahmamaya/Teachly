@@ -102,6 +102,7 @@ export class PagesPanel {
     el.innerHTML = `
       <header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>
       <div class="pages-list ${big ? 'windowed' : ''}">${big ? '<i class="pv-pad top"></i><div class="pv-items"></div><i class="pv-pad bottom"></i>' : pages.map((_p, k) => thumb(k)).join('')}</div>
+      <div class="pages-cur" aria-live="polite">Page <b>${i + 1}</b> of ${pages.length}</div>
       <div class="pages-actions">
         <button data-pg="up" ${i === 0 ? 'disabled' : ''}>${icon('up', 20)}<span>Up</span></button>
         <button data-pg="down" ${i === pages.length - 1 ? 'disabled' : ''}>${icon('down', 20)}<span>Down</span></button>
@@ -116,7 +117,12 @@ export class PagesPanel {
     this.stopThumbs?.();
     this.stopThumbs = lazyThumbs(newList, '.page-thumb', (c) => store.doc.pages[Number(c.dataset.i)]);
     // Keep the open page in view.
-    (newList.querySelector('.page-thumb.on') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+    // Keep the open page fully in view (with its ring): if any part is hidden, bring it to the middle.
+    const on = newList.querySelector('.page-thumb.on') as HTMLElement | null;
+    if (on) {
+      const r = on.getBoundingClientRect(), l = newList.getBoundingClientRect();
+      if (r.top < l.top + 8 || r.bottom > l.bottom - 8) on.scrollIntoView({ block: 'center' });
+    }
   }
 
   /** Height of one page in the list plus the gap (measured once a page is shown). */
