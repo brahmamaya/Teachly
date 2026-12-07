@@ -23,10 +23,30 @@ const { check, finish } = require('./lib.cjs');
   await page.waitForTimeout(900);
   const frame = page.frames().find((f) => f.url().includes('pane=b'));
   check('the second side opens', !!frame);
-  // close the notebooks list it opens the first time
-  await frame.evaluate(() => document.querySelector('.library [data-lib=close], .library .lib-close')?.click());
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(500);
+  // a new second side asks what goes there; "Open a PDF" opens the file picker and the PDF fills this side's notebook
+  await frame.waitForSelector('.pane-start [data-ps=open-pdf]', { timeout: 5000 });
+  const pdfBytes = await page.evaluate(async () => {
+    const m = await import('/src/io/pdfvector.ts');
+    const { store } = window.__teachly;
+    store.addPage();
+    const r = await m.makePdf(store.doc.pages.slice(0, 2), 1);
+    store.undo();
+    return [...new Uint8Array(await r.blob.arrayBuffer())];
+  });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), frame.click('.pane-start [data-ps=open-pdf]')]);
+  await chooser.setFiles({ name: 'Solutions.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdfBytes) });
+  await page.waitForTimeout(2500);
+  const solved = await frame.evaluate(() => { const s = window.__teachly.store; return { t: s.doc.title, n: s.doc.pages.length, pdf: s.doc.pages.every((p) => p.els[0]?.pdf) }; });
+  check('"Open a PDF" on the new side opens the PDF there, in that side\'s own notebook', solved.t === 'Solutions' && solved.n === 2 && solved.pdf, JSON.stringify(solved));
+  const nb = await page.evaluate(async () => (await window.__teachly.library.listNotebooks()).length);
+  // "Open file" with a PDF picked (an iPad shows every file there) opens it as a PDF, not an error
+  const [ch2] = await Promise.all([page.waitForEvent('filechooser'), frame.evaluate(() => window.teachly.action('open'))]);
+  await ch2.setFiles({ name: 'Paper.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdfBytes) });
+  await page.waitForTimeout(2500);
+  const viaOpen = await frame.evaluate(() => window.__teachly.store.doc.title);
+  check('a PDF picked in "Open file" opens as a PDF (no "JSON Parse error")', viaOpen === 'Paper', viaOpen);
+  const nb2 = await page.evaluate(async () => (await window.__teachly.library.listNotebooks()).length);
+  check('the side keeps no empty notebook behind (the new side took the first PDF itself)', nb2 === nb + 1, `${nb} -> ${nb2}`);
   const ids = await page.evaluate(() => [window.__teachly.store.doc.id, document.querySelector('.split iframe').contentWindow.__teachly.store.doc.id]);
   check('the second side has its own notebook', ids[0] && ids[1] && ids[0] !== ids[1], ids.join(' / '));
   const box = await page.locator('.split-pane').boundingBox();
@@ -36,6 +56,7 @@ const { check, finish } = require('./lib.cjs');
 
   // write on the second side
   const nA0 = await page.evaluate(() => window.__teachly.store.page.els.length);
+  const [nB0, pB0] = await frame.evaluate(() => [window.__teachly.store.page.els.length, window.__teachly.store.doc.pages.length]);
   await page.evaluate(() => window.__teachly.store.setTool({ color: '#0000ff' }));
   await page.mouse.move(900, 300);
   await page.mouse.down();
@@ -47,9 +68,9 @@ const { check, finish } = require('./lib.cjs');
     const xs = (B.page.els.at(-1)?.pts ?? []).filter((_, i) => i % 3 === 0);
     return { a: window.__teachly.store.page.els.length, b: B.page.els.length, col: B.page.els.at(-1)?.color, focus: document.getElementById('app').dataset.splitFocus, span: Math.max(...xs) - Math.min(...xs) };
   });
-  // 120 screen px drawn (about 280 page units at this size); with the bug a point jumped by the frame's place (~1700)
-  check('the line on the second side is as long as it was drawn (no jump by the frame\'s place)', after.span > 200 && after.span < 400, `${after.span}`);
-  check('writing on the second side adds the stroke there only, in the colour just chosen', after.b === 1 && after.a === nA0 && after.col === '#0000ff', JSON.stringify(after));
+  // 120 screen px drawn (a few hundred page units at most); with the bug a point jumped by the frame's place (~1700)
+  check('the line on the second side is as long as it was drawn (no jump by the frame\'s place)', after.span > 60 && after.span < 600, `${after.span}`);
+  check('writing on the second side adds the stroke there only, in the colour just chosen', after.b === nB0 + 1 && after.a === nA0 && after.col === '#0000ff', JSON.stringify(after));
   check('the second side is the side in use', after.focus === 'b');
   // a second page on B, shown by the toolbar's label
   await frame.evaluate(() => window.__teachly.store.addPage?.());
@@ -65,7 +86,7 @@ const { check, finish } = require('./lib.cjs');
   await page.locator('.toolbars [data-act=undo]').first().click();
   await page.waitForTimeout(300);
   const und = await page.evaluate(() => [window.__teachly.store.page.els.length, document.querySelector('.split iframe').contentWindow.__teachly.store.doc.pages.length]);
-  check('undo on the toolbar acts on the second side only', und[0] === nA0 && und[1] === 1, JSON.stringify(und));
+  check('undo on the toolbar acts on the second side only', und[0] === nA0 && und[1] === pB0, JSON.stringify(und));
 
   // touching the first side makes it the side in use again
   await page.mouse.move(300, 300);

@@ -80,7 +80,7 @@ export class Split implements SplitHost {
     el.innerHTML = `
       <div class="split-pane"><iframe title="Second notebook" src="${location.pathname}?pane=b"></iframe></div>
       <div class="split-div" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Divider: drag to give a side more room; double-tap for half and half; arrow keys move it">
-        <i class="sd-line"></i><i class="sd-grip"></i><b class="sd-tip" aria-hidden="true"></b>
+        <i class="sd-line"></i><i class="sd-arr sd-arr-a" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></i><i class="sd-grip"></i><i class="sd-arr sd-arr-b" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></i><b class="sd-tip" aria-hidden="true"></b>
       </div>
       <div class="split-ctl" role="group" aria-label="Split screen">
         <button data-split="swap" title="Swap the sides" aria-label="Swap the sides"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5"/></svg></button>
