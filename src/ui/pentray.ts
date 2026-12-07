@@ -99,8 +99,10 @@ export function colorWheelSvg(current: string): string {
       const col = hslHex((60 + a) % 360, S, L);
       const d = `M${pt(r - half, a)} L${pt(r, a - w)} L${pt(r + half, a)} L${pt(r, a + w)}Z`;
       out.push(`<path d="${d}" fill="${col}" data-wc="${col}"/>`);
-      if (col === current.toLowerCase()) picked = `<path d="${d}" fill="none" stroke="#fff" stroke-width="1.6" pointer-events="none"/>`;
+      if (col === current.toLowerCase()) picked = `<path class="pt-cur" d="${d}" fill="${col}" pointer-events="none"/>`;
     }
   }
-  return `<svg class="pt-flower" viewBox="0 0 200 200" role="img" aria-label="Colour flower: tap a colour">${out.join('')}<circle cx="100" cy="100" r="4.5" fill="#ffffff" data-wc="#ffffff"/>${picked}</svg>`;
+  // a soft halo behind the petals (one gradient, no filter: hovering a petal repaints nothing else), a white heart with
+  // a glow, the picked colour raised, and one spare petal (pt-hl) that lifts over the petal under the finger
+  return `<svg class="pt-flower" viewBox="0 0 200 200" shape-rendering="geometricPrecision" role="img" aria-label="Colour flower: tap a colour"><defs><radialGradient id="ptHalo"><stop offset="0.72" stop-color="#fff" stop-opacity="0.07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="ptHeart"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="100" r="100" fill="url(#ptHalo)" pointer-events="none"/>${out.join('')}<circle cx="100" cy="100" r="13" fill="url(#ptHeart)" pointer-events="none"/><circle cx="100" cy="100" r="5" fill="#ffffff" data-wc="#ffffff"/>${picked}<path class="pt-hl" d="" pointer-events="none"/></svg>`;
 }
