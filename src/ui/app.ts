@@ -1199,7 +1199,7 @@ export class App {
             <div class="pt-pens" role="listbox" aria-label="Pen type">${PEN_DEFS}${this.trayPens()}</div>
             <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
           </div>
-          ${this.penWheel ? `<div class="pt-wheelbox">${colorWheelSvg(color)}<div class="pt-loupe" hidden><i></i><b></b></div></div>` : ''}
+          ${this.penWheel ? `<div class="pt-wheelbox">${colorWheelSvg(color)}<div class="pt-loupe"><i></i><b></b></div></div>` : ''}
           ${this.penOpts ? `<div class="pt-opts">
             <div class="n3-size">
               <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
@@ -1495,25 +1495,42 @@ export class App {
   private wireFlower(box: HTMLElement): void {
     const svg = box.querySelector('.pt-flower') as SVGSVGElement;
     const loupe = box.querySelector('.pt-loupe') as HTMLElement;
-    let hov: Element | null = null, down = false;
+    const hl = svg.querySelector('.pt-hl') as SVGPathElement;
+    const label = loupe.querySelector('b') as HTMLElement;
+    const calm = document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let hov: SVGElement | null = null, down = false, raf = 0, lx = 0, ly = 0;
+    const show = (on: boolean) => loupe.classList.toggle('show', on);
+    // the bubble moves once per frame, however many pointer events arrive
+    const place = () => {
+      raf = 0;
+      loupe.style.transform = `translate3d(${lx}px, ${ly}px, 0)`;
+    };
     const at = (e: PointerEvent): string | null => {
       const el = document.elementFromPoint(e.clientX, e.clientY);
       const p = el && svg.contains(el) ? (el.closest('[data-wc]') as SVGElement | null) : null;
       if (p !== hov) {
-        hov?.classList.remove('hov');
-        p?.classList.add('hov');
         hov = p;
+        // the petal under the finger lifts: a spare petal on top takes its shape and colour (the others are untouched)
+        if (p && p.tagName === 'path') {
+          hl.setAttribute('d', p.getAttribute('d')!);
+          hl.setAttribute('fill', p.dataset.wc!);
+          hl.classList.add('on');
+          if (!calm) hl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.38)' }], { duration: 140, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' });
+        } else hl.classList.remove('on');
       }
       if (!p) {
-        loupe.hidden = true;
+        show(false);
         return null;
       }
       const c = p.dataset.wc!;
       const r = box.getBoundingClientRect();
-      loupe.hidden = false;
+      lx = e.clientX - r.left;
+      ly = e.clientY - r.top;
+      if (!loupe.classList.contains('show')) place();
+      else if (!raf) raf = requestAnimationFrame(place);
+      show(true);
       loupe.style.setProperty('--c', c);
-      loupe.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px)`;
-      (loupe.querySelector('b') as HTMLElement).textContent = c.toUpperCase();
+      label.textContent = c.toUpperCase();
       return c;
     };
     svg.addEventListener('pointerdown', (e) => {
@@ -1528,8 +1545,9 @@ export class App {
       if (!down) return;
       down = false;
       const c = pick ? at(e) : null;
-      loupe.hidden = true;
+      show(false);
       if (!c) return;
+      navigator.vibrate?.(8);
       this.flowerPickedAt = performance.now();
       store.setTool(store.tool.penStyle === 'highlighter' ? { hlColor: c } : { color: c });
       this.penWheel = false;
@@ -1540,9 +1558,9 @@ export class App {
     svg.addEventListener('pointercancel', (e) => end(e, false));
     svg.addEventListener('pointerleave', (e) => {
       if (e.pointerType === 'mouse' && !down) {
-        hov?.classList.remove('hov');
         hov = null;
-        loupe.hidden = true;
+        hl.classList.remove('on');
+        show(false);
       }
     });
   }

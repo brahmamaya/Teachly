@@ -9942,30 +9942,55 @@ button,
 /* the bubble above the finger on the colour flower: the colour under the finger, big, live */
 .pop-tray .pt-wheelbox { position: relative; }
 .pop-tray .pt-flower { touch-action: none; }
-.pop-tray .pt-flower .hov { stroke: #fff; stroke-width: 1.6; paint-order: stroke; }
+.pop-tray .pt-flower path[data-wc] { transition: opacity 0.15s ease; }
+/* the picked colour stands out: lifted, with a white rim and a dark edge (reads on every hue) */
+.pop-tray .pt-flower .pt-cur, .pop-tray .pt-flower .pt-hl { transform-box: fill-box; transform-origin: center; stroke-linejoin: round; paint-order: stroke; }
+.pop-tray .pt-flower .pt-cur { transform: scale(1.22); stroke: #fff; stroke-width: 2.2; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.9)); }
+/* the petal under the finger lifts above the others */
+.pop-tray .pt-flower .pt-hl { opacity: 0; transform: scale(1.38); stroke: #fff; stroke-width: 2.4; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85)); }
+.pop-tray .pt-flower .pt-hl.on { opacity: 1; }
+/* opening: the flower blooms (opacity and a small turn and scale only) */
+.pop-tray .pt-wheelbox .pt-flower { animation: pt-bloom 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes pt-bloom { from { opacity: 0; transform: scale(0.86) rotate(-14deg); } to { opacity: 1; transform: none; } }
+.pop-tray .pt-flower { filter: none; }
 .pop-tray .pt-loupe { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; will-change: transform; }
+.pop-tray .pt-loupe i, .pop-tray .pt-loupe b { opacity: 0; transition: opacity 0.14s ease, scale 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); scale: 0.6; transform-origin: 0 0; }
+.pop-tray .pt-loupe.show i, .pop-tray .pt-loupe.show b { opacity: 1; scale: 1; }
+/* the bubble: a drop in the colour under the finger, with a soft shine, and its code in a small pill above */
 .pop-tray .pt-loupe i {
   position: absolute;
   left: -38px;
-  top: -122px;
+  top: -120px;
   width: 76px;
   height: 76px;
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
-  background: var(--c);
-  border: 4px solid #fff;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  transform-origin: 38px 38px;
+  background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 46%), var(--c);
+  border: 3.5px solid #fff;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -6px 12px rgba(0, 0, 0, 0.18);
+  transition: opacity 0.14s ease, scale 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.12s linear;
 }
 .pop-tray .pt-loupe b {
   position: absolute;
-  left: -40px;
-  top: -150px;
-  width: 80px;
+  left: -36px;
+  top: -152px;
+  width: 72px;
+  padding: 5px 0;
+  border-radius: 999px;
   text-align: center;
   font: 700 11px/1 system-ui, sans-serif;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  background: rgba(20, 20, 24, 0.82);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.lite .pop-tray .pt-wheelbox .pt-flower { animation: none; }
+.lite .pop-tray .pt-flower .pt-cur, .lite .pop-tray .pt-flower .pt-hl { filter: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pop-tray .pt-wheelbox .pt-flower { animation: none; }
+  .pop-tray .pt-loupe i, .pop-tray .pt-loupe b { transition: none; }
 }
 .popover.pop-n3.pop-tray.wheel { overflow: visible; }
 
