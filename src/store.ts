@@ -30,6 +30,8 @@ export interface Settings {
   favPens?: string[];
   /** Draw the line a little ahead of the pen using the browser's predicted points (less trailing on slow boards). Off unless chosen. */
   inkPredict?: boolean;
+  /** Android app: Android draws the line being written ahead of the page (src/io/fastink.ts). On unless switched off. */
+  fastInk?: boolean;
   /** A quick scribble over writing erases it. */
   scribbleErase: boolean;
   uiSize: 'xsmall' | 'small' | 'normal' | 'large';

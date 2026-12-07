@@ -23,6 +23,7 @@ import { isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
+import { fastInkOn, hasFastInk } from '../io/fastink';
 import { SubjectPanel } from './subjectpanel';
 import { blockInfo, loneBlockOf, nearest, seat, surfaces } from '../subjects/snap';
 import { chapterById } from '../subjects/catalog';
@@ -1456,6 +1457,7 @@ export class App {
             ${sw('palmErase', 'Erase with palm', s.palmErase)}
             ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
             ${sw('holdShapes', 'Hold pen to make a shape', s.holdShapes)}
+            ${hasFastInk() ? sw('fastInk', 'Fast ink (Android draws the line at once)', s.fastInk !== false) : ''}
             ${sw('inkPredict', 'Ink ahead of the pen (try on slow boards)', !!s.inkPredict)}
             ${sw('bigControls', 'Large buttons (classroom boards, fingers)', !!s.bigControls)}
             <button class="mt-wide mt-speed" data-act="speedcheck">${icon('timer', 18)} Check writing speed</button>
@@ -1468,6 +1470,7 @@ export class App {
         pop.onchange = (e) => {
           const el = e.target as HTMLInputElement;
           if (el.dataset.set) store.setSettings({ [el.dataset.set]: el.checked });
+          if (el.dataset.set === 'fastInk') fastInkOn(el.checked);
           if (el.dataset.bgpick !== undefined) {
             this.setBoard({ bg: el.value });
             this.fillPopover();

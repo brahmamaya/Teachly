@@ -17,6 +17,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.DisplayCutout;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.Window;
@@ -69,6 +70,8 @@ public class MainActivity extends Activity {
     }
 
     private WebView web;
+    /** The line being written, drawn by Android ahead of the page (see FastInk). */
+    private FastInk ink;
     private ValueCallback<Uri[]> fileCallback;
     /** A microphone request from the page, waiting for the user's answer. */
     private PermissionRequest pendingMedia;
@@ -198,6 +201,8 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        ink = new FastInk(this);
+        root.addView(ink, new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         keepOutOfCutout(root);
         registerBack();
@@ -309,7 +314,54 @@ public class MainActivity extends Activity {
 
     // ---- saving files ---------------------------------------------------------
 
+    /** Every touch is shown to the fast ink first (it only watches), then goes to the page as always. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (ink != null) ink.feed(e);
+        return super.dispatchTouchEvent(e);
+    }
+
     private class Bridge {
+        /** Fast ink: the touch that went down at (x, y) (device pixels in the page) writes with this width and colour. */
+        @JavascriptInterface
+        public void inkStart(final float x, final float y, final float width, final String color) {
+            final int c;
+            try {
+                c = Color.parseColor(color);
+            } catch (IllegalArgumentException e) {
+                return;
+            }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    ink.start(x, y, width, c);
+                }
+            });
+        }
+
+        /** Fast ink: the page now shows the line that started at (x, y) (or dropped it). */
+        @JavascriptInterface
+        public void inkEnd(final float x, final float y) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    ink.end(x, y);
+                }
+            });
+        }
+
+        /** Fast ink on or off (Menu ▸ Settings). */
+        @JavascriptInterface
+        public void inkOn(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    ink.enabled = on;
+                    if (!on) ink.clear();
+                }
+            });
+        }
+
         @JavascriptInterface
         public void saveFile(String base64, String name, String mime) {
             final byte[] data = Base64.decode(base64, Base64.DEFAULT);
