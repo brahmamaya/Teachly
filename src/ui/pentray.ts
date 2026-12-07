@@ -78,24 +78,32 @@ export function hslHex(h: number, s: number, l: number): string {
   return '#' + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
+/** Colours the flower has no room for, beside it: greys, browns and skin tones, soft pastels and deep classics. */
+export const EXTRA_COLORS = [
+  '#ffffff', '#d9d9d9', '#a6a6a6', '#737373', '#4d4d4d', '#262626',
+  '#f6d7b0', '#e0ac69', '#c68642', '#8d5524', '#6f4e37', '#3e2723',
+  '#ffd1dc', '#ffe4b5', '#fff3b0', '#c9f2e0', '#cde4ff', '#e6d4ff',
+  '#800020', '#d4af37', '#708238', '#0f8b8d', '#1f2a5c', '#4b0082',
+];
+
 /**
  * The colour flower: rings of diamond petals, every hue around the circle (yellow at the top), pale near the white
  * centre and deep toward the edge. Each petal is a colour to tap. Built only when the teacher opens it.
  */
 export function colorWheelSvg(current: string): string {
-  const N = 36, K = 10, step = 360 / N, out: string[] = [];
+  const N = 48, K = 12, step = 360 / N, out: string[] = [];
   const pt = (r: number, deg: number) => {
     const t = (deg * Math.PI) / 180;
     return `${(100 + r * Math.sin(t)).toFixed(2)} ${(100 - r * Math.cos(t)).toFixed(2)}`;
   };
   let picked = '';
   for (let i = K - 1; i >= 0; i--) {
-    const r = 11 + i * 9.4, half = 9.6 + i * 0.25, t = i / (K - 1);
+    const r = 11 + i * 7.9, half = 8.2 + i * 0.2, t = i / (K - 1);
     const L = t < 0.42 ? 94 - 44 * (t / 0.42) : 50 - 34 * ((t - 0.42) / 0.58);
     const S = t < 0.42 ? 92 : 100;
     const w = step * (0.62 + 0.1 * (1 - t)) * (i === 0 ? 1.4 : 1);
     for (let j = 0; j < N; j++) {
-      const a = j * step + i * (step / 2) + i * 2.2;
+      const a = j * step + i * (step / 2) + i * 1.8;
       const col = hslHex((60 + a) % 360, S, L);
       const d = `M${pt(r - half, a)} L${pt(r, a - w)} L${pt(r + half, a)} L${pt(r, a + w)}Z`;
       out.push(`<path d="${d}" fill="${col}" data-wc="${col}"/>`);
@@ -104,5 +112,5 @@ export function colorWheelSvg(current: string): string {
   }
   // a soft halo behind the petals (one gradient, no filter: hovering a petal repaints nothing else), a white heart with
   // a glow, the picked colour raised, and one spare petal (pt-hl) that lifts over the petal under the finger
-  return `<svg class="pt-flower" viewBox="0 0 200 200" shape-rendering="geometricPrecision" role="img" aria-label="Colour flower: tap a colour"><defs><radialGradient id="ptHalo"><stop offset="0.72" stop-color="#fff" stop-opacity="0.07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="ptHeart"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="100" r="100" fill="url(#ptHalo)" pointer-events="none"/>${out.join('')}<circle cx="100" cy="100" r="13" fill="url(#ptHeart)" pointer-events="none"/><circle cx="100" cy="100" r="5" fill="#ffffff" data-wc="#ffffff"/>${picked}<path class="pt-hl" d="" pointer-events="none"/></svg>`;
+  return `<svg class="pt-flower" viewBox="-8 -8 216 216" shape-rendering="geometricPrecision" role="img" aria-label="Colour flower: tap a colour"><defs><radialGradient id="ptHalo"><stop offset="0.72" stop-color="#fff" stop-opacity="0.07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="ptHeart"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="100" r="100" fill="url(#ptHalo)" pointer-events="none"/>${out.join('')}<circle cx="100" cy="100" r="13" fill="url(#ptHeart)" pointer-events="none"/><circle cx="100" cy="100" r="5" fill="#ffffff" data-wc="#ffffff"/>${picked}<path class="pt-hl" d="" pointer-events="none"/></svg>`;
 }

@@ -1,5 +1,5 @@
 import { askPdfPlace } from './pdfrange';
-import { colorWheelSvg, PEN_DEFS, penSvg } from './pentray';
+import { colorWheelSvg, EXTRA_COLORS, PEN_DEFS, penSvg } from './pentray';
 import { Board, inputIdleFor, type Tool } from '../board';
 import { bbox, regroup, resizeEl, similarity, transformEl, translateEl, uid, unionRects } from '../geometry';
 import {
@@ -1199,7 +1199,11 @@ export class App {
             <div class="pt-pens" role="listbox" aria-label="Pen type">${PEN_DEFS}${this.trayPens()}</div>
             <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
           </div>
-          ${this.penWheel ? `<div class="pt-wheelbox">${colorWheelSvg(color)}<div class="pt-loupe"><i></i><b></b></div></div>` : ''}
+          ${this.penWheel ? `<div class="pt-wheelbox${this.wheelCalm ? ' calm' : ''}">
+            <div class="pt-chosen" aria-live="polite"><i style="--c:${color}"></i><b>${color.toUpperCase()}</b><span>Chosen</span></div>
+            ${colorWheelSvg(color)}
+            <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}</div>
+            <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
           ${this.penOpts ? `<div class="pt-opts">
             <div class="n3-size">
               <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
@@ -1497,6 +1501,9 @@ export class App {
     const loupe = box.querySelector('.pt-loupe') as HTMLElement;
     const hl = svg.querySelector('.pt-hl') as SVGPathElement;
     const label = loupe.querySelector('b') as HTMLElement;
+    const chosen = box.querySelector('.pt-chosen i') as HTMLElement;
+    const chosenHex = box.querySelector('.pt-chosen b') as HTMLElement;
+    const before = chosen.style.getPropertyValue('--c'), beforeHex = chosenHex.textContent;
     const calm = document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
     let hov: SVGElement | null = null, down = false, raf = 0, lx = 0, ly = 0;
     const show = (on: boolean) => loupe.classList.toggle('show', on);
@@ -1531,6 +1538,9 @@ export class App {
       show(true);
       loupe.style.setProperty('--c', c);
       label.textContent = c.toUpperCase();
+      // the Chosen box beside the flower (never under the finger) shows the colour live
+      chosen.style.setProperty('--c', c);
+      chosenHex.textContent = c.toUpperCase();
       return c;
     };
     svg.addEventListener('pointerdown', (e) => {
@@ -1546,11 +1556,15 @@ export class App {
       down = false;
       const c = pick ? at(e) : null;
       show(false);
-      if (!c) return;
+      if (!c) {
+        chosen.style.setProperty('--c', before);
+        chosenHex.textContent = beforeHex;
+        return;
+      }
       navigator.vibrate?.(8);
       this.flowerPickedAt = performance.now();
       store.setTool(store.tool.penStyle === 'highlighter' ? { hlColor: c } : { color: c });
-      this.penWheel = false;
+      this.wheelCalm = true; // the flower stays open so the chosen colour shows (owner, 2026-12-07)
       this.fillPopover();
       this.placePenPop();
     };
@@ -1561,6 +1575,8 @@ export class App {
         hov = null;
         hl.classList.remove('on');
         show(false);
+        chosen.style.setProperty('--c', before);
+        chosenHex.textContent = beforeHex;
       }
     });
   }
@@ -1575,6 +1591,8 @@ export class App {
   private penOpts = true; // size and colour sliders always show under the pens (owner, 2026-11-20)
   private penLift = '';
   private penWheel = false;
+  /** The flower was drawn again after a pick: no bloom this time (it opened already). */
+  private wheelCalm = false;
   /** The pen bar shows the teacher's three pens; the arrow opens all of them (owner, 2026-12-01: ten looked confusing). */
   private penMore = false;
 
@@ -1612,7 +1630,7 @@ export class App {
     if (petal) {
       const c = petal.dataset.wc!;
       store.setTool(store.tool.penStyle === 'highlighter' ? { hlColor: c } : { color: c });
-      this.penWheel = false;
+      this.wheelCalm = true; // the flower stays open so the chosen colour shows (owner, 2026-12-07)
       this.fillPopover();
       this.placePenPop();
       return;
@@ -1623,6 +1641,7 @@ export class App {
     const t = store.tool;
     if (d.wheel !== undefined) {
       this.penWheel = !this.penWheel;
+      this.wheelCalm = false;
       this.fillPopover();
       this.placePenPop();
       return;
