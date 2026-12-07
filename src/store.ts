@@ -2,6 +2,7 @@ import { refreshAngles } from './subjects/angles';
 import { fitIntoPage, regroup, uid } from './geometry';
 import { pageRectFor, setPageShape } from './page';
 import { isDarkColor } from './renderer';
+import { IS_PANE } from './pane';
 import type { BgPattern, Camera, Doc, El, EraserMode, Page, PenKind, ShapeKind, ToolId } from './types';
 
 /** A saved pen: kind, colour, thickness and steadiness ("My pens" in the pen menu). */
@@ -516,7 +517,8 @@ export class Store {
 
   setSettings(patch: Partial<Settings>): void {
     Object.assign(this.settings, patch);
-    try {
+    // (the second side of a split screen gets the settings from the first side, which keeps them)
+    if (!IS_PANE) try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
     } catch {
       /* ignore */

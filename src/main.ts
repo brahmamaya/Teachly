@@ -11,6 +11,7 @@ import { toast } from './ui/panel';
 import { liteDevice } from './board';
 import { imageCacheSize } from './renderer';
 import './ui/install';
+import { IS_PANE } from './pane';
 
 // Big classroom boards have slow graphics chips: drop costly glass blur there.
 if (liteDevice()) document.documentElement.classList.add('lite');
@@ -18,6 +19,11 @@ if (liteDevice()) document.documentElement.classList.add('lite');
 // buttons clear of that edge (the bar still reaches the edge).
 if (/Android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) >= 700) document.documentElement.classList.add('board-panel');
 
+// The second side of a split screen (ui/split.ts): no opening screen, and the first side's toolbar drives it.
+if (IS_PANE) {
+  document.documentElement.classList.add('pane');
+  document.getElementById('splash')?.remove();
+}
 const root = document.getElementById('app')!;
 if (document.getElementById('splash')) root.classList.add('starting');
 const app = new App(root);
@@ -54,14 +60,14 @@ if (splash) {
 (window as unknown as { teachly: App }).teachly = app;
 // Android app: the daily backup file in Downloads/Physica Notes (kept when the app is removed); only when the board
 // has been quiet for a while, never while the teacher writes.
-if ('TeachlyAndroid' in window)
+if ('TeachlyAndroid' in window && !IS_PANE)
   window.setTimeout(() => void import('./io/backup').then((m) => m.startAutoBackup(() => !app.board.busyInput && performance.now() - app.board.lastInput > 20000)), 20000);
 // A small handle for the browser checks in e2e/ (they must see the app's own objects, not new copies).
 (window as unknown as { __teachly: object }).__teachly = { store, autosave, library, page, showUpdatePill, pictures: imageCacheSize };
 
 // No service worker for the single-file version opened from a pen drive (file://).
 // (Nor inside the Android app, which carries its own files.)
-if ('serviceWorker' in navigator && import.meta.env.PROD && location.protocol.startsWith('http') && !('TeachlyAndroid' in window)) {
+if ('serviceWorker' in navigator && !IS_PANE && import.meta.env.PROD && location.protocol.startsWith('http') && !('TeachlyAndroid' in window)) {
   window.addEventListener('load', () => {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker

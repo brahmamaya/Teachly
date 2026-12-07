@@ -30,7 +30,7 @@ import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
 import { importPptx } from '../io/office';
 import { saveNow, startAutosave } from '../io/autosave';
-import { blankNotebook, loadLastNotebook, saveNotebook, takeMigrationNotes } from '../io/library';
+import { blankNotebook, listNotebooks, loadLastNotebook, saveNotebook, takeMigrationNotes } from '../io/library';
 import { restorePlace, restoreTools, trackSession } from '../io/session';
 import { startHousekeeping } from '../io/housekeeping';
 import { EraserTool } from '../tools/eraser';
@@ -61,6 +61,8 @@ import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
 import { fadeOut, toast } from './panel';
 import { showLegal } from './legal';
+import { Split } from './split';
+import { IS_PANE, splitHost } from '../pane';
 import { computeUiScale, inkScale, scaleFloating, ui } from './scale';
 
 // The owner's pen colours, exactly as chosen (row by row: red, orange,
@@ -303,6 +305,8 @@ export class App {
   private subject: SubjectPanel;
   private grid: PagesGrid;
   private library: Library;
+  /** Split screen: a second notebook beside this one (none inside the second side itself). */
+  private split: Split | null = null;
   private tableEditor: TableEditor;
 
   constructor(root: HTMLElement) {
@@ -382,7 +386,7 @@ export class App {
     this.fixInk();
     this.startClock();
     // First open: a short welcome (not during automated browser tests, which set navigator.webdriver).
-    if (!store.settings.welcomeDone && (!navigator.webdriver || (window as unknown as { __teachlyWelcome?: boolean }).__teachlyWelcome)) {
+    if (!IS_PANE && !store.settings.welcomeDone && (!navigator.webdriver || (window as unknown as { __teachlyWelcome?: boolean }).__teachlyWelcome)) {
       void import('./guide').then((m) => m.showWelcome(this.root, () => store.setSettings({ welcomeDone: true })));
     }
     this.applyScale();
@@ -443,7 +447,13 @@ export class App {
     new SaveBadge(this.root.querySelector('.corner') as HTMLElement);
     // Back exactly where the lesson stopped: notebook, page, spot, pen.
     restoreTools();
-    void loadLastNotebook().then((doc) => {
+    void loadLastNotebook().then(async (doc) => {
+      // the second side of a split screen: never the notebook open on the first side; the first time, a new notebook
+      // and the notebooks list to pick the one to open beside the first
+      if (IS_PANE && (!doc || doc.id === splitHost()?.otherId('b'))) {
+        doc = await saveNotebook(blankNotebook(`Notebook ${(await listNotebooks()).length + 1}`, store.page.bg));
+        window.setTimeout(() => void this.library.show(), 250);
+      }
       if (doc) {
         store.loadDoc(doc);
         // An older notebook that had to be converted or repaired: say so once.
@@ -453,9 +463,18 @@ export class App {
       requestAnimationFrame(() => restorePlace(this.board));
       trackSession(this.board);
     });
+    if (IS_PANE) return;
     startHousekeeping(this.board);
     // A lesson recording cut off when the app closed (battery, crash) can still be saved.
     window.setTimeout(() => void recoverRecordings(this.root), 3000);
+    this.split = new Split(
+      root,
+      () => {
+        this.updatePageLabel();
+        this.updateUndo();
+      },
+      () => this.closePopover(),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1046,7 +1065,7 @@ export class App {
   // ---------------------------------------------------------------------------
   // Popovers
 
-  private closePopover(): void {
+  closePopover(): void {
     if (!this.popover) return;
     this.penMore = false;
     fadeOut(this.popover, 260);
@@ -1426,7 +1445,7 @@ export class App {
         // Compact: board colour + pattern sketches, actions as icon tiles,
         // switches tucked under Settings, legal links small at the bottom.
         // each action in its own colour: the icon sits in a soft tile of that colour (clear at a glance, no clutter)
-        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf' };
+        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
         const tile = (act: string, ic: string, label: string, extra = '') => `<button class="mt-tile" data-act="${act}" title="${label}" style="--c:${TILE_C[act] ?? '#94a3b8'}"><i class="mt-ic">${icon(ic, 22)}</i><span>${label}</span>${extra}</button>`;
         const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
         pop.className = 'popover pop-menu';
@@ -1449,6 +1468,7 @@ export class App {
             ${tile('export-png', 'image', 'Save picture')}
             ${RECORDING_ON ? tile('record', 'record', 'Record') : ''}
             ${tile('delete-page', 'trash', 'Delete page')}
+            ${tile('split', 'sidebar', IS_PANE || this.split?.isOpen ? 'Close split' : 'Split screen')}
             ${tile('fullscreen', 'fullscreen', 'Full screen')}
             ${tile('share-app', 'share', 'Share')}
             ${isInstalled() ? tile('tbedit', 'settings', 'Toolbar') : tile('install', 'download', 'Install')}
@@ -1966,6 +1986,11 @@ export class App {
         });
         return;
       }
+      case 'split':
+        this.closePopover();
+        if (IS_PANE) splitHost()?.close();
+        else this.split?.toggle();
+        return;
       case 'library':
         this.closePopover();
         if (this.pages.open) this.pages.toggle();

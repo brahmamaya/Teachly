@@ -12149,3 +12149,120 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
 .lite #app .pages-panel .pages-list, #app.lite .pages-panel .pages-list { -webkit-mask-image: none; mask-image: none; }
 .lite #app .pages-panel .page-thumb span { backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media (max-height: 560px) { #app .pages-panel .pages-cur { display: none; } }
+
+/* ---------- Split screen (owner, 2026-12-07; ui/split.ts): two notebooks side by side (one above the other on a tall
+   screen). --sa is the first side's share. The divider moves alone while dragged (--g); the sides change size once, on
+   release. A thin teal frame shows the side the toolbar acts on. ---------- */
+#app.split-on { --a0: 0; --b0: var(--sa); }
+#app.split-on.split-swap { --a0: calc(1 - var(--sa)); --b0: 0; }
+#app.split-on:not(.split-v) #board { left: calc(var(--a0) * 100%); right: auto; width: calc(var(--sa) * 100%); }
+#app.split-on.split-v #board { top: calc(var(--a0) * 100%); bottom: auto; height: calc(var(--sa) * 100%); }
+#app .split { position: absolute; inset: 0; z-index: 40; pointer-events: none; animation: fade-in 0.22s ease both; }
+#app .split.leaving { opacity: 0; transition: opacity 0.16s ease; }
+#app .split > * { pointer-events: auto; }
+#app .split-pane { position: absolute; overflow: hidden; background: #111; }
+#app:not(.split-v) .split-pane { top: 0; bottom: 0; left: calc(var(--b0) * 100%); width: calc((1 - var(--sa)) * 100%); }
+#app.split-v .split-pane { left: 0; right: 0; top: calc(var(--b0) * 100%); height: calc((1 - var(--sa)) * 100%); }
+#app .split-pane iframe { display: block; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity 0.25s ease; }
+#app .split.ready .split-pane iframe { opacity: 1; }
+#app.split-drag .split-pane iframe { pointer-events: none; }
+/* the teal frame round the side in use (only its opacity changes) */
+#app .split::before, #app .split::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(20, 184, 166, 0.85);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 2;
+}
+#app:not(.split-v) .split::before { top: 0; bottom: 0; left: calc(var(--a0) * 100%); width: calc(var(--sa) * 100%); }
+#app:not(.split-v) .split::after { top: 0; bottom: 0; left: calc(var(--b0) * 100%); width: calc((1 - var(--sa)) * 100%); }
+#app.split-v .split::before { left: 0; right: 0; top: calc(var(--a0) * 100%); height: calc(var(--sa) * 100%); }
+#app.split-v .split::after { left: 0; right: 0; top: calc(var(--b0) * 100%); height: calc((1 - var(--sa)) * 100%); }
+#app[data-split-focus='a'] .split::before, #app[data-split-focus='b'] .split::after { opacity: 1; }
+#app.split-drag .split::before, #app.split-drag .split::after { opacity: 0; }
+/* the divider: a dark bar with a grip; wide enough to catch a finger */
+#app .split-div {
+  --p: var(--g, var(--sa));
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  outline: none;
+}
+#app.split-swap .split-div { --p: calc(1 - var(--g, var(--sa))); }
+#app:not(.split-v) .split-div { top: 0; bottom: 0; left: calc(var(--p) * 100%); width: 28px; translate: -50% 0; cursor: col-resize; }
+#app.split-v .split-div { left: 0; right: 0; top: calc(var(--p) * 100%); height: 28px; translate: 0 -50%; cursor: row-resize; }
+#app .split-div .sd-line { position: absolute; background: #1b1c1f; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06); transition: background 0.15s ease; }
+#app:not(.split-v) .split-div .sd-line { top: 0; bottom: 0; width: 8px; left: 10px; }
+#app.split-v .split-div .sd-line { left: 0; right: 0; height: 8px; top: 10px; }
+#app .split-div .sd-grip {
+  position: relative;
+  border-radius: 99px;
+  background: #e5e7eb;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transition: scale 0.15s ease, background 0.15s ease;
+}
+#app:not(.split-v) .split-div .sd-grip { width: 6px; height: 46px; }
+#app.split-v .split-div .sd-grip { width: 46px; height: 6px; }
+#app .split-div:hover .sd-grip, #app .split-div:focus-visible .sd-grip { background: #fff; scale: 1.15; }
+#app.split-drag .split-div .sd-line { background: #0d9488; }
+#app.split-drag .split-div .sd-grip { background: #fff; scale: 1.25; }
+/* the shares, shown while dragging */
+#app .split-div .sd-tip {
+  position: absolute;
+  padding: 0.35em 0.7em;
+  border-radius: 99px;
+  background: rgba(13, 13, 15, 0.92);
+  color: #fff;
+  font: 700 13px/1 system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  opacity: 0;
+  scale: 0.9;
+  transition: opacity 0.15s ease, scale 0.15s ease;
+  pointer-events: none;
+}
+#app:not(.split-v) .split-div .sd-tip { top: calc(50% + 40px); }
+#app.split-v .split-div .sd-tip { left: calc(50% + 40px); }
+#app.split-drag .split-div .sd-tip { opacity: 1; scale: 1; }
+/* swap and close, just above the grip (clear of the toolbar wherever the teacher put it) */
+#app .split-ctl {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 99px;
+  background: rgba(13, 13, 15, 0.9);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: opacity 0.15s ease;
+}
+#app:not(.split-v) .split-ctl { flex-direction: column; left: calc(var(--p, var(--sa)) * 100%); top: calc(50% - 128px); translate: -50% 0; }
+#app.split-swap:not(.split-v) .split-ctl { left: calc((1 - var(--sa)) * 100%); }
+#app.split-v .split-ctl { top: calc(var(--sa) * 100%); left: calc(50% - 128px); translate: 0 -50%; }
+#app.split-swap.split-v .split-ctl { top: calc((1 - var(--sa)) * 100%); }
+#app.split-drag .split-ctl { opacity: 0; pointer-events: none; }
+#app .split-ctl button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #e5e7eb;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: scale 0.12s ease, background 0.15s ease;
+}
+#app .split-ctl button:active { scale: 0.9; background: rgba(255, 255, 255, 0.18); }
+@media (hover: hover) { #app .split-ctl button:hover { background: rgba(255, 255, 255, 0.16); color: #fff; } }
+#app .split-ctl [data-split='close']:hover { background: rgba(248, 113, 113, 0.25); }
+@media (prefers-reduced-motion: reduce) {
+  #app .split, #app .split-pane iframe, #app .split::before, #app .split::after, #app .split-div *, #app .split-ctl { animation: none; transition: none; }
+}
+/* inside the second side: the first side's toolbar drives it, so its own bar is kept but not seen */
+html.pane #app .toolbar, html.pane #app .hexdock { opacity: 0 !important; pointer-events: none !important; }
+html.pane #app .corner, html.pane .quickbar { display: none !important; }
