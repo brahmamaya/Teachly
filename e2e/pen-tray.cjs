@@ -32,7 +32,9 @@ const SHOT = process.env.SHOT;
   await page.mouse.click(fb.x + fb.width * 0.5, fb.y + fb.height * 0.22);
   await page.waitForTimeout(400);
   const picked = await page.evaluate(() => window.__teachly.store.tool.color);
-  check('tapping a petal sets that colour and closes the flower', /^#[0-9a-f]{6}$/.test(picked) && picked !== '#f2f2f0' && !(await page.$('.pt-flower')), picked);
+  check('tapping a petal sets that colour (the flower stays open to show it)', /^#[0-9a-f]{6}$/.test(picked) && picked !== '#f2f2f0' && !!(await page.$('.pt-flower')), picked);
+  await page.click('[data-wheel]');
+  await page.waitForTimeout(300);
   if (SHOT) await page.screenshot({ path: SHOT + '/tray.png' });
   // lift: pressing a pen moves its picture up
   const box = await (await page.$('.pt-pen[data-style=marker] .pt-svg')).boundingBox();
