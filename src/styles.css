@@ -12251,6 +12251,8 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
 /* inside the second side: the first side's toolbar drives it, so its own bar is kept but not seen */
 html.pane #app .toolbar, html.pane #app .hexdock { opacity: 0 !important; pointer-events: none !important; }
 html.pane #app .corner, html.pane .quickbar { display: none !important; }
+/* split screen: the clock and name in the corner would sit on the second side; the teal frame shows the side in use */
+#app.split-on .corner { display: none; }
 /* split screen: the first-time guide card */
 #app .split-guide {
   position: absolute;
@@ -12444,30 +12446,4 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .split-pane .sp-fail button { padding: 10px 16px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.12); transition: scale 0.12s ease; }
 #app .split-pane .sp-fail [data-f='retry'] { background: #0d9488; }
 #app .split-pane .sp-fail button:active { scale: 0.94; }
-/* a small see-through dot on top of each side: filled on the side in use; tap it to use that side. The side in use
-   also shows a small PDF button by its dot (opens a PDF on that side) */
-#app .split-tag {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 3; translate: -50% 0;
-  display: flex; align-items: center; gap: 0; padding: 2px; border-radius: 999px;
-  background: rgba(24, 24, 27, 0.22); transition: background-color 0.2s ease;
-}
-#app:not(.split-v) .split-tag[data-side='a'] { left: calc((var(--a0) + var(--sa) / 2) * 100%); }
-#app:not(.split-v) .split-tag[data-side='b'] { left: calc((var(--b0) + (1 - var(--sa)) / 2) * 100%); }
-#app.split-v .split-tag { left: 50%; }
-#app.split-v .split-tag[data-side='a'] { top: calc(var(--a0) * 100% + 6px); }
-#app.split-v .split-tag[data-side='b'] { top: calc(var(--b0) * 100% + 6px); }
-#app .split-tag button {
-  width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
-  color: rgba(255, 255, 255, 0.85); background: transparent; transition: scale 0.12s ease, background-color 0.2s ease;
-}
-#app .split-tag button:active { scale: 0.88; }
-#app .split-tag .st-use::before {
-  content: ''; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box;
-  border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); transition: background-color 0.2s ease, border-color 0.2s ease, scale 0.2s ease;
-}
-#app .split-tag.on .st-use::before { background: #14b8a6; border-color: #fff; scale: 1.15; }
-#app .split-tag .st-pdf { display: none; }
-#app .split-tag.on .st-pdf { display: grid; animation: fade-in 0.2s ease both; }
-#app .split-tag.on { background: rgba(13, 148, 136, 0.35); }
-#app.split-drag .split-tag { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #app .split-pane .sp-wait i { animation-duration: 3s; } #app .split-pane .sp-fail { animation: none; } }
