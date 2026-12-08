@@ -286,6 +286,13 @@ export class Split implements SplitHost {
       for (const ev of ['doc', 'page'] as const) this.unsub.push(b.store.on(ev, () => this.focus === 'b' && this.mirror()));
       w.addEventListener('pointerdown', () => this.setFocus('b'), true);
       w.addEventListener('keydown', () => this.setFocus('b'), true);
+      // one screen, one set of finger sizes (palm check) for both sides
+      try {
+        type B = { board?: { shareTouchSizes(b: unknown): void } };
+        (w as unknown as { teachly?: B }).teachly?.board?.shareTouchSizes((window as unknown as { teachly?: B }).teachly?.board);
+      } catch {
+        /* ignore */
+      }
       this.el?.classList.add('ready');
       this.el?.querySelector('.sp-fail')?.remove();
     };
