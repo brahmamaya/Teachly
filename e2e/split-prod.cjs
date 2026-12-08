@@ -36,6 +36,22 @@ const { check, finish } = require('./lib.cjs');
   check('the pen writes on the second side', n1 === n0 + 1, `${n0} -> ${n1}`);
   check('writing there makes it the side in use (teal frame)', (await page.evaluate(() => document.getElementById('app').dataset.splitFocus)) === 'b');
   check('the corner clock and name are hidden while split', !(await page.locator('.corner').isVisible()));
+  // a classroom board reports every finger as large: the side that has learnt that must not leave the other side
+  // taking each finger for a palm (owner, digital board: only one side wrote)
+  const cdp = await ctx.newCDPSession(page);
+  const wide = async (x, y) => {
+    const pt = (dx) => [{ x: x + dx, y, radiusX: 30, radiusY: 30 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(0) });
+    for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(i * 10) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(250);
+  };
+  const ab = () => page.evaluate(() => [window.__teachly.store.page.els.length, document.querySelector('.split iframe').contentWindow.__teachly.store.page.els.length]);
+  for (let k = 0; k < 6; k++) await wide(150, 150 + k * 50);
+  const w0 = await ab();
+  await wide(x - 100, y + 150);
+  const w1 = await ab();
+  check('on a board with large touches, the second side writes once the first side has learnt the size', w1[1] === w0[1] + 1, `${w0} -> ${w1}`);
   await page.evaluate(() => { window.teachly.action('split'); localStorage.removeItem('teachly.split'); });
   check('no page errors or blocked parts', errs.length === 0, errs.join(' | '));
   await b.close();

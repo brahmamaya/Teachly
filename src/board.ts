@@ -713,6 +713,12 @@ export class Board {
   }
 
   /** A palm is clearly bigger than this screen's usual finger touch. */
+  /** Use what another board learnt about this screen's finger sizes (the other side of a split screen): a classroom
+   *  board reports every finger as large, and a side that had not learnt that yet took each finger for a palm. */
+  shareTouchSizes(from: Board): void {
+    this.touchSizes = from.touchSizes;
+  }
+
   private isPalm(p: Ptr): boolean {
     if (!store.settings.palmErase || p.type !== 'touch') return false;
     const sz = Math.max(p.width, p.height);
