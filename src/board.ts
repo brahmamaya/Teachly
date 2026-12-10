@@ -255,9 +255,10 @@ export class Board {
    * whole page are fitted again to the new area; zoomed pages keep the same
    * part of the page and zoom.
    */
-  setInsets(next: { top: number; right: number; bottom: number; left: number }): void {
+  setInsets(next: { top: number; right: number; bottom: number; left: number }, glide = false): void {
     const o = this.insets;
     if (o.top === next.top && o.right === next.right && o.bottom === next.bottom && o.left === next.left) return;
+    const from = { ...this.cam };
     if (!this.w || !this.h) {
       this.insets = next;
       return;
@@ -269,6 +270,8 @@ export class Board {
     const fit = this.fitCam();
     for (const [id, v] of kept) store.cameras.set(id, v ? this.camOf(v) : { ...fit });
     this.invalidate('bg', 'ink', 'overlay');
+    // a side panel opened or closed: the page slides over to its new place instead of jumping
+    if (glide) this.glideFrom(from, true);
   }
 
   /** Zoom at which the whole page just fits on screen. */
@@ -426,6 +429,42 @@ export class Board {
     this.fx.ghost?.remove();
     this.fx = { ghost: null, anims: [] };
   }
+  /**
+   * Rubber band at the zoom limits: pinching past the largest or smallest zoom lets the board give a little (with
+   * growing resistance) and it springs back when the fingers lift. `over` is asked zoom / allowed zoom (1 = within).
+   * Only a CSS transform on the layers (cheap); not on classroom boards or with calm motion.
+   */
+  private stretchK = 1;
+  private stretch(over: number, x: number, y: number): void {
+    if (this.fxOff() || this.fxLite()) return;
+    const k = over >= 1 ? 1 + Math.min(0.12, (over - 1) * 0.35) : 1 - Math.min(0.1, (1 - over) * 0.35);
+    if (Math.abs(k - this.stretchK) < 1e-3) return;
+    this.stretchK = k;
+    for (const l of [this.bg, this.ink, this.overlay]) {
+      l.style.transformOrigin = `${x}px ${y}px`;
+      l.style.transform = k === 1 ? '' : `scale(${k})`;
+    }
+  }
+  private unstretch(): void {
+    const k = this.stretchK;
+    if (k === 1) return;
+    this.stretchK = 1;
+    for (const l of [this.bg, this.ink, this.overlay]) {
+      const o = l.style.transformOrigin;
+      l.style.transform = '';
+      if (l.animate) l.animate([{ transformOrigin: o, transform: `scale(${k})` }, { transformOrigin: o, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
+    }
+  }
+  /** "No page before this one": the board gives a small bump to the side and settles (Prev on the first page). */
+  bump(dir: 1 | -1): void {
+    if (this.fxOff() || this.fxLite()) return;
+    this.stopFx();
+    const anims = [this.bg, this.ink, this.overlay].map((l) =>
+      l.animate([{ transform: 'none' }, { transform: `translateX(${dir * 28}px)`, offset: 0.35 }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' }),
+    );
+    this.fx = { ghost: null, anims };
+  }
+
   /** Draws what is pending now, so an animation starts from the new picture (no one-frame flash of the old one). */
   private renderNow(): void {
     if (this.raf) cancelAnimationFrame(this.raf);
@@ -478,10 +517,10 @@ export class Board {
    * The view jumped (whole page, double-tap zoom): the new view is drawn once and its layers glide from where the old
    * view was to their place (a move and a scale of the drawn picture only: cheap, also on classroom boards).
    */
-  glideFrom(o: Camera): void {
+  glideFrom(o: Camera, always = false): void {
     this.stopFx();
     const c = this.cam;
-    if (this.fxOff() || !this.free) return;
+    if (this.fxOff() || (!this.free && !always)) return;
     const k = o.z / c.z, tx = (c.x - o.x) * o.z, ty = (c.y - o.y) * o.z;
     if (Math.abs(k - 1) < 1e-3 && Math.abs(tx) < 1 && Math.abs(ty) < 1) return;
     this.renderNow();
@@ -967,7 +1006,10 @@ export class Board {
         this.lastSeen.delete(id);
         this.pointers.delete(id);
         this.routed.delete(id);
-        if (r === 'gesture') this.gesture = null;
+        if (r === 'gesture') {
+          this.gesture = null;
+          this.unstretch();
+        }
         if (r === 'pan') this.panStart = null;
         // Finish (keep) whatever that lost touch was writing.
         if ((r === 'tool' || r === 'override') && lost) {
@@ -1169,6 +1211,7 @@ export class Board {
       case 'gesture':
         if (this.gesture) this.coast();
         this.gesture = null;
+        this.unstretch();
         break;
       case 'pan':
         if (this.panStart) this.coast();
@@ -1220,6 +1263,7 @@ export class Board {
     if (near && !g.held) navigator.vibrate?.(6);
     g.held = near;
     const mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
+    this.stretch(z / Math.max(fit * 0.3, Math.min(fit * 6, z)), mx, my);
     this.setCam({ x: g.wx - mx / z, y: g.wy - my / z, z });
     this.trackAt(mx, my);
   }
@@ -1234,6 +1278,7 @@ export class Board {
 
   cancelAll(): void {
     this.stopCoast();
+    this.unstretch();
     this.cancelTool();
     this.pointers.clear();
     this.routed.clear();

@@ -12589,3 +12589,10 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .pages-panel .pages-head .pg-cols { border-radius: 50%; width: 2.1em; height: 2.1em; display: grid; place-items: center; }
 /* the first page's picture sits in the middle of its card (it sat at the bottom edge of the grey card) */
 #app .library .lib-grid:not(.as-list) .nb-card:not(.nb-new):not(.has-cv) .nb-cover { align-items: center; }
+
+/* A newly chosen tool lifts a little out of the bar and settles (toward the board: up for a bottom bar, down for a top one). */
+#app .tb-btn.tb-rise .icon { animation: tb-rise 0.34s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes tb-rise { 0% { translate: 0 0; } 45% { translate: 0 -4px; scale: 1.12; } 100% { translate: 0 0; scale: 1; } }
+#app[data-tb='top'] .tb-btn.tb-rise .icon { animation-name: tb-rise-down; }
+@keyframes tb-rise-down { 0% { translate: 0 0; } 45% { translate: 0 4px; scale: 1.12; } 100% { translate: 0 0; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { #app .tb-btn.tb-rise .icon { animation: none; } }
