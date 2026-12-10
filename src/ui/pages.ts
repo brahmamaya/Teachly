@@ -4,7 +4,7 @@ import { store } from '../store';
 import type { Page } from '../types';
 import { icon } from './icons';
 import { lazyThumbs } from './pagegrid';
-import { fadeOut, toast } from './panel';
+import { calmMotion, fadeOut, toast } from './panel';
 
 // Pages (side panel): every page as a thumbnail in a vertical list.
 // Tap a page to open it; the buttons below act on the open page. The
@@ -284,7 +284,7 @@ export class PagesPanel {
   }
 
   private wireSort(panel: HTMLElement): void {
-    const smooth = !document.documentElement.classList.contains('lite') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const smooth = !document.documentElement.classList.contains('lite') && !calmMotion();
     type Drag = { list: HTMLElement; items: HTMLElement[]; from: number; to: number; tops: number[]; h: number; step: number; grab: number; grabX: number; s0: number; ghost: HTMLElement; x: number; y: number; out: boolean; raf: number };
     let d: Drag | null = null;
     let press = 0, sx = 0, sy = 0, cand: HTMLElement | null = null, pid = -1;

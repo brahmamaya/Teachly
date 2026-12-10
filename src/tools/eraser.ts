@@ -2,6 +2,7 @@ import type { Board, Ptr, Tool } from '../board';
 import { bbox, distToSegment, insideLasso, pointInPolygon, uid } from '../geometry';
 import { drawEl } from '../renderer';
 import { store } from '../store';
+import { calmMotion } from '../ui/panel';
 import { ui } from '../ui/scale';
 import type { El, PathEl, Rect } from '../types';
 
@@ -176,7 +177,7 @@ export class EraserTool implements Tool {
     const now = performance.now();
     if (now - this.dustAt < 50 || this.lasso) return;
     const root = document.documentElement;
-    if (root.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (root.classList.contains('lite') || calmMotion()) return;
     this.dustAt = now;
     const d = document.createElement('i');
     d.className = 'erase-dust';

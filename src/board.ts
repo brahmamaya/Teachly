@@ -3,7 +3,7 @@ import { Instruments } from './instruments';
 import { PAGE, setPageSize } from './page';
 import { drawBackground, drawEls, setAssetLoadCallback, setLazyImageLoader } from './renderer';
 import { store } from './store';
-import { toast } from './ui/panel';
+import { calmMotion, toast } from './ui/panel';
 import type { Camera, El, Rect, ToolId } from './types';
 
 export interface Ptr {
@@ -369,13 +369,59 @@ export class Board {
   private fx: { ghost: HTMLCanvasElement | null; anims: Animation[] } = { ghost: null, anims: [] };
   /** Reduced motion asked for: no board animations. Classroom boards (lite) get only the cheap ones. */
   private fxOff(): boolean {
-    return matchMedia('(prefers-reduced-motion: reduce)').matches || !this.bg.animate;
+    return calmMotion() || !this.bg.animate;
   }
   private fxLite(): boolean {
     return document.documentElement.classList.contains('lite');
   }
+  /** Recent finger positions while the board is slid (one finger in slide mode, or two fingers): the last 100 ms. */
+  private track: { x: number; y: number; z: number; t: number }[] = [];
+  private coastRaf = 0;
+  private trackAt(x: number, y: number): void {
+    const t = performance.now();
+    this.track.push({ x, y, z: this.cam.z, t });
+    while (this.track.length > 2 && t - this.track[0].t > 100) this.track.shift();
+  }
+  private stopCoast(): void {
+    if (this.coastRaf) cancelAnimationFrame(this.coastRaf);
+    this.coastRaf = 0;
+  }
+  /**
+   * A quick flick: the board keeps sliding and slows down softly, like a list on a tablet. Only after a real flick
+   * (the finger still moving when it lifts, not a pinch); a new touch stops it at once. Each frame is one view change,
+   * the same work as sliding with the finger. Not on classroom boards or with animations off.
+   */
+  private coast(): void {
+    const tr = this.track;
+    this.track = [];
+    if (tr.length < 2 || this.fxOff() || this.fxLite() || !this.free) return;
+    const a = tr[0], b = tr[tr.length - 1], now = performance.now();
+    const dt = b.t - a.t;
+    if (now - b.t > 60 || dt < 16 || Math.abs(b.z / a.z - 1) > 0.02) return;
+    let vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt; // screen px per ms
+    const sp = Math.hypot(vx, vy);
+    if (sp < 0.35) return;
+    if (sp > 2.5) {
+      vx *= 2.5 / sp;
+      vy *= 2.5 / sp;
+    }
+    let last = now;
+    const step = (t: number) => {
+      const d = Math.min(32, t - last);
+      last = t;
+      const c = this.cam;
+      this.setCam({ x: c.x - (vx * d) / c.z, y: c.y - (vy * d) / c.z, z: c.z });
+      const k = Math.exp(-d / 260); // a short glide (at most about 650 px): the teacher stays near what was written
+      vx *= k;
+      vy *= k;
+      this.coastRaf = Math.hypot(vx, vy) < 0.02 ? 0 : requestAnimationFrame(step);
+    };
+    this.coastRaf = requestAnimationFrame(step);
+  }
+
   /** Ends a running board animation at once (a new one starts, or the teacher is quick). */
   private stopFx(): void {
+    this.stopCoast();
     for (const a of this.fx.anims) a.cancel();
     this.fx.ghost?.remove();
     this.fx = { ghost: null, anims: [] };
@@ -864,6 +910,7 @@ export class Board {
 
   private onDown(e: PointerEvent): void {
     lastInputAt = performance.now();
+    this.stopCoast(); // a touch stops a sliding board where it is
     e.preventDefault();
     this.overlay.setPointerCapture(e.pointerId);
     const p = this.makePtr(e);
@@ -1005,6 +1052,7 @@ export class Board {
       }
       this.routed.set(p.id, 'pan');
       this.panStart = { sx: p.sx, sy: p.sy, cam: { ...this.cam } };
+      this.track = [];
       this.el.classList.add('panning');
       return;
     }
@@ -1055,6 +1103,7 @@ export class Board {
         if (this.panStart) {
           const c = this.panStart.cam;
           this.setCam({ x: c.x - (p.sx - this.panStart.sx) / c.z, y: c.y - (p.sy - this.panStart.sy) / c.z, z: c.z });
+          this.trackAt(p.sx, p.sy);
         }
         break;
       case 'instrument':
@@ -1075,9 +1124,11 @@ export class Board {
     this.startPos.delete(p.id);
     switch (route) {
       case 'gesture':
+        if (this.gesture) this.coast();
         this.gesture = null;
         break;
       case 'pan':
+        if (this.panStart) this.coast();
         this.panStart = null;
         this.el.classList.remove('panning');
         break;
@@ -1098,6 +1149,7 @@ export class Board {
   }
 
   private startGesture(ids: [number, number]): void {
+    this.track = [];
     const a = this.pointers.get(ids[0])!, b = this.pointers.get(ids[1])!;
     const mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
     const [wx, wy] = this.toWorld(mx, my);
@@ -1120,6 +1172,7 @@ export class Board {
     const z = Math.max(0.1, Math.min(8, g.cam.z * (d / g.startDist)));
     const mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
     this.setCam({ x: g.wx - mx / z, y: g.wy - my / z, z });
+    this.trackAt(mx, my);
   }
 
   private cancelTool(): void {
@@ -1131,6 +1184,7 @@ export class Board {
   }
 
   cancelAll(): void {
+    this.stopCoast();
     this.cancelTool();
     this.pointers.clear();
     this.routed.clear();
