@@ -139,7 +139,7 @@ export interface TapeEl extends BoxBase {
 export type BoxEl = TextEl | ImageEl | TableEl | TapeEl;
 export type El = PathEl | BoxEl;
 
-export type BgPattern = 'none' | 'grid' | 'lines' | 'fourline' | 'dots' | 'graph' | 'music' | 'cornell';
+export type BgPattern = 'none' | 'grid' | 'lines' | 'fourline' | 'dots' | 'graph' | 'music' | 'cornell' | 'qsol' | 'formula' | 'test' | 'lesson';
 
 export interface Page {
   id: string;

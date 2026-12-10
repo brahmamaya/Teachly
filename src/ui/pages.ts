@@ -5,6 +5,7 @@ import type { Page } from '../types';
 import { icon } from './icons';
 import { lazyThumbs } from './pagegrid';
 import { askName } from './library';
+import { type Hit, hasPdf, pdfHits, typedHits } from './pagesearch';
 import { calmMotion, esc, fadeOut, toast } from './panel';
 
 // Pages (side panel): every page as a thumbnail in a vertical list.
@@ -36,7 +37,10 @@ export class PagesPanel {
   /** The page just added: its picture in the list grows in once. */
   private fresh = '';
   /** Which tab of the panel is shown: every page, or the Outline (only the pages the teacher named, like chapters). */
-  private view: 'pages' | 'outline' = 'pages';
+  private view: 'pages' | 'outline' | 'search' = 'pages';
+  /** What was typed in Search (kept while the panel is open), and a token that stops an older PDF search. */
+  private query = '';
+  private searchRun = 0;
 
   /** The new page's picture grows into the list (drawn again once more so the class lands on it). */
   private markFresh(): void {
@@ -114,7 +118,26 @@ export class PagesPanel {
             <img alt="" draggable="false"><span>${k + 1}</span>${pages[k].tag ? `<em class="pt-tag">${esc(pages[k].tag!)}</em>` : ''}</button>`;
     const cols = this.cols;
     const head = `<header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small pg-cols" data-pg="cols" title="${cols === 2 ? 'One page per row' : 'Two pages per row'}" aria-label="${cols === 2 ? 'Show one page per row' : 'Show two pages per row'}">${icon(cols === 2 ? 'list' : 'grid', 18)}</button><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>`;
-    const tabs = `<div class="pg-tabs" role="tablist"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><i></i></div>`;
+    const tabs = `<div class="pg-tabs" role="tablist"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><button role="tab" data-pg="vsearch" aria-selected="${this.view === 'search'}">Search</button><i></i></div>`;
+    if (this.view === 'search') {
+      el.innerHTML = `
+      ${head}
+      ${tabs}
+      <label class="ps-box">${icon('magnifier', 18)}<input class="ps-q" type="search" enterkeyhint="search" placeholder="Search this notebook" aria-label="Search this notebook" value="${esc(this.query)}"></label>
+      <div class="ps-res pg-outline" aria-live="polite"></div>
+      <div class="pages-cur" aria-live="polite">Page <b>${i + 1}</b> of ${pages.length}</div>`;
+      const q = el.querySelector('.ps-q') as HTMLInputElement;
+      let t = 0;
+      q.addEventListener('input', () => {
+        clearTimeout(t);
+        t = window.setTimeout(() => {
+          this.query = q.value;
+          this.runSearch();
+        }, 200);
+      });
+      this.runSearch();
+      return;
+    }
     if (this.view === 'outline') {
       const named = pages.map((p, k) => [p, k] as const).filter(([p]) => p.tag);
       const rows = named.map(([p, k]) => `<button class="ol-row ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}"><b>${esc(p.tag!)}</b><span>p. ${k + 1}</span></button>`).join('');
@@ -154,6 +177,49 @@ export class PagesPanel {
       const r = on.getBoundingClientRect(), l = newList.getBoundingClientRect();
       if (r.top < l.top + 8 || r.bottom > l.bottom - 8) on.scrollIntoView({ block: 'center' });
     }
+  }
+
+  /**
+   * Fill the Search results: page names and typed text at once, then the PDF pages' text as it is read (a newer
+   * search, or leaving the tab, stops an older one). Each row shows the page and the words around the match.
+   */
+  private runSearch(): void {
+    const box = this.el?.querySelector('.ps-res') as HTMLElement | null;
+    if (!box) return;
+    const run = ++this.searchRun;
+    const q = this.query.trim().toLowerCase();
+    if (q.length < 2) {
+      box.innerHTML = `<p class="ol-empty">Type a word: page names, typed text${hasPdf(store.doc.pages) ? ' and the text of PDF pages' : ''} are searched.</p>`;
+      return;
+    }
+    const pages = store.doc.pages;
+    const hits: Hit[] = pages.flatMap((p, k) => typedHits(p, k, q));
+    const row = (h: Hit) => {
+      const a = esc(h.snip.slice(0, h.at)), m = esc(h.snip.slice(h.at, h.at + q.length)), z = esc(h.snip.slice(h.at + q.length));
+      const kind = h.where === 'name' ? 'Name' : h.where === 'pdf' ? 'PDF' : 'Text';
+      return `<button class="ol-row ps-row ${h.page === store.index ? 'on' : ''}" data-pg="go" data-i="${h.page}"><span class="ps-p">p. ${h.page + 1}</span><span class="ps-s"><em>${kind}</em> ${a}<mark>${m}</mark>${z}</span></button>`;
+    };
+    const paint = (note = '') => {
+      if (run !== this.searchRun) return;
+      const sorted = hits.slice().sort((x, y) => x.page - y.page || (x.where === 'name' ? -1 : 1));
+      box.innerHTML = (sorted.length ? sorted.map(row).join('') : '<p class="ol-empty">Nothing found yet.</p>') + (note ? `<p class="ps-note">${note}</p>` : '');
+    };
+    if (!hasPdf(pages)) return paint();
+    paint('Reading the PDF pages…');
+    let last = 0;
+    void pdfHits(
+      pages,
+      q,
+      (h) => hits.push(h),
+      (done, all) => {
+        const now = performance.now();
+        if (done === all || now - last > 250) {
+          last = now;
+          paint(done === all ? '' : `Reading the PDF pages… ${done} of ${all}`);
+        }
+      },
+      () => run !== this.searchRun || this.view !== 'search' || !this.el,
+    );
   }
 
   /** Pages per row in the list: two (a grid, the default) or one. */
@@ -505,12 +571,14 @@ export class PagesPanel {
         this.el?.querySelector('.pages-list')?.classList.add('pg-swap');
         return;
       case 'vpages':
-      case 'voutline': {
-        const v = b.dataset.pg === 'vpages' ? 'pages' : 'outline';
+      case 'voutline':
+      case 'vsearch': {
+        const v = b.dataset.pg === 'vpages' ? 'pages' : b.dataset.pg === 'voutline' ? 'outline' : 'search';
         if (v === this.view) return;
         this.view = v;
         this.render();
         this.el?.querySelector('.pages-list, .pg-outline')?.classList.add('pg-swap');
+        if (v === 'search') (this.el?.querySelector('.ps-q') as HTMLInputElement | null)?.focus();
         return;
       }
       case 'name':

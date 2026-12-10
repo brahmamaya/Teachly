@@ -845,6 +845,162 @@ function drawSurface(ctx: CanvasRenderingContext2D, bg: string, pattern: BgPatte
       ctx.stroke();
       break;
     }
+    case 'qsol':
+    case 'formula':
+    case 'test':
+    case 'lesson':
+      drawTemplate(ctx, pattern, dark, z, toSx, toSy);
+      break;
+  }
+}
+
+/**
+ * Teacher templates (Question–Solution, Formula sheet, Weekly test, Lesson plan): lines, boxes and small labels laid
+ * out on the page. Drawn with the same few context calls as the other patterns, so the PDF export draws them as well.
+ */
+function drawTemplate(
+  ctx: CanvasRenderingContext2D, kind: BgPattern, dark: boolean, z: number,
+  toSx: (x: number) => number, toSy: (y: number) => number,
+): void {
+  const W = PAGE.w, H = PAGE.h, m = 40, wide = W > H;
+  // Each part of a page has its own colour: bright on a dark board, deeper on a light one; soft tints behind headers.
+  const HUES: [number, number, number][] = dark
+    ? [[94, 234, 212], [147, 197, 253], [196, 181, 253], [249, 168, 212], [252, 211, 77], [134, 239, 172]]
+    : [[13, 148, 136], [37, 99, 235], [124, 58, 237], [219, 39, 119], [217, 119, 6], [22, 163, 74]];
+  const col = (i: number, a = 1) => {
+    const [r, g, b] = HUES[i % HUES.length];
+    return `rgba(${r},${g},${b},${a})`;
+  };
+  const tint = dark ? 0.14 : 0.1, edge = dark ? 0.55 : 0.5, rule = dark ? 0.16 : 0.14;
+  const ink = dark ? 'rgba(255,255,255,0.7)' : 'rgba(15,23,42,0.7)';
+  const line = (x0: number, y0: number, x1: number, y1: number, color: string, width = 1) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(toSx(x0)) + 0.5, Math.round(toSy(y0)) + 0.5);
+    ctx.lineTo(Math.round(toSx(x1)) + 0.5, Math.round(toSy(y1)) + 0.5);
+    ctx.stroke();
+  };
+  const ruled = (x0: number, x1: number, y0: number, y1: number, step: number, color: string) => {
+    if (step * z < 5) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let y = y0 + step; y < y1 - 4; y += step) {
+      const sy = Math.round(toSy(y)) + 0.5;
+      ctx.moveTo(toSx(x0), sy);
+      ctx.lineTo(toSx(x1), sy);
+    }
+    ctx.stroke();
+  };
+  /** A box with rounded corners (each of tl tr br bl on or off), drawn with curves the PDF export also knows. */
+  const shape = (x: number, y: number, w: number, h: number, r: number, corners = [1, 1, 1, 1]) => {
+    const [a, b, c, d] = corners.map((k) => k * r);
+    ctx.beginPath();
+    ctx.moveTo(toSx(x + a), toSy(y));
+    ctx.lineTo(toSx(x + w - b), toSy(y));
+    ctx.quadraticCurveTo(toSx(x + w), toSy(y), toSx(x + w), toSy(y + b));
+    ctx.lineTo(toSx(x + w), toSy(y + h - c));
+    ctx.quadraticCurveTo(toSx(x + w), toSy(y + h), toSx(x + w - c), toSy(y + h));
+    ctx.lineTo(toSx(x + d), toSy(y + h));
+    ctx.quadraticCurveTo(toSx(x), toSy(y + h), toSx(x), toSy(y + h - d));
+    ctx.lineTo(toSx(x), toSy(y + a));
+    ctx.quadraticCurveTo(toSx(x), toSy(y), toSx(x + a), toSy(y));
+    ctx.closePath();
+  };
+  const fillBox = (x: number, y: number, w: number, h: number, color: string, r = 14, corners?: number[]) => {
+    shape(x, y, w, h, r, corners);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const strokeBox = (x: number, y: number, w: number, h: number, color: string, width = 1.5, r = 14) => {
+    shape(x, y, w, h, r);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+  /** Text in world units; skipped when too small to read. Returns its (rough) width. */
+  const text = (t: string, x: number, y: number, size: number, color = ink, align: CanvasTextAlign = 'left', weight = 600) => {
+    const wd = t.length * size * 0.56;
+    if (size * z < 6) return wd;
+    ctx.fillStyle = color;
+    ctx.font = `${weight} ${Math.round(size * z * 10) / 10}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t, toSx(x), toSy(y));
+    return wd;
+  };
+  /** A coloured section: tinted header strip with a colour tab and its name, a soft border, ruled lines inside. */
+  const section = (t: string, i: number, x: number, y: number, w: number, h: number, step = 40, tab = true) => {
+    fillBox(x, y, w, h, col(i, tint * 0.35));
+    fillBox(x, y, w, 46, col(i, tint * 1.6), 14, [1, 1, 0, 0]);
+    if (tab) fillBox(x + 12, y + 12, 6, 22, col(i, 0.95), 3);
+    strokeBox(x, y, w, h, col(i, edge));
+    if (t) text(t, x + 28, y + 23, 20, col(i), 'left', 700);
+    ruled(x + 14, x + w - 14, y + 46, y + h, step, col(i, rule));
+  };
+  /** A label with a coloured line to write on: “Name ________”. */
+  const field = (t: string, i: number, x: number, y: number, w: number) => {
+    const tw = text(t, x, y, 20, col(i), 'left', 700);
+    line(x + tw + 10, y + 13, x + w, y + 13, col(i, edge), 1.5);
+  };
+  /** The page title in a soft coloured pill. */
+  const title = (t: string, i: number) => {
+    fillBox(m - 14, 20, t.length * 32 * 0.56 + 40, 54, col(i, tint * 1.8), 27);
+    text(t, m + 6, 47, 32, col(i), 'left', 800);
+  };
+  /** A thin line in all the colours, under a page's header. */
+  const rainbow = (y: number) => {
+    const n = HUES.length, seg = (W - 2 * m) / n;
+    for (let k = 0; k < n; k++) line(m + k * seg, y, m + (k + 1) * seg, y, col(k, 0.75), 3);
+  };
+  /** A solid coloured pill with a label (Question, Solution). */
+  const badge = (t: string, i: number, x: number, y: number, w: number) => {
+    fillBox(x, y, w, 44, col(i, 0.9), 22);
+    text(t, x + w / 2, y + 22, 21, dark ? '#0b1220' : '#ffffff', 'center', 800);
+  };
+
+  if (kind === 'qsol') {
+    const split = Math.round(W * 0.42), g = 16;
+    section('', 1, m / 2, 20, split - m / 2 - g / 2, H - 40, 44, false);
+    section('', 5, split + g / 2, 20, W - m / 2 - split - g / 2, H - 40, 44, false);
+    badge('Question', 1, m / 2 + 14, 21, 150);
+    badge('Solution', 5, split + g / 2 + 14, 21, 140);
+  } else if (kind === 'formula') {
+    title('Formula sheet', 2);
+    const tx = wide ? W * 0.42 : W * 0.45;
+    field('Topic', 2, tx, 47, W - 280 - tx);
+    rainbow(92);
+    const cols = wide ? 3 : 2, rows = wide ? 3 : 4, g = 20, y0 = 112;
+    const bw = (W - 2 * m - (cols - 1) * g) / cols, bh = (H - m - y0 - (rows - 1) * g) / rows;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) section('', r * cols + c, m + c * (bw + g), y0 + r * (bh + g), bw, bh, 1e9);
+  } else if (kind === 'test') {
+    title('Weekly test', 3);
+    const fw = (W - 2 * m - 60) / 4;
+    ['Name', 'Class', 'Date', 'Total marks'].forEach((t, i) => field(t, [0, 1, 2, 4][i], m + i * (fw + 20), 112, fw));
+    rainbow(150);
+    const y0 = 168, qx = m + 64, mx = W - m - 120, h = H - m - y0;
+    fillBox(m, y0, W - 2 * m, h, col(1, tint * 0.3));
+    fillBox(m, y0, qx - m, h, col(3, tint * 0.9), 14, [1, 0, 0, 1]);
+    fillBox(mx, y0, W - m - mx, h, col(4, tint * 0.9), 14, [0, 1, 1, 0]);
+    fillBox(m, y0, W - 2 * m, 44, col(1, tint * 1.4), 14, [1, 1, 0, 0]);
+    text('Q.', (m + qx) / 2, y0 + 22, 18, col(3), 'center', 800);
+    text('Answer', qx + 20, y0 + 22, 18, col(1), 'left', 800);
+    text('Marks', (mx + W - m) / 2, y0 + 22, 18, col(4), 'center', 800);
+    strokeBox(m, y0, W - 2 * m, h, col(1, edge));
+    line(qx, y0, qx, H - m, col(3, edge));
+    line(mx, y0, mx, H - m, col(4, edge));
+    ruled(m, W - m, y0, H - m, 44, col(1, rule));
+  } else {
+    title('Lesson plan', 0);
+    const fw = (W - 2 * m - 40) / 3;
+    ['Topic', 'Class', 'Date'].forEach((t, i) => field(t, i + 1, m + i * (fw + 20), 112, fw));
+    rainbow(150);
+    const parts = ['Objectives', 'Warm-up (5 min)', 'Teach', 'Practice', 'Homework', 'Notes after class'];
+    const cols = wide ? 3 : 2, rows = parts.length / cols, g = 20, y0 = 170;
+    const bw = (W - 2 * m - (cols - 1) * g) / cols, bh = (H - m - y0 - (rows - 1) * g) / rows;
+    parts.forEach((t, i) => section(t, i, m + (i % cols) * (bw + g), y0 + Math.floor(i / cols) * (bh + g), bw, bh));
   }
 }
 

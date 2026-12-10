@@ -35,6 +35,8 @@ export interface Settings {
   tapUndo?: boolean;
   /** Notebook tabs at the top (the notebooks opened lately); missing = on. */
   nbTabs?: boolean;
+  /** The "What's new" card seen last (its id). */
+  newsSeen?: string;
   /** Pages panel shows pages in one column instead of two (false = list); missing = two columns. */
   pagesGrid?: boolean;
   /** The three quick sizes in the pen tray (tap: that size; hold: keep the current size there), pens and highlighter apart. */

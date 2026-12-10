@@ -22,6 +22,8 @@ import {
 import { isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { NotebookTabs } from './tabs';
+import { wireScrubber } from './scrubber';
+import { NEWS, showNews } from './whatsnew';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { fastInkOn, hasFastInk } from '../io/fastink';
@@ -104,6 +106,10 @@ const PATTERN_ICONS: Record<BgPattern, string> = {
   graph: pat('<path d="M4 1v18M7 1v18M10 1v18M13 1v18M16 1v18M19 1v18M22 1v18M1 4h26M1 7h26M1 10h26M1 13h26M1 16h26" stroke-width=".6" opacity=".7"/>'),
   music: pat('<path d="M4 5h20M4 7h20M4 9h20M4 11h20M4 13h20" stroke-width=".8"/>'),
   cornell: pat('<path d="M9 1v14M1 15h26" opacity=".8"/>'),
+  qsol: pat('<path d="M12 1v18M1 6h26" opacity=".9"/><path d="M3 10h7M3 14h7M15 10h9M15 14h9" opacity=".5"/>'),
+  formula: pat('<path d="M4 4h20" opacity=".9"/><path d="M4 7h9v5H4zM15 7h9v5h-9zM4 13.5h9V17H4zM15 13.5h9V17h-9z" stroke-width=".9" opacity=".7"/>'),
+  test: pat('<path d="M4 4h9M17 4h7M1 7h26" opacity=".9"/><path d="M6 7v12M22 7v12M3 11h22M3 15h22" stroke-width=".8" opacity=".55"/>'),
+  lesson: pat('<path d="M4 4h12M1 7h26" opacity=".9"/><path d="M4 9h6v4H4zM11 9h6v4h-6zM18 9h6v4h-6zM4 14h6v4H4zM11 14h6v4h-6zM18 14h6v4h-6z" stroke-width=".8" opacity=".65"/>'),
 };
 const PATTERNS: [BgPattern, string][] = [
   ['none', 'Plain'],
@@ -114,6 +120,13 @@ const PATTERNS: [BgPattern, string][] = [
   ['graph', 'Graph'],
   ['music', 'Music'],
   ['cornell', 'Cornell'],
+];
+/** Ready-made teacher pages (a pattern with labels): picked from their own row in the menu. */
+const TEMPLATES: [BgPattern, string, string][] = [
+  ['qsol', 'Question / Solution', '#60a5fa'],
+  ['formula', 'Formula sheet', '#a78bfa'],
+  ['test', 'Weekly test', '#f472b6'],
+  ['lesson', 'Lesson plan', '#2dd4bf'],
 ];
 
 const SHAPES: [ShapeKind, string, string][] = [
@@ -370,6 +383,7 @@ export class App {
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
+    wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     new NotebookTabs(root, (fn) => this.board.turn('fade', fn));
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
@@ -408,7 +422,10 @@ export class App {
     this.startClock();
     // First open: a short welcome (not during automated browser tests, which set navigator.webdriver).
     if (!IS_PANE && !store.settings.welcomeDone && (!navigator.webdriver || (window as unknown as { __teachlyWelcome?: boolean }).__teachlyWelcome)) {
-      void import('./guide').then((m) => m.showWelcome(this.root, () => store.setSettings({ welcomeDone: true })));
+      void import('./guide').then((m) => m.showWelcome(this.root, () => store.setSettings({ welcomeDone: true, newsSeen: NEWS.id })));
+    } else if (!IS_PANE && store.settings.welcomeDone && store.settings.newsSeen !== NEWS.id && (!navigator.webdriver || (window as unknown as { __teachlyNews?: boolean }).__teachlyNews)) {
+      // after an update: once, what changed and where it is
+      window.setTimeout(() => showNews(this.root, () => store.setSettings({ newsSeen: NEWS.id })), 900);
     }
     this.applyScale();
     // Re-fit the toolbars whenever the screen size really changes. iPad
@@ -1537,7 +1554,7 @@ export class App {
         // Compact: board colour + pattern sketches, actions as icon tiles,
         // switches tucked under Settings, legal links small at the bottom.
         // each action in its own colour: the icon sits in a soft tile of that colour (clear at a glance, no clutter)
-        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
+        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', clean: '#e879f9', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
         const tile = (act: string, ic: string, label: string, extra = '') => `<button class="mt-tile" data-act="${act}" title="${label}" style="--c:${TILE_C[act] ?? '#94a3b8'}"><i class="mt-ic">${icon(ic, 22)}</i><span>${label}</span>${extra}</button>`;
         const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
         pop.className = 'popover pop-menu';
@@ -1548,6 +1565,7 @@ export class App {
               <label class="swatch custom" title="Any colour"><input type="color" id="board-color" value="${p.bg}" data-bgpick aria-label="Pick any board colour"></label></div>
           </div>
           <div class="mt-patterns">${PATTERNS.map(([k, n]) => `<button class="mt-pat ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n}" aria-label="${n}">${PATTERN_ICONS[k]}</button>`).join('')}</div>
+          <div class="mt-temps" role="group" aria-label="Page templates">${TEMPLATES.map(([k, n, c]) => `<button class="mt-temp ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n} page" aria-label="${n} page" style="--c:${c}"><i>${PATTERN_ICONS[k]}</i><span>${n}</span></button>`).join('')}</div>
           <div class="mt-grid">
             ${tile('library', 'notebook', 'Notebooks')}
             ${tile('new', 'new', 'New')}
@@ -1562,6 +1580,7 @@ export class App {
             ${tile('delete-page', 'trash', 'Delete page')}
             ${tile('split', 'sidebar', IS_PANE || this.split?.isOpen ? 'Close split' : 'Split screen')}
             ${tile('fullscreen', 'fullscreen', 'Full screen')}
+            ${tile('clean', 'hide', 'Clean screen')}
             ${tile('share-app', 'share', 'Share')}
             ${isInstalled() ? tile('tbedit', 'settings', 'Toolbar') : tile('install', 'download', 'Install')}
           </div>
@@ -2371,6 +2390,9 @@ export class App {
       case 'install':
         void installApp(this.root);
         return;
+      case 'clean':
+        this.closePopover();
+        return this.cleanScreen(true);
       case 'fullscreen':
         if (document.fullscreenElement) void document.exitFullscreen();
         else void document.documentElement.requestFullscreen?.().catch(() => toast('Full screen is not available here'));
@@ -2960,6 +2982,26 @@ export class App {
   /** Size the toolbar and panels for this screen (phone → 86" panel). */
   /** Room the open Pages panel takes at the side (only on wide screens and not on classroom boards: there the panel
    *  floats over the page as before). The page moves aside so nothing on it is hidden, like a book pushed over. */
+  /**
+   * Clean screen (for the projector): the toolbar and everything around the board fade away; only the page shows.
+   * Writing still works with the tool that was chosen. A small dot in the toolbar's corner (or Esc) brings it all back.
+   * The board keeps its size, so nothing on the page moves.
+   */
+  private cleanScreen(on: boolean): void {
+    if (on === this.root.classList.contains('clean')) return;
+    this.root.classList.toggle('clean', on);
+    this.root.querySelector('.clean-exit')?.remove();
+    if (!on) return;
+    const b = document.createElement('button');
+    b.className = 'clean-exit';
+    b.title = 'Show the toolbar';
+    b.setAttribute('aria-label', 'Show the toolbar');
+    b.innerHTML = icon('menu', 20);
+    b.addEventListener('click', () => this.cleanScreen(false));
+    this.root.appendChild(b);
+    toast('Clean screen. Tap the small button in the corner to bring the toolbar back');
+  }
+
   /** The tool the toolbar showed as chosen last time (a newly chosen one lifts). */
   private toolShown = '';
   private sideOpen = false;
@@ -3164,6 +3206,7 @@ export class App {
       else if (e.key === 'Escape') {
         // One layer at a time: an open menu, then the Pages panel (when nothing is selected), then the selection.
         if (this.popover) this.closePopover();
+        else if (this.root.classList.contains('clean')) this.cleanScreen(false);
         else if (this.pages.open && !store.selection.size) this.pages.close();
         else store.clearSelection();
       } else if (e.key === 'PageDown') this.action('next');
