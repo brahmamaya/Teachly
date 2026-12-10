@@ -9825,7 +9825,7 @@ button,
 /* the colour flower under the bar (opens from the rainbow circle) */
 .pop-tray .pt-wheel { cursor: pointer; }
 .pop-tray .pt-wheel.open { box-shadow: 0 0 0 2.5px var(--pt-bg), 0 0 0 4.5px #fff; }
-.pop-tray .pt-wheelbox { display: flex; justify-content: center; padding: 14px 16px 10px; animation: fade-in 0.2s ease; }
+.pop-tray .pt-wheelbox { display: flex; justify-content: center; padding: 14px 16px 10px; } /* opened by togglePenWheel (a rise and fade) */
 .pop-tray .pt-flower { width: min(300px, 74vw, 46vh); height: auto; aspect-ratio: 1; touch-action: manipulation; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5)); }
 .pop-tray .pt-flower [data-wc] { cursor: pointer; }
 .lite .pop-tray .pt-wheelbox { animation: none; }
