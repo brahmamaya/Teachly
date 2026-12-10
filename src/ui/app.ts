@@ -22,6 +22,7 @@ import {
 import { isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { NotebookTabs } from './tabs';
+import { wireScrubber } from './scrubber';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { fastInkOn, hasFastInk } from '../io/fastink';
@@ -370,6 +371,7 @@ export class App {
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
+    wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     new NotebookTabs(root, (fn) => this.board.turn('fade', fn));
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
