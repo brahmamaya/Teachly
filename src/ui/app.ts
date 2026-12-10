@@ -285,6 +285,11 @@ function hexAlpha(): number {
   return typeof a === 'number' && a >= 0.2 && a <= 1 ? a : 1;
 }
 
+/** How far along its track a slider value sits, as a CSS percentage (the filled part of the pen-size slider). */
+function sliderPct(v: number, min: number, max: number): string {
+  return `${(((v - min) / (max - min)) * 100).toFixed(1)}%`;
+}
+
 export class App {
   board: Board;
   editor: TextEditor;
@@ -1680,7 +1685,7 @@ export class App {
             <div class="pt-cpanel">
               <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
               <div class="pt-opts n3-size">
-                <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
+                <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" step="0.1" value="${size}" style="--p:${sliderPct(size, 1, hl ? 60 : 40)}" data-pensize aria-label="Size">
               </div>
             </div>`;
   }
@@ -1971,6 +1976,7 @@ export class App {
     // Write straight into the tool state: no toolbar rebuild on every tick.
     if (el.dataset.pensize !== undefined) {
       Object.assign(store.tool, store.tool.penStyle === 'highlighter' ? { hlSize: v } : { size: v });
+      el.style.setProperty('--p', sliderPct(v, Number(el.min), Number(el.max)));
       const prev = this.popover?.querySelector('[data-penprev]') as HTMLElement | null;
       if (prev) prev.style.width = prev.style.height = `${Math.min(26, v + 2)}px`;
     } else if (el.dataset.hexsize !== undefined) {
