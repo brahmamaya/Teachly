@@ -624,10 +624,11 @@ export class SubjectPanel {
     };
     const draw = () => {
       let html = '';
+      // each subject's own soft colour (a dot, tinted tiles, the chapter numbers)
+      const COL: Record<string, string> = { physics: '#818cf8', chemistry: '#fb923c', maths: '#2dd4bf' };
       if (step.k === 'class') {
         // a plain list: each subject is a row (its colour only as a small dot), each class a quiet button with the
         // number of chapters ready
-        const COL: Record<string, string> = { physics: '#818cf8', chemistry: '#fb923c', maths: '#2dd4bf' };
         html = `<div class="spk-title"><span class="spk-tt">Subject shapes</span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
           ${SUBJECTS.map((s, si) => {
             const col = COL[s.id] ?? '#6366f1';
@@ -643,9 +644,9 @@ export class SubjectPanel {
         const st = step;
         const s = SUBJECTS.find((x) => x.id === st.s)!;
         const c = s.classes.find((x) => x.id === st.c)!;
-        html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">${icon('prev', 18)}</button><span class="spk-tt">${esc(c.name)}<small>${esc(s.name)}</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
-          <div class="spk-list">${c.chapters
-            .map((ch, i) => `<button class="spk-item spk-ch ${ch.comps ? 'ready' : ''} ${current === ch.id ? 'on' : ''}" data-ch="${ch.id}" ${ch.comps ? '' : 'disabled'}><b class="spk-n">${i + 1}</b><span>${esc(ch.name)}</span>${ch.comps ? '' : '<i>Soon</i>'}</button>`)
+        html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">${icon('prev', 18)}</button><span class="spk-tt">${esc(c.name)}<small class="spk-sub" style="--c:${COL[s.id] ?? '#818cf8'}">${esc(s.name)}</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
+          <div class="spk-list" style="--c:${COL[s.id] ?? '#818cf8'}">${c.chapters
+            .map((ch, i) => `<button class="spk-item spk-ch ${ch.comps ? 'ready' : ''} ${current === ch.id ? 'on' : ''}" data-ch="${ch.id}" style="--i:${i}" ${ch.comps ? '' : 'disabled'}><b class="spk-n">${i + 1}</b><span>${esc(ch.name)}</span>${ch.comps ? '' : '<i>Soon</i>'}</button>`)
             .join('')}</div>`;
       }
       box.innerHTML = `<div class="spk-step ${step.k === 'class' ? 'back' : 'fwd'}">${html}</div>`;
