@@ -42,7 +42,7 @@ const { check, finish } = require('./lib.cjs');
   // 3. bump on the first page
   await page.click('[data-act=prev]');
   await page.waitForTimeout(60);
-  check('Prev on the first page bumps the board (and stays on page 1)', (await anims()) >= 3 && (await page.evaluate(() => window.__teachly.store.index)) === 0);
+  check('Prev on the first page bumps the board (and stays on page 1)', (await anims()) >= 2 && (await page.evaluate(() => window.__teachly.store.index)) === 0);
   await page.waitForTimeout(500);
   // 4. zoom stretch past the limit (Slide mode)
   await page.click('[data-act=slide]');

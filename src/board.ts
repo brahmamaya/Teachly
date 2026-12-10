@@ -435,21 +435,27 @@ export class Board {
    * Only a CSS transform on the layers (cheap); not on classroom boards or with calm motion.
    */
   private stretchK = 1;
+  /** Behind the moving layers the page colour shows (not the white of the window) while they slide or shrink. */
+  private backFill(): void {
+    if (this.el.style.backgroundColor !== store.page.bg) this.el.style.backgroundColor = store.page.bg;
+  }
   private stretch(over: number, x: number, y: number): void {
     if (this.fxOff() || this.fxLite()) return;
     const k = over >= 1 ? 1 + Math.min(0.12, (over - 1) * 0.35) : 1 - Math.min(0.1, (1 - over) * 0.35);
     if (Math.abs(k - this.stretchK) < 1e-3) return;
     this.stretchK = k;
+    this.backFill();
+    // growing: every layer (nothing behind shows); shrinking: only the writing, so no empty edge appears
     for (const l of [this.bg, this.ink, this.overlay]) {
       l.style.transformOrigin = `${x}px ${y}px`;
-      l.style.transform = k === 1 ? '' : `scale(${k})`;
+      l.style.transform = k === 1 || (k < 1 && l === this.bg) ? '' : `scale(${k})`;
     }
   }
   private unstretch(): void {
     const k = this.stretchK;
     if (k === 1) return;
     this.stretchK = 1;
-    for (const l of [this.bg, this.ink, this.overlay]) {
+    for (const l of k < 1 ? [this.ink, this.overlay] : [this.bg, this.ink, this.overlay]) {
       const o = l.style.transformOrigin;
       l.style.transform = '';
       if (l.animate) l.animate([{ transformOrigin: o, transform: `scale(${k})` }, { transformOrigin: o, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
@@ -459,7 +465,8 @@ export class Board {
   bump(dir: 1 | -1): void {
     if (this.fxOff() || this.fxLite()) return;
     this.stopFx();
-    const anims = [this.bg, this.ink, this.overlay].map((l) =>
+    // only the writing moves (the page background stays, so no empty edge shows at the side)
+    const anims = [this.ink, this.overlay].map((l) =>
       l.animate([{ transform: 'none' }, { transform: `translateX(${dir * 28}px)`, offset: 0.35 }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' }),
     );
     this.fx = { ghost: null, anims };
@@ -523,6 +530,7 @@ export class Board {
     if (this.fxOff() || (!this.free && !always)) return;
     const k = o.z / c.z, tx = (c.x - o.x) * o.z, ty = (c.y - o.y) * o.z;
     if (Math.abs(k - 1) < 1e-3 && Math.abs(tx) < 1 && Math.abs(ty) < 1) return;
+    this.backFill();
     this.renderNow();
     const anims = [this.bg, this.ink, this.overlay].map((l) =>
       l.animate([{ transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${k})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }),
