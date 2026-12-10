@@ -362,6 +362,27 @@ export class Board {
     return hex(ink[k] * a + bg[0] * (1 - a), ink[k + 1] * a + bg[1] * (1 - a), ink[k + 2] * a + bg[2] * (1 - a));
   }
 
+  /**
+   * Writing that comes from somewhere else (the zoom-writing strip): the event goes to the tool in use as if it were on
+   * the board, `map` turning each screen point (client px) into a point on the page.
+   */
+  feed(e: PointerEvent, map: (cx: number, cy: number) => [number, number]): void {
+    lastInputAt = performance.now();
+    const all = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    const conv = (ev: PointerEvent): [number, number, number] => [...map(ev.clientX, ev.clientY), this.pressure(ev)];
+    const [x, y] = map(e.clientX, e.clientY);
+    const [sx, sy] = this.toScreen(x, y);
+    const p: Ptr = {
+      id: e.pointerId + 7000, x, y, sx, sy, p: this.pressure(e), type: e.pointerType, width: e.width, height: e.height,
+      shift: false, alt: false, ctrl: false, button: e.button,
+      samples: all.length ? all.map(conv) : [[x, y, this.pressure(e)]], predicted: [], time: e.timeStamp,
+    };
+    if (e.type === 'pointerdown') this.tool.down(p);
+    else if (e.type === 'pointermove') this.tool.move(p);
+    else this.tool.up(p);
+    this.invalidate('overlay');
+  }
+
   /** Give a page that has never been shown the fitted view. */
   ensureCam(): void {
     if (!store.cameras.has(store.page.id) || store.camera.z < this.fitZ * 0.3 - 1e-3) store.setCamera(this.fitCam());

@@ -1211,6 +1211,9 @@ export class App {
   /** When the menu opened: the click a phone sends right after the finger lifts must not press what now lies under it. */
   private popOpenedAt = 0;
 
+  /** Zoom writing (made when first used). */
+  private zoomWrite: import('./zoomwrite').ZoomWrite | null = null;
+
   /** The button the open popover belongs to (to place it again when its content arrives later). */
   private popAnchor: HTMLElement | null = null;
 
@@ -1489,6 +1492,7 @@ export class App {
           ${this.menuItem('spotlight', 'spotlight', 'Spotlight')}
           ${this.menuItem('curtain', 'curtain', 'Screen cover')}
           ${this.menuItem('magnifier', 'magnifier', 'Magnifier')}
+          ${this.menuItem('zoomwrite', 'text', 'Zoom writing', !!this.zoomWrite?.isOpen)}
           ${this.menuItem('graph', 'graph', 'Graph y = f(x)')}
           ${this.menuItem('calc', 'calc', 'Calculator')}
           ${this.menuItem('picker', 'dice', 'Random picker')}
@@ -2379,6 +2383,10 @@ export class App {
         return toggleCurtain(this.root.querySelector('#board') as HTMLElement);
       case 'magnifier':
         return toggleMagnifier(this.root, b);
+      case 'zoomwrite':
+        this.closePopover();
+        void import('./zoomwrite').then(({ ZoomWrite }) => (this.zoomWrite ??= new ZoomWrite(this.root, b)).toggle());
+        return;
       case 'graph':
         return openGraph(this.root, b);
       case 'calc':

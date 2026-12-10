@@ -149,6 +149,43 @@ const { check, finish } = require('./lib.cjs');
   const placed = await page.evaluate(() => { const s = window.__teachly.store; return [s.page.els.length, s.selection.size, s.page.els.filter((e) => e.group).length]; });
   check('tapping it puts it on this page, selected as one group', placed[0] === n0e + 2 && placed[1] === 2 && placed[2] === 2, placed.join());
   await shot('placed');
+
+  // --- zoom writing: write big in the strip, it lands small in the frame on the page
+  await page.evaluate(() => { const s = window.__teachly.store; s.select([]); s.goTo(4); s.setTool({ tool: 'pen', color: '#ffffff', size: 4 }); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const x = document.createElement('button'); x.dataset.act = 'zoomwrite'; document.querySelector('.tb-left').appendChild(x); x.click(); x.remove(); });
+  await page.waitForTimeout(700);
+  check('Zoom writing opens its strip and frame', !!(await page.$('.zw-strip canvas')) && !!(await page.$('.zw-frame')));
+  const cb = await page.$eval('.zw-canvas', (c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+  const fr0 = await page.$eval('.zw-frame', (f) => f.getBoundingClientRect().left);
+  const n0z = await page.evaluate(() => window.__teachly.store.page.els.length);
+  // a big "W" across the left part of the strip
+  const pts = [[0.08, 0.3], [0.16, 0.75], [0.24, 0.4], [0.32, 0.75], [0.4, 0.3]];
+  await page.mouse.move(cb[0] + pts[0][0] * cb[2], cb[1] + pts[0][1] * cb[3]);
+  await page.mouse.down();
+  for (const [u, v] of pts.slice(1)) await page.mouse.move(cb[0] + u * cb[2], cb[1] + v * cb[3], { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const res = await page.evaluate(() => {
+    const s = window.__teachly.store, e = s.page.els[s.page.els.length - 1];
+    let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9;
+    for (let i = 0; i < e.pts.length; i += 3) { x1 = Math.min(x1, e.pts[i]); x2 = Math.max(x2, e.pts[i]); y1 = Math.min(y1, e.pts[i + 1]); y2 = Math.max(y2, e.pts[i + 1]); }
+    return { n: s.page.els.length, type: e.type, w: x2 - x1, h: y2 - y1, x1, y1 };
+  });
+  check('writing in the strip puts one line on the page, small', res.n === n0z + 1 && res.type === 'path' && res.w < 260 && res.w > 120, JSON.stringify(res));
+  await shot('zoom1');
+  // near the right end: the frame moves on by itself
+  await page.mouse.move(cb[0] + 0.86 * cb[2], cb[1] + 0.4 * cb[3]);
+  await page.mouse.down();
+  await page.mouse.move(cb[0] + 0.92 * cb[2], cb[1] + 0.7 * cb[3], { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const fr1 = await page.$eval('.zw-frame', (f) => f.getBoundingClientRect().left);
+  check('writing near the strip end moves the frame on', fr1 > fr0 + 50, `${fr0} → ${fr1}`);
+  await shot('zoom2');
+  await page.click('[data-zw=close]');
+  await page.waitForTimeout(400);
+  check('closing removes the strip', !(await page.$('.zw-strip')));
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();

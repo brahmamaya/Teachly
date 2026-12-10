@@ -12774,3 +12774,30 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .pop-elements .el-put span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pop-elements .el-del { position: absolute; top: -4px; right: -4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: #334155; color: #fff; cursor: pointer; }
 .pop-elements .el-empty { margin: 4px 6px 8px; font-size: 13px; line-height: 1.45; opacity: 0.8; grid-column: 1 / -1; }
+
+/* Zoom writing: the strip at the bottom and the frame on the page */
+#app .zw-strip {
+  position: fixed;
+  z-index: 55;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  height: min(32vh, 240px);
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(24, 24, 27, 0.94);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(45, 212, 191, 0.45);
+  animation: soft-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 0.18s ease;
+}
+#app .zw-strip.leaving { opacity: 0; }
+#app .zw-canvas { flex: 1; min-width: 0; height: 100%; border-radius: 12px; cursor: crosshair; }
+#app .zw-side { display: grid; grid-template-columns: repeat(2, 40px); grid-auto-rows: 1fr; gap: 6px; }
+#app .zw-side button { border: 0; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); color: #fff; font: 700 18px system-ui, sans-serif; cursor: pointer; transition: scale 0.12s ease, background-color 0.15s ease; }
+#app .zw-side button:active { scale: 0.9; }
+#app .zw-side [data-zw='close'] { background: rgba(244, 63, 94, 0.25); }
+#app .zw-frame { position: fixed; z-index: 24; pointer-events: none; border: 2px solid #2dd4bf; border-radius: 6px; background: rgba(45, 212, 191, 0.08); transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease, opacity 0.18s ease; }
+#app .zw-frame.leaving { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #app .zw-strip { animation: none; } #app .zw-frame { transition: none; } }
+@media (max-width: 600px) { #app .zw-side { grid-template-columns: 36px; } #app .zw-side [data-zw='in'], #app .zw-side [data-zw='out'] { display: none; } }
