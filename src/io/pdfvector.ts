@@ -294,7 +294,7 @@ type SrcPage = { key: string; page: number; el: El & { type: 'image' } };
 /** Small mode: an original PDF heavier than this per page (a scanned book) goes in as small pictures instead. */
 const HEAVY_PAGE = 180_000;
 
-export async function makePdf(notebookPages: Page[], k: number, opts: { small?: boolean } = {}): Promise<{ blob: Blob; pictures: number }> {
+export async function makePdf(notebookPages: Page[], k: number, opts: { small?: boolean; onPage?: (done: number, total: number) => void } = {}): Promise<{ blob: Blob; pictures: number }> {
   if (opts.small) k = Math.min(k, 1.6);
   // Pictures kept on the device as assets are written out as data URLs first, and every
   // picture is ready before anything is drawn (items drawn as pictures need them loaded).
@@ -369,6 +369,7 @@ export async function makePdf(notebookPages: Page[], k: number, opts: { small?: 
     }
     flush();
     plan.push({ r, parts });
+    opts.onPage?.(plan.length, pages.length);
     await new Promise((ok) => setTimeout(ok, 0)); // let the screen breathe between pages
   }
   const board = pdf.output('arraybuffer');

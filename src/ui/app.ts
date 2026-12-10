@@ -1326,6 +1326,10 @@ export class App {
     // It opens out of its button, sliding in from the toolbar's side. (Its transform origin stays at 0 0: the menu is
     // scaled for the screen from its top-left corner; moving the origin pushed it off the screen on phones.)
     pop.style.setProperty('--pop-dy', edge === 'bottom' ? '10px' : edge === 'top' ? '-10px' : '0px');
+    // Where its button is, seen from the menu's corner: the small scale on open/close is paired with a matching move,
+    // so the menu grows out of (and shrinks back into) its button although its origin stays at the corner.
+    pop.style.setProperty('--pop-ox', `${Math.round(ax - left)}px`);
+    pop.style.setProperty('--pop-oy', `${Math.round(edge === 'bottom' ? ph : 0)}px`);
   }
 
   private popArrow: HTMLElement | null = null;
@@ -2493,7 +2497,7 @@ export class App {
         void import('./pdfrange').then(async ({ askPdfRange }) => {
           const total = store.doc.pages.length;
           const r = await askPdfRange(this.root, { total, current: store.index + 1, title: store.doc.title || 'Notebook', pages: store.doc.pages });
-          if (r) await this.withProgress('Making PDF', () => exportPdf(b, r));
+          if (r) await this.withProgress('Making PDF', (p) => exportPdf(b, r, p));
         });
         return;
       case 'shot':
@@ -2599,10 +2603,20 @@ export class App {
   private async withProgress(label: string, fn: (p: (d: number, t: number) => void) => Promise<void>): Promise<void> {
     const el = document.createElement('div');
     el.className = 'progress-toast';
-    el.textContent = `${label}…`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="pt-row"><b></b><small></small></span><i class="pt-bar wait"><u></u></i>';
+    (el.querySelector('b') as HTMLElement).textContent = `${label}…`;
+    const count = el.querySelector('small') as HTMLElement, bar = el.querySelector('.pt-bar') as HTMLElement;
     this.root.appendChild(el);
     try {
-      await fn((d, t) => (el.textContent = `${label}… ${d}/${t}`));
+      // The bar fills as the work goes (a soft moving stripe until the first step is known).
+      await fn((d, t) => {
+        count.textContent = `${d} / ${t}`;
+        bar.classList.remove('wait');
+        bar.style.setProperty('--p', String(t ? Math.min(1, d / t) : 0));
+      });
+      bar.classList.remove('wait');
+      bar.style.setProperty('--p', '1');
     } catch (e) {
       // Physica Notes was updated while this page stayed open: the part that opens
       // PDF / PowerPoint / files is a newer file now. Save, reload once (the
@@ -2610,7 +2624,7 @@ export class App {
       if (isStaleCode(e) && reloadForUpdate()) return;
       toast(`Could not finish: ${(e as Error).message}`, 4000);
     } finally {
-      el.remove();
+      fadeOut(el, 220);
     }
   }
 

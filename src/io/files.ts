@@ -408,11 +408,11 @@ export async function exportScreenshot(board: Board): Promise<void> {
  * background go in as vector lines, pictures as they are stored, and pages
  * of an opened PDF as the original PDF pages (see io/pdfvector.ts).
  */
-export async function exportPdf(_board: Board, r?: { from: number; to: number; small?: boolean }): Promise<void> {
+export async function exportPdf(_board: Board, r?: { from: number; to: number; small?: boolean }, onPage?: (done: number, total: number) => void): Promise<void> {
   const { makePdf } = await import('./pdfvector');
   const all = store.doc.pages;
   const from = r?.from ?? 1, to = r?.to ?? all.length;
-  const { blob, pictures } = await makePdf(all.slice(from - 1, to), liteDevice() ? 2.25 : 3, { small: r?.small });
+  const { blob, pictures } = await makePdf(all.slice(from - 1, to), liteDevice() ? 2.25 : 3, { small: r?.small, onPage });
   const base = safeName(store.doc.title);
   sendPdf(blob, from === 1 && to === all.length ? `${base}.pdf` : `${base} pages ${from}-${to}.pdf`, !!r?.small);
   const mb = blob.size / 1048576;

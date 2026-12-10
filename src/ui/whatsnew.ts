@@ -27,7 +27,7 @@ export function showNews(host: HTMLElement, done: () => void): void {
     <button class="btn primary wide" data-wn="ok">Got it</button></div>`;
   host.appendChild(back);
   const close = () => {
-    fadeOut(back, 200);
+    fadeOut(back, 220);
     done();
   };
   back.addEventListener('click', (e) => {

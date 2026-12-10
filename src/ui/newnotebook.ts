@@ -65,7 +65,7 @@ export function askNewNotebook(host: HTMLElement, o: { name: string }): Promise<
     paint();
 
     const done = (v: NewNotebook | null) => {
-      fadeOut(back, 180);
+      fadeOut(back, 220);
       resolve(v);
     };
     box.addEventListener('click', (e) => {
