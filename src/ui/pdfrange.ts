@@ -189,8 +189,15 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
         const cards = nums.map((n, i) => ({ n, url: urls[i] }));
         const order = cards.length === 3 ? [cards[0], cards[2], cards[1]] : cards.length === 2 ? [cards[1], cards[0]] : cards;
         stack.style.setProperty('--k', String(cards.length));
-        stack.classList.toggle('first', !stack.childElementCount);
-        stack.replaceChildren(
+        const first = !stack.childElementCount;
+        stack.classList.toggle('first', first);
+        // Old cards slide down and fade while the new ones rise in (a crossfade, never an empty flash).
+        const old = [...stack.children].filter((c) => !c.classList.contains('out')) as HTMLElement[];
+        old.forEach((c) => {
+          c.classList.add('out');
+          window.setTimeout(() => c.remove(), 240);
+        });
+        stack.append(
           ...order.map((c, i) => {
             const el = document.createElement('div');
             el.className = 'dl-card';
@@ -207,10 +214,10 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
             return el;
           }),
         );
-      }, 260);
+      }, stack.childElementCount ? 260 : 0); // the first stack at once, so the window opens with its pages
     };
     const done = (v: PageRange | null) => {
-      fadeOut(back, 180);
+      fadeOut(back, 220);
       resolve(v);
     };
 
@@ -318,7 +325,7 @@ export function askPdfPlace(host: HTMLElement, o: { current: number; total: numb
     let mode = o.ownFirst ? 'own' : 'end';
     const paint = () => box.querySelectorAll<HTMLElement>('.dl-row').forEach((r) => r.classList.toggle('on', r.dataset.m === mode));
     const done = (v: number | null) => {
-      fadeOut(back, 180);
+      fadeOut(back, 220);
       resolve(v);
     };
     paint();

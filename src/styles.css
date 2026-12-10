@@ -13042,3 +13042,20 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .dl-pdf .wh { scroll-snap-type: y mandatory; }
 .dl-pdf .wh-i { scroll-snap-stop: normal; transition: none; will-change: transform, opacity; font-weight: 600; transform-origin: 50% 50%; }
 .dl-pdf .wh-i[data-d='0'] { font-weight: 800; }
+/* Download PDF, smoother: the window rises in on a soft spring and sinks away when closed; page cards crossfade */
+.dl-back { animation: fade-in 0.22s ease both; }
+.dl-back > .dl-box { animation: dl-rise 0.38s cubic-bezier(0.2, 0.95, 0.3, 1.08) both; }
+@keyframes dl-rise { from { opacity: 0; translate: 0 18px; scale: 0.955; } }
+.dl-back.leaving { translate: 0 0; transition: opacity 0.2s ease !important; }
+.dl-back.leaving > .dl-box { translate: 0 10px; scale: 0.965; transition: translate 0.2s cubic-bezier(0.4, 0, 1, 1), scale 0.2s cubic-bezier(0.4, 0, 1, 1); }
+.dl-card.out { opacity: 0; translate: 0 10px; scale: 0.94; z-index: 0; transition: opacity 0.2s ease, translate 0.22s ease, scale 0.22s ease; pointer-events: none; }
+.dl-stack:not(.first) .dl-card:not(.out) { animation: dl-card-swap 0.3s 0.05s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes dl-card-swap { from { opacity: 0; translate: 0 -8px; scale: 1.03; } }
+.dl-go { transition: transform 0.15s var(--ease), filter 0.2s ease; }
+@media (hover: hover) { .dl-go:hover { filter: brightness(1.07); } }
+.lite .dl-back, .lite .dl-back > .dl-box, .lite .dl-stack .dl-card { animation: none !important; }
+.lite .dl-card.out { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dl-back, .dl-back > .dl-box, .dl-stack .dl-card { animation: none !important; }
+  .dl-card.out { display: none; }
+}
