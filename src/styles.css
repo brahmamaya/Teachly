@@ -9692,11 +9692,12 @@ button,
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+.pop-tray { --pt-bg: #38383b; } /* deep grey (owner, 2026-12-10: darker); the pens' light edges still show on it */
 .pop-tray .pt-pens,
 .pop-tray .pt-cpanel,
 .pop-tray .pt-wheelbox {
-  background: #5f5f61;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 3px 14px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+  background: var(--pt-bg);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 .pop-tray .pt-pens {
   flex: none;
@@ -9735,12 +9736,12 @@ button,
   width: 97.5px;
   height: 24.9px;
   filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.3));
-  transition: translate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  transition: translate 0.3s cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 .pop-tray .pt-pen.on .pt-svg { translate: 25px 0; }
 .pop-tray .pt-pen:active .pt-svg { translate: 6px 0; }
 .pop-tray .pt-pen.on:active .pt-svg { translate: 27px 0; }
-.pop-tray .pt-pen.rise .pt-svg { animation: pt-slide 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.pop-tray .pt-pen.rise .pt-svg { animation: pt-slide 0.3s cubic-bezier(0.22, 0.8, 0.28, 1); }
 @keyframes pt-slide { from { translate: 0 0; } }
 /* the star for keyboards and screen readers: hidden until focused */
 .pop-tray .pt-fav {
@@ -9803,14 +9804,16 @@ button,
   transition: transform 0.12s ease;
 }
 .pop-tray .pt-col:active { transform: scale(0.9); }
-.pop-tray .pt-col.on { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
+.pop-tray .pt-col.on { box-shadow: 0 0 0 2.5px var(--pt-bg), 0 0 0 4.5px #fff; }
 .pop-tray .pt-wheel { position: relative; background: conic-gradient(from 0deg, #ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30); overflow: hidden; }
 .pop-tray .pt-wheel::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 62%); }
-.pop-tray .pt-wheel.on { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
+.pop-tray .pt-wheel.on { box-shadow: 0 0 0 2.5px var(--pt-bg), 0 0 0 4.5px #fff; }
 .pop-tray .pt-opts { display: flex; padding: 16px 0 2px; border: 0; background: none; }
 .pop-tray .pt-opts input[type='range'] { width: 100%; min-width: 0; margin: 0; }
 .pop-tray .pt-wheelbox { border-radius: 28px; width: 400px; max-width: calc(100vw - 80px); box-sizing: border-box; }
-.lite .pop-tray .pt-svg, .lite .pop-tray .pt-pen.rise .pt-svg, .lite .pop-tray .pt-more, .lite .pop-tray .pt-col { transition: none; animation: none; }
+/* classroom boards: the pens still slide (one small move), without their shadow so nothing repaints */
+.lite .pop-tray .pt-svg { filter: none; }
+.lite .pop-tray .pt-more, .lite .pop-tray .pt-col { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .pop-tray .pt-svg, .pop-tray .pt-pen.rise .pt-svg, .pop-tray .pt-more, .pop-tray .pt-col { transition: none; animation: none; }
 }
@@ -9821,7 +9824,7 @@ button,
 }
 /* the colour flower under the bar (opens from the rainbow circle) */
 .pop-tray .pt-wheel { cursor: pointer; }
-.pop-tray .pt-wheel.open { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
+.pop-tray .pt-wheel.open { box-shadow: 0 0 0 2.5px var(--pt-bg), 0 0 0 4.5px #fff; }
 .pop-tray .pt-wheelbox { display: flex; justify-content: center; padding: 14px 16px 10px; animation: fade-in 0.2s ease; }
 .pop-tray .pt-flower { width: min(300px, 74vw, 46vh); height: auto; aspect-ratio: 1; touch-action: manipulation; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5)); }
 .pop-tray .pt-flower [data-wc] { cursor: pointer; }
@@ -10015,7 +10018,7 @@ button,
 }
 /* the black circle shows on the dark bar: a thin light edge, a white ring when chosen */
 .pop-tray .pt-col[data-color='#000000'] { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3); }
-.pop-tray .pt-col.on[data-color='#000000'] { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
+.pop-tray .pt-col.on[data-color='#000000'] { box-shadow: 0 0 0 2.5px var(--pt-bg), 0 0 0 4.5px #fff; }
 
 /* ---------- Notebook library type: the iPad notes look (Figtree, sizes measured from the owner's screenshot) ---------- */
 .library,
