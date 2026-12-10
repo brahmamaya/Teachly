@@ -95,7 +95,7 @@ const GUIDE: Section[] = [
       { name: 'Graph', keys: 'plot function y = equation curve', what: 'Draws y = f(x) curves.', steps: ['Tools ▸ Graph.', 'Type an equation or tap an example.', 'Put on board.'], tip: 'Plot two curves together and ask where they meet.' },
       { name: 'Calculator', keys: 'math numbers', what: 'A calculator on the board.', steps: ['Tools ▸ Calculator.'], tip: 'Solve numericals without leaving your notes.' },
       { name: 'Timer', keys: 'clock countdown time', what: 'A countdown everyone can see.', steps: ['Tap Timer and set the minutes.'], tip: 'Time yourself on practice questions, or run quick class tests.' },
-      { name: 'Subject helpers', keys: 'physics maths chapter pieces diagrams stamps triangle circle cone graph vector', what: 'Ready pieces for a chapter: blocks and pulleys in Physics; axes, triangles, solids, conics and vectors in Maths.', steps: ['Menu ▸ Physics & Maths shapes, pick the class and chapter.', 'Tap a piece, or drag it onto the board.'], tip: 'Build free-body diagrams or a cone with its labels in seconds.' },
+      { name: 'Subject helpers', keys: 'physics chemistry maths class 8 9 10 11 12 chapter pieces diagrams stamps lab beaker flask atom molecule benzene triangle circle cone graph vector', what: 'Ready pieces for every chapter of Physics, Chemistry and Maths, Classes 8 to 12: lab apparatus, atoms and molecules, lenses and circuits, triangles, graphs and solids.', steps: ['Menu ▸ Subject shapes, pick the subject\'s class, then the chapter.', 'Tap a piece, or drag it onto the board.'], tip: 'Build free-body diagrams or a cone with its labels in seconds.' },
     ],
   },
   {

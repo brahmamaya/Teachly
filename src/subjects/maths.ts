@@ -15,7 +15,7 @@ const chapter = (fill: (add: (id: string, name: string, make: Comp['make']) => v
 };
 
 /** x and y axes through the origin, arrows at both ends, with x, y and O. */
-const axes = (ink: string, w = 260, h = 200, names: [string, string] = ['x', 'y']): El[] => [
+export const axes = (ink: string, w = 260, h = 200, names: [string, string] = ['x', 'y']): El[] => [
   line(-w, 0, w, 0, { size: 3.5, arrow: 2 }, ink),
   line(0, h, 0, -h, { size: 3.5, arrow: 2 }, ink),
   text(names[0], w + 20, 22, ink, 30),
@@ -23,7 +23,7 @@ const axes = (ink: string, w = 260, h = 200, names: [string, string] = ['x', 'y'
   text('O', -20, 22, ink, 26),
 ];
 /** A smooth curve through y = f(x) for x from a to b (y up on the page, so the sign is turned). */
-const curve = (f: (x: number) => number, a: number, b: number, o: { color?: string; size?: number; dash?: boolean }, ink: string, n = 80): PathEl => {
+export const curve = (f: (x: number) => number, a: number, b: number, o: { color?: string; size?: number; dash?: boolean }, ink: string, n = 80): PathEl => {
   const pts: P[] = [];
   for (let i = 0; i <= n; i++) {
     const x = a + ((b - a) * i) / n;
@@ -32,15 +32,15 @@ const curve = (f: (x: number) => number, a: number, b: number, o: { color?: stri
   return poly(pts, { size: 4, ...o }, ink, false);
 };
 /** The little square that marks a right angle at corner (x, y), its sides along the directions (ux, uy) and (vx, vy). */
-const rightMark = (x: number, y: number, ux: number, uy: number, vx: number, vy: number, ink: string, s = 22): PathEl =>
+export const rightMark = (x: number, y: number, ux: number, uy: number, vx: number, vy: number, ink: string, s = 22): PathEl =>
   poly([[x + ux * s, y + uy * s], [x + (ux + vx) * s, y + (uy + vy) * s], [x + vx * s, y + vy * s]], { size: 2.5 }, ink, false);
 /** An angle arc at (vx, vy) from a1 to a2 (radians, y down) with its name in the opening. */
-const angle = (vx: number, vy: number, a1: number, a2: number, label: string, ink: string, r = 46): El[] => {
+export const angle = (vx: number, vy: number, a1: number, a2: number, label: string, ink: string, r = 46): El[] => {
   const mid = (a1 + a2) / 2;
   return [poly(arcPts(vx, vy, r, a1, a2, 12), { size: 2.5 }, ink, false), text(label, vx + Math.cos(mid) * (r + 22), vy + Math.sin(mid) * (r + 22), ink, 28)];
 };
 /** A 3D-looking solid's hidden edge (dashed). */
-const hidden = (x1: number, y1: number, x2: number, y2: number, ink: string): PathEl => line(x1, y1, x2, y2, { size: 2.5, dash: true }, ink);
+export const hidden = (x1: number, y1: number, x2: number, y2: number, ink: string): PathEl => line(x1, y1, x2, y2, { size: 2.5, dash: true }, ink);
 
 // ================================================================ Class 9 – 10
 

@@ -30,14 +30,31 @@ function makeWheel(root: HTMLElement, count: number, start: number, onPick: (v: 
   let target = 0;
   let release = 0;
   const rowH = () => items[0]?.offsetHeight || 46;
+  /** The middle number (bold); every scroll frame the numbers near the middle are shaped by their exact distance from
+   * it, so they glide like a drum (size, tilt and fade change smoothly, not in steps). Only transform and opacity. */
+  let shaped: HTMLElement[] = [];
+  const shape = () => {
+    const pos = root.scrollTop / rowH();
+    const lo = Math.max(0, Math.floor(pos) - 3), hi = Math.min(count - 1, Math.ceil(pos) + 3);
+    const now: HTMLElement[] = [];
+    for (let k = lo; k <= hi; k++) {
+      const d = k - pos, a = Math.min(Math.abs(d), 3);
+      const it = items[k];
+      it.style.transform = `perspective(360px) rotateX(${(-d * 22).toFixed(2)}deg) scale(${(1.16 - a * 0.17).toFixed(3)})`;
+      it.style.opacity = Math.max(0.08, 1 - a * 0.42).toFixed(3);
+      now.push(it);
+    }
+    for (const it of shaped) if (!now.includes(it)) (it.style.transform = ''), (it.style.opacity = '');
+    shaped = now;
+  };
   const paint = (idx: number) => {
-    // Only the few numbers near the middle are styled; the rest stay faint.
-    for (let k = Math.max(0, cur - 4); k <= Math.min(count - 1, cur + 4); k++) items[k].removeAttribute('data-d');
+    if (cur >= 0) items[cur]?.removeAttribute('data-d');
     cur = idx;
-    for (let k = Math.max(0, idx - 4); k <= Math.min(count - 1, idx + 4); k++) items[k].dataset.d = String(Math.abs(k - idx));
+    items[idx].dataset.d = '0';
   };
   const read = () => {
     raf = 0;
+    shape();
     const idx = Math.max(0, Math.min(count - 1, Math.round(root.scrollTop / rowH())));
     if (idx === cur) return;
     paint(idx);
@@ -60,6 +77,7 @@ function makeWheel(root: HTMLElement, count: number, start: number, onPick: (v: 
     if (!smooth) {
       paint(val - 1);
       root.scrollTop = top;
+      shape();
       return;
     }
     if (val - 1 === cur) return;
@@ -67,6 +85,7 @@ function makeWheel(root: HTMLElement, count: number, start: number, onPick: (v: 
     if (Math.abs(val - 1 - cur) > 10) {
       paint(val - 1);
       root.scrollTop = top;
+      shape();
       return;
     }
     target = val;
@@ -126,9 +145,11 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
     let mode = 'all';
 
     /** Change a line of text with a small slide (only when it really changes). */
+    let quiet = false;
     const swap = (el: HTMLElement, t: string) => {
       if (el.textContent === t) return;
       el.textContent = t;
+      if (quiet) return;
       el.classList.remove('tick');
       void el.offsetWidth;
       el.classList.add('tick');
@@ -186,7 +207,7 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
             return el;
           }),
         );
-      }, 120);
+      }, 260);
     };
     const done = (v: PageRange | null) => {
       fadeOut(back, 180);
@@ -194,6 +215,17 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
     };
 
     const noWheel: Wheel = { set: () => {} };
+    /** A wheel turned: words change quietly, and a light tick is felt on phones that can (Android). */
+    const wheelPaint = () => {
+      quiet = true;
+      paint();
+      quiet = false;
+      try {
+        if (matchMedia('(pointer: coarse)').matches) navigator.vibrate?.(4);
+      } catch {
+        /* no vibration */
+      }
+    };
     const wFrom = pick
       ? makeWheel(box.querySelector('[data-w=from]') as HTMLElement, o.total, from, (v) => {
           from = v;
@@ -202,7 +234,7 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
             wTo.set(to);
           }
           mode = 'range';
-          paint();
+          wheelPaint();
         })
       : noWheel;
     const wTo = pick
@@ -213,7 +245,7 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
             wFrom.set(from);
           }
           mode = 'range';
-          paint();
+          wheelPaint();
         })
       : noWheel;
     paint();
