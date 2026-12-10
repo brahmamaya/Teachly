@@ -229,6 +229,33 @@ export class PagesPanel {
     }
   }
 
+  /**
+   * Delete the open page: its picture shrinks away, then the pages after it glide back one place to close the gap
+   * (each moves from where it was to its new place). Instant on classroom boards and with calm motion.
+   */
+  private deleteSmooth(i: number): void {
+    const list = this.el?.querySelector('.pages-list') as HTMLElement | null;
+    const gone = list?.querySelector<HTMLElement>(`.page-thumb[data-i="${i}"]`);
+    if (!list || !gone || calmMotion() || document.documentElement.classList.contains('lite') || !gone.animate) return store.deletePage(i);
+    const before = new Map([...list.querySelectorAll<HTMLElement>('.page-thumb')].map((t) => [Number(t.dataset.i), t.getBoundingClientRect()]));
+    if (gone.dataset.going) return; // a second tap while it shrinks
+    gone.dataset.going = '1';
+    gone.style.pointerEvents = 'none';
+    gone.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0.82)', opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).onfinish = () => {
+      store.deletePage(i);
+      if (!this.el) return;
+      this.render();
+      for (const t of this.el.querySelectorAll<HTMLElement>('.pages-list .page-thumb')) {
+        const k = Number(t.dataset.i);
+        const old = before.get(k >= i ? k + 1 : k);
+        if (!old || k < i) continue;
+        const now = t.getBoundingClientRect();
+        const dx = old.left - now.left, dy = old.top - now.top;
+        if (dx || dy) t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      }
+    };
+  }
+
   /** A drag just ended: the click that follows it must not open a page. */
   private sortedAt = 0;
 
@@ -515,7 +542,7 @@ export class PagesPanel {
         this.markFresh();
         return toast(`Pasted as page ${store.index + 1}`);
       case 'delete':
-        store.deletePage(i);
+        this.deleteSmooth(i);
         return toast('Page deleted — tap Undo to bring it back');
       case 'add':
         // right after the page that is chosen (the teacher picks where the new page goes)

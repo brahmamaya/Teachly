@@ -149,7 +149,7 @@ export class Board {
   private startPos = new Map<number, [number, number]>();
   /** Typical finger contact size on this screen (for palm detection). */
   private touchSizes: number[] = [];
-  private gesture: { ids: [number, number]; startDist: number; startAngle: number; cam: Camera; wx: number; wy: number } | null = null;
+  private gesture: { ids: [number, number]; startDist: number; startAngle: number; cam: Camera; wx: number; wy: number; held?: boolean } | null = null;
   private panStart: { sx: number; sy: number; cam: Camera } | null = null;
   spaceDown = false;
   /** A stylus has been used in this session. */
@@ -1203,6 +1203,7 @@ export class Board {
       cam: { ...this.cam },
       wx,
       wy,
+      held: Math.abs(this.cam.z / this.fitZ - 1) < 0.05,
     };
   }
 
@@ -1212,7 +1213,12 @@ export class Board {
     const a = this.pointers.get(g.ids[0]), b = this.pointers.get(g.ids[1]);
     if (!a || !b) return;
     const d = Math.hypot(b.sx - a.sx, b.sy - a.sy) || 1;
-    const z = Math.max(0.1, Math.min(8, g.cam.z * (d / g.startDist)));
+    let z = Math.max(0.1, Math.min(8, g.cam.z * (d / g.startDist)));
+    // a soft magnet at the page's own size (100 %): close to it, the zoom rests exactly there (one small buzz)
+    const fit = this.fitZ, near = Math.abs(z / fit - 1) < 0.05;
+    if (near) z = fit;
+    if (near && !g.held) navigator.vibrate?.(6);
+    g.held = near;
     const mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
     this.setCam({ x: g.wx - mx / z, y: g.wy - my / z, z });
     this.trackAt(mx, my);

@@ -4,7 +4,7 @@ import { drawEl, isDarkColor } from '../renderer';
 import { ui } from '../ui/scale';
 import { dragCancel, dragEnd, dragOver, dropAvailable } from '../ui/pagedrop';
 import { blockInfo, loneBlockOf, nearest, seat, surfaces, type Surface } from '../subjects/snap';
-import { toast } from '../ui/panel';
+import { calmMotion, toast } from '../ui/panel';
 import { toggleTape } from './tape';
 import { store } from '../store';
 import type { El, PathEl, Rect, TextEl } from '../types';
@@ -448,6 +448,8 @@ export class SelectTool implements Tool {
       if (m.pts.length > 6) {
         const ids = store.page.els.filter((e) => !e.locked && insideLasso(e, m.pts)).map((e) => e.id);
         store.select(m.add ? [...store.selection, ...ids] : ids);
+        // the loop fades away while the frame settles snugly around what was caught (not on lite / calm motion)
+        if (ids.length && !calmMotion() && !document.documentElement.classList.contains('lite')) this.settle = { t0: performance.now(), pts: m.pts };
       }
     } else if (m.k === 'move' && !m.moved) {
       const el = m.clicked;
@@ -532,8 +534,13 @@ export class SelectTool implements Tool {
     this.board.overlay.style.cursor = cursor;
   }
 
+  /** Just after a lasso caught something: the loop (fading) and when it was let go. */
+  private settle: { t0: number; pts: number[] } | null = null;
+
   drawOverlay(ctx: CanvasRenderingContext2D): void {
     if (store.tool.tool !== 'select' && store.tool.tool !== 'shape') return;
+    // 0 → 1 over 240 ms after a lasso caught something (1 = settled)
+    const st = this.settle ? Math.min(1, (performance.now() - this.settle.t0) / 240) : 1;
     // Monochrome (Physica style): white on dark boards, near-black on light ones.
     const ink = isDarkColor(store.page.bg) ? '#ffffff' : '#111111';
     const inkSoft = isDarkColor(store.page.bg) ? 'rgba(255,255,255,0.45)' : 'rgba(17,17,17,0.45)';
@@ -555,6 +562,23 @@ export class SelectTool implements Tool {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    if (this.settle && st < 1) {
+      const pts = this.settle.pts;
+      ctx.save();
+      ctx.globalAlpha = 1 - st;
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+      ctx.closePath();
+      ctx.fillStyle = inkFill;
+      ctx.fill();
+      ctx.setLineDash([6 * px, 5 * px]);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5 * px;
+      ctx.stroke();
+      ctx.restore();
+      requestAnimationFrame(() => this.board.invalidate('overlay'));
+    } else this.settle = null;
     if (this.seatOn) {
       // The surface the block is seating on.
       const t = this.seatOn;
@@ -586,7 +610,8 @@ export class SelectTool implements Tool {
         ctx.stroke();
       }
     }
-    const pad = 6 * px;
+    // settling: the frame starts a little wider and closes in (ease-out)
+    const pad = (6 + 12 * (1 - st) ** 3) * px;
     const R = { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 };
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.5 * px;

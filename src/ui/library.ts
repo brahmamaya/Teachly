@@ -301,6 +301,37 @@ export class Library {
     this.el = null;
   }
 
+  /**
+   * Opening a notebook: its cover grows to fill the screen while the library fades behind it, as if the copy were
+   * opened. Only transform and opacity animate (cheap); a plain fade on classroom boards and with calm motion.
+   */
+  private closeInto(cover: HTMLElement | null): void {
+    const el = this.el;
+    const r = cover?.getBoundingClientRect();
+    if (!el || !cover || !r?.width || calmMotion() || liteDevice() || !el.animate) return this.close();
+    this.el = null;
+    const ghost = cover.cloneNode(true) as HTMLElement;
+    ghost.querySelectorAll('.nb-age').forEach((x) => x.remove());
+    ghost.classList.add('nb-zoom');
+    Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', zIndex: '9999', pointerEvents: 'none' });
+    document.body.appendChild(ghost);
+    const vw = innerWidth, vh = innerHeight;
+    const s = Math.max(vw / r.width, vh / r.height);
+    const tx = vw / 2 - (r.left + r.width / 2), ty = vh / 2 - (r.top + r.height / 2);
+    const ease = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
+    ghost.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${tx * 0.75}px, ${ty * 0.75}px) scale(${1 + (s - 1) * 0.6})`, opacity: 0.9, offset: 0.6 },
+        { transform: `translate(${tx}px, ${ty}px) scale(${s})`, opacity: 0 },
+      ],
+      { duration: 380, easing: ease },
+    ).onfinish = () => ghost.remove();
+    el.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
+    el.style.pointerEvents = 'none';
+    el.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.12)', opacity: 0 }], { duration: 260, easing: ease, fill: 'forwards' }).onfinish = () => el.remove();
+  }
+
   private async refresh(): Promise<void> {
     [this.list, this.folders] = await Promise.all([listNotebooks(true), listFolders()]);
     if (this.view.startsWith('f:') && !this.folders.some((f) => `f:${f.id}` === this.view)) this.view = 'all';
@@ -563,7 +594,7 @@ export class Library {
           if (!doc) return toast('Could not open this notebook');
           store.loadDoc(doc);
         }
-        return this.close();
+        return this.closeInto(b.closest('.nb-card')?.querySelector<HTMLElement>('.nb-cover') ?? null);
       }
       case 'rename': {
         const m = this.list.find((x) => x.id === id);
