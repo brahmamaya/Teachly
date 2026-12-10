@@ -1,0 +1,9 @@
+import{K as e,a as t,n}from"./store-DPzmXPt1.js";import{E as r}from"./library-BFUbxXns.js";var i=`#f8fafc`;function a(t,n,r,a=30,o=i,s=!1){let c=r.split(`
+`),l=Math.max(...c.map(e=>e.length))*a*.58+20;return{id:e(),type:`text`,x:t,y:n,w:l,h:c.length*a*1.3,rot:0,text:r,color:o,fontSize:a,bold:s,bg:null}}function o(e,t,r){let i=n(`#000000`,e);return i.els=t,r&&(i.tag=r),i}async function s(){if(t.settings.sampleMade)return;t.setSettings({sampleMade:!0});let n={version:1,id:e(),title:`Sample: try me`,shape:9/16,pages:[o(`lesson`,[a(116,92,`Newton's laws of motion`,24),a(630,92,`9`,24),a(1140,92,`Monday`,24),a(60,222,`Know the three laws
+Use F = ma`,26),a(573,222,`Push a book: why
+does it stop?`,26),a(1087,222,`Inertia, force,
+acceleration`,26),a(60,577,`2 sums from the
+Question page`,26),a(573,577,`Exercise 5.1, Q 1-4`,26),a(1087,577,`Write here after
+the class`,26,`#94a3b8`)],`Lesson plan`),o(`qsol`,[a(50,110,`A force of 10 N acts on
+a 2 kg ball. Find its
+acceleration.`,32),a(705,110,`F = ma`,34,`#5eead4`,!0),a(705,170,`a = F / m = 10 N / 2 kg`,34),a(705,230,`a = 5 m/s²`,34,`#fcd34d`,!0),a(705,330,`Try it: write the next sum here with the pen.`,24,`#94a3b8`)],`Question and solution`),o(`formula`,[a(750,27,`Motion`,24),...[[`v = u + at`,`Velocity`],[`s = ut + ½at²`,`Distance`],[`v² = u² + 2as`,`No time`],[`F = ma`,`Force`],[`p = mv`,`Momentum`],[`W = Fs cos θ`,`Work`]].map(([e,t],n)=>{let r=40+n%3*513.3333333333333,i=112+Math.floor(n/3)*256;return[a(r+30,i+6,t,20,`#94a3b8`),a(r+30,i+80,e,40)]}).flat()],`Formula sheet`),o(`test`,[a(495,92,`9`,22),a(120,218,`State Newton's first law of motion.`,28),a(120,306,`A 5 kg box speeds up at 2 m/s². Find the force on it.`,28),a(50,218,`1`,28,`#f9a8d4`,!0),a(50,306,`2`,28,`#f9a8d4`,!0)],`Weekly test`)]};try{await r(n)}catch{t.setSettings({sampleMade:!1})}}export{s as addSampleNotebook};
