@@ -20,8 +20,8 @@ const STEPS: Step[] = [
   { sec: 'Move', sel: '.tb-left [data-act=slide]', title: 'Slide', text: 'Move and zoom the page. Pinch to zoom, double tap to see the whole page.' },
   { sec: 'Move', sel: '.tb-left [data-act=readonly]', title: 'Read only', text: 'Show your notes without changing them by mistake. Tap again to write.' },
   { sec: 'Add', sel: '.tb-right [data-pop=insert]', title: 'Insert', text: 'Add a picture, PDF, PowerPoint, table, graph or a new page.' },
-  { sec: 'Add', sel: '.tb-right [data-act=undo]', title: 'Undo', text: 'Made a mistake? Step back. Redo is right next to it.' },
-  { sec: 'Pages', sel: '.tb-right [data-act=pages]', title: 'Pages', text: 'See every page. Hold one to move it, or drag it onto the board to copy it.' },
+  { sec: 'Add', sel: '.tb-right [data-act=undo]', title: 'Undo', text: 'Made a mistake? Step back. Redo is right next to it. Or tap the board twice with two fingers.' },
+  { sec: 'Pages', sel: '.tb-right [data-act=pages]', title: 'Pages', text: 'See every page. Hold one to move it. Outline: name pages and jump to them.' },
   { sec: 'Pages', sel: '.tb-right [data-pop=menu]', title: 'Menu', text: 'Your notebooks, page background, saving, recording and settings. The ⓘ at the top opens the full guide.' },
 ];
 

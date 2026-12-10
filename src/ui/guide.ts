@@ -25,6 +25,7 @@ const GUIDE: Section[] = [
     items: [
       { name: 'Toolbar', keys: 'bar buttons bottom top', what: 'All your tools sit in the bar at the edge of the screen.', steps: ['Tap a tool to use it.', 'Tap the same tool again to see its options.'], tip: 'Hide buttons you never use: Menu ▸ Edit toolbar. You can also move the bar to the top.' },
       { name: 'Notebooks', keys: 'library folder cover favourite trash', what: 'Every topic lives in a notebook, like a real copy.', steps: ['Menu ▸ Notebooks.', 'Tap New, give it a name and pick a cover.', 'Star a notebook to keep it in Favourites; make folders for each subject or class.'], tip: 'One notebook per chapter keeps a whole year easy to find. Deleted notebooks wait in Trash until you empty it.' },
+      { name: 'Notebook tabs', keys: 'tabs switch open recent class', what: 'The notebooks you opened lately sit as tabs at the top.', steps: ['Open a second notebook: the tabs appear.', 'Tap a tab to switch; tap × to close a tab (the notebook stays in Notebooks).'], tip: 'Going from Physics to Maths in the next period takes one tap. Turn the tabs off in Menu ▸ Settings.' },
       { name: 'Saving', keys: 'autosave saved backup', what: 'Physica Notes saves by itself while you work. Nothing leaves your device.', steps: ['Just write: the small “Saved” sign shows it is done.'], tip: 'Menu ▸ Backup all makes one file with every notebook; Open file (or Restore a backup in My notebooks) brings them all back, even after the app was removed. The Android app also keeps that file up to date by itself in Downloads / Physica Notes.' },
     ],
   },
@@ -43,7 +44,7 @@ const GUIDE: Section[] = [
     title: 'Erase and undo',
     items: [
       { name: 'Eraser', keys: 'rub delete clean', what: 'Removes writing.', steps: ['Tap the eraser.', 'Drag over what you want to remove. Tap the eraser again for its options.'], tip: 'Faster: scribble over writing with the pen to erase it, or rub with your palm (both can be turned on in Settings).' },
-      { name: 'Undo and Redo', keys: 'back mistake', what: 'Step back or forward.', steps: ['Tap the curved arrows.'], tip: 'Undo also brings back a deleted page or a moved picture.' },
+      { name: 'Undo and Redo', keys: 'back mistake', what: 'Step back or forward.', steps: ['Tap the curved arrows.', 'Or tap the board twice with two fingers to undo, with three fingers to redo.'], tip: 'Undo also brings back a deleted page or a moved picture. The finger taps can be turned off in Menu ▸ Settings.' },
     ],
   },
   {
@@ -59,7 +60,8 @@ const GUIDE: Section[] = [
   {
     title: 'Pages',
     items: [
-      { name: 'Pages panel', keys: 'all pages reorder drag move copy', what: 'Every page of the notebook at the side.', steps: ['Tap the stacked-pages button.', 'Tap a page to open it.', 'Hold a page and move it up or down to change the order.'], tip: 'Drag a page out onto the board to copy everything on it into the page you are on.' },
+      { name: 'Pages panel', keys: 'all pages reorder drag move copy', what: 'Every page of the notebook at the side.', steps: ['Tap the stacked-pages button.', 'Tap a page to open it.', 'Hold a page and move it to change the order.', 'The list icon at the top shows one page per row instead of two.'], tip: 'Drag a page out onto the board to copy everything on it into the page you are on.' },
+      { name: 'Outline', keys: 'chapter topic name bookmark index contents', what: 'Give pages names (a chapter, a topic) and jump to them by name.', steps: ['Open the Pages panel and tap Outline.', 'Tap Name this page.', 'Tap a name in the Outline to open that page.'], tip: 'Name the first page of each chapter: a 100-page notebook becomes easy to move around in class.' },
       { name: 'All pages (full screen)', keys: 'grid expand overview', what: 'All pages as a grid.', steps: ['Pages panel ▸ Expand.'], tip: 'Use it for a quick recap: the whole topic at a glance before an exam or at the end of a class.' },
       { name: 'New page and page arrows', keys: 'add next previous', what: 'Add pages and move between them.', steps: ['Tap + for a new page; use the arrows to go back and forth.'], tip: 'Keep one idea per page: revising later is much easier.' },
       { name: 'Board colour and paper', keys: 'background black white lines grid dots', what: 'Black, white or green boards with lines, grid or dots.', steps: ['Open the Menu and pick a colour and a paper.'], tip: 'Graph paper for physics plots, four lines for handwriting practice.' },
