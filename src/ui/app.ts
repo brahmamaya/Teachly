@@ -1115,7 +1115,10 @@ export class App {
   closePopover(): void {
     if (!this.popover) return;
     this.penMore = false;
-    fadeOut(this.popover, 260);
+    // the pen tray closes in steps (colours, then pens, then the strip): the opening animation must not hold them
+    const tray = this.popover.classList.contains('pop-tray');
+    this.popover.classList.remove('pt-open');
+    fadeOut(this.popover, tray ? 340 : 260);
     this.popover = null;
     this.root.classList.remove('pop-open');
     if (this.popArrow) fadeOut(this.popArrow);
@@ -1721,6 +1724,67 @@ export class App {
     return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" style="--i:${list.length}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
   }
 
+  /**
+   * The arrow at the foot of the strip: all ten pens, or back to the three. The strip grows upward (or shrinks) smoothly:
+   * its top is uncovered (clip), the pens that stay glide to their new places and the others slide in (or out) at
+   * the side. Only clip, moves and opacity, so it stays cheap on classroom boards.
+   */
+  private penMoreBusy = false;
+  private togglePenMore(): void {
+    if (this.penMoreBusy) return;
+    const strip = this.popover?.querySelector('.pt-pens') as HTMLElement | null;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const kinds = (el: Element) => [...el.querySelectorAll<HTMLElement>('.pt-pen')].map((b) => b.dataset.style!);
+    const clipAt = (el: HTMLElement, top: number) => `inset(${top - 10}px -44px -10px 0 round ${getComputedStyle(el).borderTopLeftRadius})`;
+    if (!this.penMore) {
+      // open: draw the long strip, then start it as it was and let it grow
+      const before = strip ? kinds(strip) : [];
+      this.penMore = true;
+      this.fillPopover();
+      this.placePenPop();
+      const s2 = this.popover?.querySelector('.pt-pens') as HTMLElement | null;
+      if (!s2 || still || !before.length) return;
+      const slots = [...s2.querySelectorAll<HTMLElement>('.pt-slot')];
+      const h = slots[0]?.offsetHeight ?? 0, n = slots.length, gap = (n - before.length) * h;
+      s2.animate([{ clipPath: clipAt(s2, gap) }, { clipPath: clipAt(s2, 0) }], { duration: 360, easing: ease });
+      let j = 0;
+      slots.forEach((sl, i) => {
+        const k = sl.querySelector<HTMLElement>('.pt-pen')!.dataset.style!;
+        const o = before.indexOf(k);
+        if (o >= 0) sl.animate([{ translate: `0 ${(n - before.length + o - i) * h}px` }, { translate: '0 0' }], { duration: 360, easing: ease });
+        else sl.animate([{ opacity: 0, translate: '-18px 0' }, { opacity: 1, translate: '0 0' }], { duration: 300, delay: 60 + j++ * 22, easing: ease, fill: 'backwards' });
+      });
+      return;
+    }
+    // close: the pens that leave slide out, the others glide down to where the short strip has them, the top closes;
+    // then the short strip is drawn (it looks the same at that moment)
+    this.penMore = false;
+    if (!strip || still) {
+      this.fillPopover();
+      this.placePenPop();
+      return;
+    }
+    const fav = this.favPens(), cur = store.tool.penStyle;
+    const slots = [...strip.querySelectorAll<HTMLElement>('.pt-slot')];
+    const keep = slots.filter((sl) => { const k = sl.querySelector<HTMLElement>('.pt-pen')!.dataset.style!; return fav.includes(k) || k === cur; });
+    const h = slots[0]?.offsetHeight ?? 0, n = slots.length, gap = (n - keep.length) * h;
+    this.penMoreBusy = true;
+    const anims = [strip.animate([{ clipPath: clipAt(strip, 0) }, { clipPath: clipAt(strip, gap) }], { duration: 280, easing: ease, fill: 'forwards' })];
+    slots.forEach((sl, i) => {
+      const r = keep.indexOf(sl);
+      anims.push(r >= 0
+        ? sl.animate([{ translate: '0 0' }, { translate: `0 ${(n - keep.length + r - i) * h}px` }], { duration: 280, easing: ease, fill: 'forwards' })
+        : sl.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '-18px 0' }], { duration: 160, easing: 'ease-in', fill: 'forwards' }));
+    });
+    Promise.all(anims.map((a) => a.finished)).catch(() => {}).finally(() => {
+      this.penMoreBusy = false;
+      if (!this.popover || this.penMore) return;
+      this.fillPopover();
+      this.placePenPop();
+    });
+  }
+
   /** Add a pen to the teacher's three, or take it out (three at most, one at least). */
   private toggleFavPen(k: string): void {
     const cur = this.favPens();
@@ -1790,9 +1854,7 @@ export class App {
       return;
     }
     if (d.penmore !== undefined) {
-      this.penMore = !this.penMore;
-      this.fillPopover();
-      this.placePenPop();
+      this.togglePenMore();
       return;
     }
     if (d.fav) return void this.toggleFavPen(d.fav);
