@@ -22,7 +22,7 @@ interface Session {
   at: number;
 }
 
-const TOOL_KEYS: (keyof ToolState)[] = ['tool', 'penStyle', 'color', 'penColors', 'size', 'hlColor', 'hlSize', 'shape', 'shapeColor', 'shapeSize', 'shapeFill', 'eraserMode', 'eraserSize', 'fontSize', 'fillColor', 'laserColor', 'laserStay', 'laserBlink', 'tapeColor'];
+const TOOL_KEYS: (keyof ToolState)[] = ['tool', 'penStyle', 'color', 'penColors', 'size', 'hlColor', 'hlSize', 'shape', 'shapeColor', 'shapeSize', 'shapeFill', 'eraserMode', 'eraserSize', 'fontSize', 'fillColor', 'laserColor', 'laserStay', 'laserBlink', 'laserInk', 'tapeColor'];
 
 function read(): Session | null {
   try {

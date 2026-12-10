@@ -84,6 +84,7 @@ const GUIDE: Section[] = [
     title: 'Tools',
     items: [
       { name: 'Laser pointer', keys: 'point show red', what: 'A glowing pointer that fades away.', steps: ['Tools ▸ Laser pointer.', 'Point and move.'], tip: 'Point without leaving marks when you explain a diagram to others.' },
+      { name: 'Fading ink', keys: 'magic disappearing temporary vanish ink', what: 'Write like a pen; it fades away by itself.', steps: ['Tools ▸ Fading ink.', 'Write. Tap the tool again to change its colour or how long it stays.'], tip: 'Circle a step or draw an arrow while you explain, with nothing to erase afterwards.' },
       { name: 'Tape', keys: 'hide answer reveal cover', what: 'Hide answers, tap to show them.', steps: ['Tools ▸ Tape.', 'Drag a strip over the answer. Tap it to reveal.'], tip: 'Hide answers to test yourself while revising, or ask the class first and then reveal.' },
       { name: 'Spotlight and Screen cover', keys: 'focus dim curtain', what: 'Show only one part of the board.', steps: ['Tools ▸ Spotlight or Screen cover.'], tip: 'Reveal a long solution step by step.' },
       { name: 'Magnifier', keys: 'zoom lens big', what: 'A lens that makes small details big.', steps: ['Tools ▸ Magnifier and move it over the board.'], tip: 'Read small labels in a diagram, or show them to the back rows.' },
@@ -92,7 +93,7 @@ const GUIDE: Section[] = [
       { name: 'Graph', keys: 'plot function y = equation curve', what: 'Draws y = f(x) curves.', steps: ['Tools ▸ Graph.', 'Type an equation or tap an example.', 'Put on board.'], tip: 'Plot two curves together and ask where they meet.' },
       { name: 'Calculator', keys: 'math numbers', what: 'A calculator on the board.', steps: ['Tools ▸ Calculator.'], tip: 'Solve numericals without leaving your notes.' },
       { name: 'Timer', keys: 'clock countdown time', what: 'A countdown everyone can see.', steps: ['Tap Timer and set the minutes.'], tip: 'Time yourself on practice questions, or run quick class tests.' },
-      { name: 'Subject helpers', keys: 'physics chapter pieces diagrams', what: 'Ready pieces for a chapter, like blocks and pulleys.', steps: ['Menu ▸ Subject, pick the class and chapter.'], tip: 'Build free-body diagrams in seconds.' },
+      { name: 'Subject helpers', keys: 'physics maths chapter pieces diagrams stamps triangle circle cone graph vector', what: 'Ready pieces for a chapter: blocks and pulleys in Physics; axes, triangles, solids, conics and vectors in Maths.', steps: ['Menu ▸ Physics & Maths shapes, pick the class and chapter.', 'Tap a piece, or drag it onto the board.'], tip: 'Build free-body diagrams or a cone with its labels in seconds.' },
     ],
   },
   {
@@ -117,7 +118,8 @@ const GUIDE: Section[] = [
     items: [
       { name: 'Import files', keys: 'pdf picture photo powerpoint open book notebook', what: 'Turn a PDF, a picture or slides into a notebook.', steps: ['My notebooks ▸ the round + at the bottom ▸ Import files.', 'Pick one or more files: each becomes its own notebook.'], tip: 'The pages take the file\'s shape, and even a book of thousands of pages opens in seconds.' },
       { name: 'List or covers', keys: 'my notebooks rows grid view', what: 'See your notebooks as covers or as a list.', steps: ['My notebooks ▸ tap the list button at the top.'], tip: 'The list shows long names in full.' },
-      { name: 'Save PDF', keys: 'export download print', what: 'Your notes as a sharp PDF.', steps: ['Menu ▸ Save PDF.', 'Choose this page, all pages or a range.'], tip: 'Print your notes or share them as a PDF.' },
+      { name: 'Save PDF', keys: 'export download print whatsapp telegram small send', what: 'Your notes as a sharp PDF.', steps: ['Menu ▸ Save PDF.', 'Choose this page, all pages or a range.', 'Turn on Small file to send it on WhatsApp or Telegram.'], tip: 'Small file makes photos and scanned book pages light; writing stays sharp.' },
+      { name: 'Class screen', keys: 'projector tv second screen hdmi present audience students', what: 'A second window for the projector that shows only the page.', steps: ['Connect the projector to the laptop.', 'Menu ▸ Class screen. Move the new window to the projector and tap it for full screen.'], tip: 'You keep every tool on your laptop; the class sees only your writing, live.' },
       { name: 'Save picture', keys: 'png image export', what: 'The page as a picture.', steps: ['Menu ▸ Save picture.'], tip: 'Good for a single diagram or a homework question.' },
       { name: 'Share Physica Notes', keys: 'link friend teacher', what: 'Tell friends and teachers about Physica Notes.', steps: ['Menu ▸ Share.'], tip: 'Physica Notes is free for everyone.' },
     ],
@@ -138,7 +140,7 @@ const ICON: Record<string, string> = {
   'Perfect shapes by hand': 'magic', 'Group writing': 'pen', 'Stylus only': 'pk_pencil', Eraser: 'eraser', 'Undo and Redo': 'undo',
   Shapes: 'shapes', Text: 'text', 'Fill colour': 'bucket', Select: 'select', Table: 'table', 'Pages panel': 'pages',
   'All pages (full screen)': 'expand', 'New page and page arrows': 'plus', 'Board colour and paper': 'background', 'PDF / Book': 'pdf',
-  PowerPoint: 'slides', 'Picture and Crop': 'crop', 'Laser pointer': 'laser', Tape: 'tape', 'Spotlight and Screen cover': 'spotlight',
+  PowerPoint: 'slides', 'Picture and Crop': 'crop', 'Laser pointer': 'laser', 'Fading ink': 'pen', 'Class screen': 'fullscreen', Tape: 'tape', 'Spotlight and Screen cover': 'spotlight',
   Magnifier: 'magnifier', 'Ruler, Protractor, Compass': 'ruler', Graph: 'graph', Calculator: 'calc', Timer: 'timer', 'Subject helpers': 'atom',
   'Poll A B C D': 'poll', 'Random picker': 'dice', Scoreboard: 'score', 'Record lesson': 'record', 'Slide mode (hand)': 'pan', 'Read only': 'readonly',
   Screenshot: 'shot', 'Full screen': 'fullscreen', 'Import files': 'download', 'List or covers': 'list', 'Save PDF': 'download', 'Save picture': 'image', 'Share Physica Notes': 'share',

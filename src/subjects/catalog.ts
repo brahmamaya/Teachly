@@ -1,5 +1,6 @@
 import { NLM_CATEGORIES, NLM_COMPONENTS, type Comp } from './nlm';
 import * as B from './basics';
+import * as M from './maths';
 
 // Optional subject helpers. Pick Menu > Subject > Physics > Class > Chapter and a button for that
 // chapter appears on the toolbar; it opens a tray of ready-made pieces to drag onto the board.
@@ -74,6 +75,10 @@ const c12 = withPieces(soon(CLASS12, '12'), [
   ['Nuclei', B.NUCLEI], ['Semiconductors', B.SEMI],
 ]);
 
+/** Maths: pieces for the diagrams drawn most often (see maths.ts). */
+const mathsCh = (cls: string, list: [string, string, { cats: string[]; comps: Comp[]; quick: string[] }][]): Chapter[] =>
+  list.map(([name, short, kit], i) => ({ id: `math-${cls}-${i + 1}`, name, short, ...kit }));
+
 export const SUBJECTS: Subject[] = [
   {
     id: 'physics',
@@ -81,6 +86,35 @@ export const SUBJECTS: Subject[] = [
     classes: [
       { id: '11', name: 'Class 11', chapters: c11 },
       { id: '12', name: 'Class 12', chapters: c12 },
+    ],
+  },
+  {
+    id: 'maths',
+    name: 'Maths',
+    classes: [
+      {
+        id: '9-10',
+        name: 'Class 9 – 10',
+        chapters: mathsCh('10', [
+          ['Coordinate Geometry', 'Coordinates', M.COORD],
+          ['Triangles', 'Triangles', M.TRIANGLES],
+          ['Circles', 'Circles', M.CIRCLES],
+          ['Trigonometry, Heights and Distances', 'Trigonometry', M.TRIG],
+          ['Surface Areas and Volumes', 'Solids', M.SOLIDS],
+          ['Probability and Sets', 'Probability', M.PROB],
+        ]),
+      },
+      {
+        id: '11-12',
+        name: 'Class 11 – 12',
+        chapters: mathsCh('12', [
+          ['Conic Sections', 'Conics', M.CONICS],
+          ['Graphs of functions, Calculus', 'Graphs', M.GRAPHS],
+          ['Vectors, 3D and Linear Programming', 'Vectors', M.VECTORS],
+          ['Sets, Probability', 'Sets', M.PROB],
+          ['Trigonometric Functions', 'Trigonometry', M.TRIG],
+        ]),
+      },
     ],
   },
 ];

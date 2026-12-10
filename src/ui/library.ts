@@ -653,10 +653,12 @@ export class Library {
         if (!r) return;
         toast('Making the PDF…', 2500);
         try {
-          const [{ makePdf }, { download }] = await Promise.all([import('../io/pdfvector'), import('../io/files')]);
-          const { blob } = await makePdf(doc.pages.slice(r.from - 1, r.to), liteDevice() ? 2.25 : 3);
+          const [{ makePdf }, { sendPdf }] = await Promise.all([import('../io/pdfvector'), import('../io/files')]);
+          const { blob } = await makePdf(doc.pages.slice(r.from - 1, r.to), liteDevice() ? 2.25 : 3, { small: r.small });
           const base = m.title.replace(/[^\w\- ]+/g, '').trim() || 'teachly';
-          download(blob, r.from === 1 && r.to === total ? `${base}.pdf` : `${base} pages ${r.from}-${r.to}.pdf`);
+          sendPdf(blob, r.from === 1 && r.to === total ? `${base}.pdf` : `${base} pages ${r.from}-${r.to}.pdf`, !!r.small);
+          const kb = blob.size / 1024;
+          toast(`PDF ready (${kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`})`);
         } catch {
           toast('Could not make the PDF');
         }

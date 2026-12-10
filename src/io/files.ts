@@ -408,10 +408,13 @@ export async function exportScreenshot(board: Board): Promise<void> {
  * background go in as vector lines, pictures as they are stored, and pages
  * of an opened PDF as the original PDF pages (see io/pdfvector.ts).
  */
-export async function exportPdf(_board: Board): Promise<void> {
+export async function exportPdf(_board: Board, r?: { from: number; to: number; small?: boolean }): Promise<void> {
   const { makePdf } = await import('./pdfvector');
-  const { blob, pictures } = await makePdf(store.doc.pages, liteDevice() ? 2.25 : 3);
-  download(blob, `${safeName(store.doc.title)}.pdf`);
+  const all = store.doc.pages;
+  const from = r?.from ?? 1, to = r?.to ?? all.length;
+  const { blob, pictures } = await makePdf(all.slice(from - 1, to), liteDevice() ? 2.25 : 3, { small: r?.small });
+  const base = safeName(store.doc.title);
+  sendPdf(blob, from === 1 && to === all.length ? `${base}.pdf` : `${base} pages ${from}-${to}.pdf`, !!r?.small);
   const mb = blob.size / 1048576;
   const size = mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(blob.size / 1024))} KB`;
   toast(
@@ -420,6 +423,22 @@ export async function exportPdf(_board: Board): Promise<void> {
       : `PDF saved (${size}).`,
     pictures ? 9000 : 3000,
   );
+}
+
+/**
+ * Hands a finished PDF to the teacher. A small one (meant for WhatsApp / Telegram) opens the phone's or tablet's
+ * share sheet where there is one, so it goes to the class in one more tap; otherwise it is saved like any file.
+ */
+export function sendPdf(blob: Blob, name: string, small: boolean): void {
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+  const file = new File([blob], name, { type: 'application/pdf' });
+  if (small && !androidApp() && navigator.maxTouchPoints > 0 && nav.share && nav.canShare?.({ files: [file] })) {
+    nav.share({ files: [file], title: name } as ShareData).catch((e: Error) => {
+      if (e.name !== 'AbortError') download(blob, name);
+    });
+    return;
+  }
+  download(blob, name);
 }
 
 /** Paste handler: images from clipboard, or internal element clipboard. */

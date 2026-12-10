@@ -69,6 +69,10 @@ import { Split } from './split';
 import { IS_PANE, splitHost } from '../pane';
 import { computeUiScale, inkScale, scaleFloating, ui } from './scale';
 
+/** Class screen (a second window for the projector) where windows can be opened: browsers on laptops and desktops,
+ *  not the Android app or the second side of a split screen. */
+const CLASS_SCREEN_OK = !('TeachlyAndroid' in window) && !IS_PANE && typeof BroadcastChannel !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
+
 // The owner's pen colours, exactly as chosen (row by row: red, orange,
 // yellow / green, indigo, blue / teal, magenta, dark green / black, brown,
 // white). Do not change these values.
@@ -1380,7 +1384,8 @@ export class App {
           <div class="muted small center">Drag over an answer to hide it.<br>Tap the tape to show it, tap again to hide.</div>`;
         break;
       case 'laser':
-        pop.innerHTML = `<div class="pop-title">Laser pointer</div>
+        pop.innerHTML = `<div class="pop-title">${t.laserInk ? 'Fading ink' : 'Laser pointer'}</div>
+          <div class="seg"><button class="${t.laserInk ? '' : 'on'}" data-link="0">Glow</button><button class="${t.laserInk ? 'on' : ''}" data-link="1">Ink</button></div>
           ${this.swatches(['#14b8a6', '#ef4444', '#22c55e', '#3b82f6', '#eab308', '#ec4899'], t.laserColor, 'laserc')}
           <div class="seg"><button class="${t.laserBlink ? '' : 'on'}" data-lblink="0">Steady</button><button class="${t.laserBlink ? 'on' : ''}" data-lblink="1">Blink</button></div>
           <div class="slider-row">
@@ -1388,7 +1393,7 @@ export class App {
             <input type="range" min="0.5" max="10" step="0.5" value="${t.laserStay ?? 0.8}" data-lstay aria-label="Seconds the laser stays after lifting">
             <span class="slider-preview"><b data-lstayv>${(t.laserStay ?? 0.8).toFixed(1)} s</b></span>
           </div>
-          <div class="muted small center">Draw to point things out. It stays, then fades away smoothly.</div>`;
+          <div class="muted small center">${t.laserInk ? 'Write like a pen. It stays, then fades away by itself. Nothing is kept on the page.' : 'Draw to point things out. It stays, then fades away smoothly.'}</div>`;
         break;
       case 'eraser':
         // Note 3 style: three erasers as icons, size (for Part), slide to clear.
@@ -1498,7 +1503,8 @@ export class App {
           ${this.menuItem('picker', 'dice', 'Random picker')}
           ${this.menuItem('score', 'score', 'Scoreboard')}
           ${this.menuItem('poll', 'poll', 'Poll A B C D')}
-          ${this.menuItem('tool-laser', 'laser', 'Laser pointer', t.tool === 'laser')}
+          ${this.menuItem('tool-laser', 'laser', 'Laser pointer', t.tool === 'laser' && !t.laserInk)}
+          ${this.menuItem('tool-fade', 'pen', 'Fading ink', t.tool === 'laser' && !!t.laserInk)}
           ${this.menuItem('tool-tape', 'tape', 'Tape (hide answers)', t.tool === 'tape')}
           ${this.menuItem('tool-fill', 'bucket', 'Fill colour', t.tool === 'fill')}
           ${this.menuItem('multi', 'pen', 'Group writing', store.settings.multiWrite)}</div>`;
@@ -1592,7 +1598,7 @@ export class App {
         // Compact: board colour + pattern sketches, actions as icon tiles,
         // switches tucked under Settings, legal links small at the bottom.
         // each action in its own colour: the icon sits in a soft tile of that colour (clear at a glance, no clutter)
-        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', clean: '#e879f9', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
+        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', clean: '#e879f9', 'class-screen': '#facc15', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
         const tile = (act: string, ic: string, label: string, extra = '') => `<button class="mt-tile" data-act="${act}" title="${label}" style="--c:${TILE_C[act] ?? '#94a3b8'}"><i class="mt-ic">${icon(ic, 22)}</i><span>${label}</span>${extra}</button>`;
         const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
         pop.className = 'popover pop-menu';
@@ -1619,10 +1625,11 @@ export class App {
             ${tile('split', 'sidebar', IS_PANE || this.split?.isOpen ? 'Close split' : 'Split screen')}
             ${tile('fullscreen', 'fullscreen', 'Full screen')}
             ${tile('clean', 'hide', 'Clean screen')}
+            ${CLASS_SCREEN_OK ? tile('class-screen', 'fullscreen', 'Class screen') : ''}
             ${tile('share-app', 'share', 'Share')}
             ${isInstalled() ? tile('tbedit', 'settings', 'Toolbar') : tile('install', 'download', 'Install')}
           </div>
-          <button class="mt-wide ${store.settings.subject ? 'on' : ''}" data-act="subject" aria-pressed="${!!store.settings.subject}">${icon('atom', 18)} Physics shapes</button>
+          <button class="mt-wide ${store.settings.subject ? 'on' : ''}" data-act="subject" aria-pressed="${!!store.settings.subject}">${icon('atom', 18)} Physics &amp; Maths shapes</button>
           ${isInstalled() ? '' : `<button class="mt-wide" data-act="tbedit">${icon('settings', 18)} Edit toolbar</button>`}
           <details class="mt-settings" data-resize>
             <summary>${icon('settings', 18)} Settings</summary>
@@ -2134,6 +2141,11 @@ export class App {
     else if (d.tapec) store.setTool({ tapeColor: d.tapec });
     else if (d.laserc) store.setTool({ laserColor: d.laserc });
     else if (d.lblink) store.setTool({ laserBlink: d.lblink === '1' });
+    else if (d.link) {
+      const ink = d.link === '1';
+      store.setTool({ laserInk: ink, ...(ink && (store.tool.laserStay ?? 0.8) < 2 ? { laserStay: 3 } : {}) });
+      this.fillPopover();
+    }
     else if (d.shape) {
       store.setTool({ shape: d.shape as ShapeKind, tool: 'shape' });
       this.closePopover();
@@ -2340,6 +2352,11 @@ export class App {
         this.subject.toggle();
         return;
       case 'tool-laser':
+      case 'tool-fade': {
+        this.closePopover();
+        const ink = act === 'tool-fade';
+        return store.setTool({ tool: 'laser', laserInk: ink, ...(ink && (store.tool.laserStay ?? 0.8) < 2 ? { laserStay: 3 } : {}) });
+      }
       case 'tool-tape':
       case 'tool-fill':
         this.closePopover();
@@ -2455,8 +2472,17 @@ export class App {
         // Name it (and pick a folder): kept in My notebooks on this device.
         void saveNotebookDialog(this.root);
         return;
+      case 'class-screen':
+        this.closePopover();
+        void import('./classscreen').then((m) => m.toggleClassScreen(b));
+        return;
       case 'export':
-        void this.withProgress('Making PDF', () => exportPdf(b));
+        this.closePopover();
+        void import('./pdfrange').then(async ({ askPdfRange }) => {
+          const total = store.doc.pages.length;
+          const r = await askPdfRange(this.root, { total, current: store.index + 1, title: store.doc.title || 'Notebook' });
+          if (r) await this.withProgress('Making PDF', () => exportPdf(b, r));
+        });
         return;
       case 'shot':
         void exportScreenshot(b).then(() => toast('Screenshot saved'));

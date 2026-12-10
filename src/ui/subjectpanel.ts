@@ -596,7 +596,7 @@ export class SubjectPanel {
   turnOff(): void {
     store.setSettings({ subject: null });
     this.sync();
-    toast('Physics shapes off');
+    toast('Subject shapes off');
   }
 
   /** Physics > Class > Chapter, one step at a time. */
@@ -625,9 +625,10 @@ export class SubjectPanel {
     const draw = () => {
       let html = '';
       if (step.k === 'class') {
-        const s = SUBJECTS.find((x) => x.id === (step as { s: string }).s)!;
-        html = `<div class="spk-title"><span class="spk-badge">${icon('atom', 18)}</span>${esc(s.name)} shapes</div>
-          ${s.classes.map((c) => `<button class="spk-item spk-subj" data-c="${c.id}" style="--c:#6366f1"><span class="spk-ic spk-num">${esc(c.id)}</span><span>${esc(c.name)}</span><i>›</i></button>`).join('')}`;
+        // one list: the classes of every subject (Physics first, then Maths), still one tap to the chapters
+        const COL: Record<string, string> = { physics: '#6366f1', maths: '#0d9488' };
+        html = `<div class="spk-title"><span class="spk-badge">${icon('atom', 18)}</span>Subject shapes</div>
+          ${SUBJECTS.flatMap((s) => s.classes.map((c) => `<button class="spk-item spk-subj" data-c="${c.id}" style="--c:${COL[s.id] ?? '#6366f1'}"><span class="spk-ic spk-num">${esc(c.id)}</span><span>${esc(s.id === 'physics' ? c.name : `${s.name} · ${c.name}`)}</span><i>›</i></button>`)).join('')}`;
       } else {
         const st = step;
         const s = SUBJECTS.find((x) => x.id === st.s)!;
@@ -648,7 +649,8 @@ export class SubjectPanel {
         return draw();
       }
       if (b.dataset.c && step.k === 'class') {
-        step = { k: 'chapter', s: step.s, c: b.dataset.c };
+        const c = b.dataset.c;
+        step = { k: 'chapter', s: SUBJECTS.find((x) => x.classes.some((y) => y.id === c))?.id ?? step.s, c };
         return draw();
       }
       if (b.dataset.ch) {

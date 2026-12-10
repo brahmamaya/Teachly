@@ -12801,3 +12801,61 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .zw-frame.leaving { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #app .zw-strip { animation: none; } #app .zw-frame { transition: none; } }
 @media (max-width: 600px) { #app .zw-side { grid-template-columns: 36px; } #app .zw-side [data-zw='in'], #app .zw-side [data-zw='out'] { display: none; } }
+
+/* Download PDF: the "Small file" switch (for WhatsApp / Telegram) */
+.dl-small {
+  padding: 6px 4px;
+  min-height: 52px;
+}
+.dl-small span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+}
+.dl-small small {
+  font-size: 12px;
+  opacity: 0.65;
+  line-height: 1.3;
+}
+
+/* Class screen window (ui/classscreen.ts): only the teacher's page, full window */
+.class-screen body {
+  margin: 0;
+  background: #111;
+  overflow: hidden;
+}
+.cs-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+.cs-wait,
+.cs-tip {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #e5e7eb;
+  font: 600 18px/1.3 system-ui, sans-serif;
+  pointer-events: none;
+}
+.cs-wait {
+  top: 45%;
+}
+.cs-tip {
+  bottom: 18px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 14px;
+  animation: cs-tip 6s ease forwards;
+}
+@keyframes cs-tip {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-tip { animation: none; }
+}

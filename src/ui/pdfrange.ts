@@ -9,7 +9,11 @@ import { fadeOut } from './panel';
 export interface PageRange {
   from: number;
   to: number;
+  /** Small file for sending on WhatsApp / Telegram (pictures and scanned pages made lighter). */
+  small?: boolean;
 }
+
+const SMALL_KEY = 'teachly.pdfSmall';
 
 interface Wheel {
   set(value: number, smooth?: boolean): void;
@@ -98,11 +102,18 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
           <span class="dl-to">To</span>
           <div class="wh-col"><div class="wh" data-w="to" role="listbox" aria-label="To page"></div></div>
         </div>
+        <label class="mt-switch dl-small"><span><b>Small file</b><small>For WhatsApp and Telegram: pictures and scanned pages are made lighter</small></span><input type="checkbox" data-small><i aria-hidden="true"></i></label>
         <button type="button" class="dl-go" data-d="go">${icon('download', 20)}<span>Download</span></button>
       </div>`;
     host.appendChild(back);
     const box = back.querySelector('.dl-box') as HTMLElement;
     const note = box.querySelector('.dl-note') as HTMLElement;
+    const smallBox = box.querySelector('[data-small]') as HTMLInputElement;
+    try {
+      smallBox.checked = localStorage.getItem(SMALL_KEY) === '1';
+    } catch {
+      /* no storage: off */
+    }
     let from = 1, to = o.total;
     let mode = 'all';
 
@@ -152,7 +163,14 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
       }
       const d = (t.closest('[data-d]') as HTMLElement | null)?.dataset.d;
       if (d === 'cancel') done(null);
-      else if (d === 'go') done({ from, to });
+      else if (d === 'go') {
+        try {
+          localStorage.setItem(SMALL_KEY, smallBox.checked ? '1' : '0');
+        } catch {
+          /* not remembered */
+        }
+        done({ from, to, small: smallBox.checked });
+      }
     });
     back.addEventListener('pointerdown', (e) => {
       if (e.target === back) done(null);
