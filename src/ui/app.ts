@@ -366,7 +366,7 @@ export class App {
 
     this.toolbar = root.querySelector('.toolbars') as HTMLElement;
     this.grid = new PagesGrid(root, () => this.renderToolbar());
-    this.pages = new PagesPanel(root, () => { this.renderToolbar(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
+    this.pages = new PagesPanel(root, () => { this.renderToolbar(); this.pushSide(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
@@ -593,7 +593,18 @@ export class App {
     this.toolbar.querySelector('.tb-right [data-act=pages]')?.classList.toggle('open', this.pages.open);
     this.markReadOnly();
     const left = this.toolbar.querySelector('.tb-left') as HTMLElement;
-    left.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === t.tool));
+    left.querySelectorAll<HTMLElement>('[data-tool]').forEach((b) => {
+      const on = b.dataset.tool === t.tool;
+      // the newly chosen tool lifts a little and settles (a CSS animation on its icon, cheap; none with calm motion)
+      if (on && !b.classList.contains('active') && this.toolShown && this.toolShown !== t.tool) {
+        b.classList.remove('tb-rise');
+        void b.offsetWidth;
+        b.classList.add('tb-rise');
+        b.addEventListener('animationend', () => b.classList.remove('tb-rise'), { once: true });
+      }
+      b.classList.toggle('active', on);
+    });
+    this.toolShown = t.tool;
     // 'unfold', not 'open': closing a menu takes 'open' off every toolbar button. The pill's colours / shapes always
     // show (owner, 2026-11-30); 'unfold' only tints the chosen tool's pill and marks its current colour / shape.
     left.querySelector('.pen-pill')?.classList.toggle('unfold', t.tool === 'pen');
@@ -2167,6 +2178,7 @@ export class App {
       case 'zoom-reset':
         return b.fitPage(true);
       case 'prev':
+        if (store.index === 0) return b.bump(1);
         return b.turn('prev', () => store.goTo(store.index - 1));
       case 'next':
         if (store.index === store.doc.pages.length - 1) {
@@ -2946,6 +2958,29 @@ export class App {
   }
 
   /** Size the toolbar and panels for this screen (phone → 86" panel). */
+  /** Room the open Pages panel takes at the side (only on wide screens and not on classroom boards: there the panel
+   *  floats over the page as before). The page moves aside so nothing on it is hidden, like a book pushed over. */
+  /** The tool the toolbar showed as chosen last time (a newly chosen one lifts). */
+  private toolShown = '';
+  private sideOpen = false;
+  /** The Pages panel opened or closed: give the page its new free area (it glides there). */
+  private pushSide(): void {
+    const sr = this.sideRoom();
+    if (!sr.glide) return;
+    this.board.setInsets({ ...this.board.insets, left: sr.left, right: sr.right }, true);
+  }
+  private sideRoom(): { left: number; right: number; glide: boolean } {
+    const p = this.pages?.open ? (this.root.querySelector('.pages-panel:not(.leaving)') as HTMLElement | null) : null;
+    const on = !!p && window.innerWidth >= 900 && !document.documentElement.classList.contains('lite');
+    const glide = on !== this.sideOpen;
+    this.sideOpen = on;
+    if (!on) return { left: 0, right: 0, glide };
+    // its place in the layout (not where its slide-in animation has it right now)
+    const W = window.innerWidth, x0 = (p!.offsetParent as HTMLElement | null)?.getBoundingClientRect().left ?? 0;
+    const l = x0 + p!.offsetLeft, rr = l + p!.offsetWidth;
+    return l + p!.offsetWidth / 2 > W / 2 ? { left: 0, right: Math.max(0, Math.round(W - l + 8)), glide } : { left: Math.max(0, Math.round(rr + 8)), right: 0, glide };
+  }
+
   private applyScale(keepPopover = false): void {
     // The toolbar touches the bottom edge, or the top edge if chosen in Edit toolbar.
     const pos: string = tbEdge();
@@ -3024,7 +3059,8 @@ export class App {
       this.root.style.removeProperty('--board-top');
     }
     this.joinBars(left, right, mid && !stacked && !vertical);
-    this.board.setInsets({ top: Math.round(barBottom), right: 0, bottom: 0, left: 0 });
+    const side = this.sideRoom();
+    this.board.setInsets({ top: Math.round(barBottom), right: side.right, bottom: 0, left: side.left }, side.glide);
     this.board.resize();
     if (!keepPopover) this.closePopover();
     else if (this.popover) {
