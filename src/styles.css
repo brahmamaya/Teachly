@@ -12587,3 +12587,5 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .pages-panel .pages-list.cols2 .page-thumb span { font-size: 0.7em; bottom: 0.35em; left: 0.35em; }
 #app .pages-panel .pages-list.cols2 .pt-tag { font-size: 10px; left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 1px 5px; }
 #app .pages-panel .pages-head .pg-cols { border-radius: 50%; width: 2.1em; height: 2.1em; display: grid; place-items: center; }
+/* the first page's picture sits in the middle of its card (it sat at the bottom edge of the grey card) */
+#app .library .lib-grid:not(.as-list) .nb-card:not(.nb-new):not(.has-cv) .nb-cover { align-items: center; }
