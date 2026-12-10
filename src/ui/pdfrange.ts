@@ -168,6 +168,7 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
         const cards = nums.map((n, i) => ({ n, url: urls[i] }));
         const order = cards.length === 3 ? [cards[0], cards[2], cards[1]] : cards.length === 2 ? [cards[1], cards[0]] : cards;
         stack.style.setProperty('--k', String(cards.length));
+        stack.classList.toggle('first', !stack.childElementCount);
         stack.replaceChildren(
           ...order.map((c, i) => {
             const el = document.createElement('div');

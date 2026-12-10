@@ -13017,3 +13017,15 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 @keyframes dl-card-in { from { opacity: 0; translate: 0 8px; } }
 .lite .dl-card { animation: none; }
 @media (prefers-reduced-motion: reduce) { .dl-card { animation: none; } }
+/* Download PDF opens softly: the page stack fans out from the middle, then each part comes in a moment later */
+.dl-stack.first .dl-card[data-pos='left'] { animation: dl-fan-l 0.5s 0.06s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.dl-stack.first .dl-card[data-pos='right'] { animation: dl-fan-r 0.5s 0.06s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+@keyframes dl-fan-l { from { opacity: 0; transform: translateX(0) rotate(0) scale(0.86); } }
+@keyframes dl-fan-r { from { opacity: 0; transform: translateX(0) rotate(0) scale(0.86); } }
+.dl-pdf > .dl-hero, .dl-pdf > .dl-seg, .dl-pdf > .dl-small, .dl-pdf > .dl-go { animation: soft-in 0.3s var(--ease) both; }
+.dl-pdf > .dl-hero { animation-delay: 0.04s; }
+.dl-pdf > .dl-seg { animation-delay: 0.08s; }
+.dl-pdf > .dl-small { animation-delay: 0.12s; }
+.dl-pdf > .dl-go { animation-delay: 0.16s; }
+.lite .dl-pdf > *, .lite .dl-stack .dl-card { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .dl-pdf > *, .dl-stack .dl-card { animation: none !important; } }
