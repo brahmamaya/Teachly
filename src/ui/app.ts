@@ -122,11 +122,11 @@ const PATTERNS: [BgPattern, string][] = [
   ['cornell', 'Cornell'],
 ];
 /** Ready-made teacher pages (a pattern with labels): picked from their own row in the menu. */
-const TEMPLATES: [BgPattern, string][] = [
-  ['qsol', 'Question / Solution'],
-  ['formula', 'Formula sheet'],
-  ['test', 'Weekly test'],
-  ['lesson', 'Lesson plan'],
+const TEMPLATES: [BgPattern, string, string][] = [
+  ['qsol', 'Question / Solution', '#60a5fa'],
+  ['formula', 'Formula sheet', '#a78bfa'],
+  ['test', 'Weekly test', '#f472b6'],
+  ['lesson', 'Lesson plan', '#2dd4bf'],
 ];
 
 const SHAPES: [ShapeKind, string, string][] = [
@@ -1565,7 +1565,7 @@ export class App {
               <label class="swatch custom" title="Any colour"><input type="color" id="board-color" value="${p.bg}" data-bgpick aria-label="Pick any board colour"></label></div>
           </div>
           <div class="mt-patterns">${PATTERNS.map(([k, n]) => `<button class="mt-pat ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n}" aria-label="${n}">${PATTERN_ICONS[k]}</button>`).join('')}</div>
-          <div class="mt-temps" role="group" aria-label="Page templates">${TEMPLATES.map(([k, n]) => `<button class="mt-temp ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n} page" aria-label="${n} page">${PATTERN_ICONS[k]}<span>${n}</span></button>`).join('')}</div>
+          <div class="mt-temps" role="group" aria-label="Page templates">${TEMPLATES.map(([k, n, c]) => `<button class="mt-temp ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n} page" aria-label="${n} page" style="--c:${c}"><i>${PATTERN_ICONS[k]}</i><span>${n}</span></button>`).join('')}</div>
           <div class="mt-grid">
             ${tile('library', 'notebook', 'Notebooks')}
             ${tile('new', 'new', 'New')}

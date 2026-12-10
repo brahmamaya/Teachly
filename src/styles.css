@@ -12670,4 +12670,17 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
   cursor: pointer;
 }
 .mt-temp span { max-width: 100%; }
-.mt-temp.on { background: #0d9488; color: #fff; opacity: 1; }
+.mt-temp i {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--c);
+  background: rgba(127, 127, 127, 0.14);
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.mt-temp:active i { transform: scale(0.92); }
+.mt-temp.on { opacity: 1; background: rgba(127, 127, 127, 0.12); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.mt-temp.on i { background: var(--c); color: #0b1220; }
