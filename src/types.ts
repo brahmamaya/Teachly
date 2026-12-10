@@ -96,6 +96,8 @@ export interface ImageEl extends BoxBase {
   pdf?: { src: string; page: number };
   /** The part of the picture that is shown (fractions of the whole picture); none = all of it. Set by Crop. */
   crop?: { x: number; y: number; w: number; h: number };
+  /** An equation (Insert ▸ Equation): its LaTeX and colour, so it can be edited later. */
+  tex?: { s: string; c: string };
 }
 
 export interface TableEl extends BoxBase {

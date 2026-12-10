@@ -1447,6 +1447,7 @@ export class App {
             ${this.menuItem('pptx', 'slides', 'PowerPoint')}
             ${this.menuItem('table', 'table', 'Table')}
             ${this.menuItem('graph', 'graph', 'Graph y = f(x)')}
+            ${this.menuItem('equation', 'calc', 'Equation')}
             ${this.menuItem('elements', 'star', 'My elements')}
             ${this.menuItem('page', 'pages', 'New page')}
             ${hasClipboard() ? this.menuItem('paste', 'paste', 'Paste copied items') : ''}
@@ -2382,6 +2383,10 @@ export class App {
         return this.togglePopover('table', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
       case 'elements':
         return this.togglePopover('elements', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
+      case 'equation':
+        this.closePopover();
+        void import('./equation').then((m) => m.openEquation(this.root, b));
+        return;
       case 'ruler':
       case 'protractor':
         b.instruments.toggle(act);
@@ -2663,7 +2668,8 @@ export class App {
         ${texts.length === 1 && paths.length ? act('data-pact="edittext"', 'text', 'Edit the label (mass, name …)') : ''}
         ${!pinned && this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${!pinned && els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
-        ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
+        ${!pinned && els.length === 1 && els[0].type === 'image' && els[0].tex ? capt('data-pact="editeq"', 'text', 'Edit', 'Edit equation') : ''}
+        ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf && !els[0].tex ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
         ${els.length === 1 && store.doc.pages.length > 1 ? `<button class="pv-btn has-cap ${sec === 'link' ? 'on' : ''}" data-sec="link" title="Link to a page" aria-label="Link to a page">${icon('link', 22)}<span class="pv-cap">Link</span></button>` : ''}
         ${capt('data-pact="keep"', 'star', 'Keep', 'Keep in My elements: put it on any page of any notebook later (Insert ▸ My elements)')}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
@@ -2747,6 +2753,9 @@ export class App {
       store.setTool({ shapeFill: f });
     } else if (d.trows || d.tcols) {
       store.mapEls(store.selection, (el) => (el.type === 'table' ? resizeTable(el, Number(d.trows ?? 0), Number(d.tcols ?? 0)) : el));
+    } else if (d.pact === 'editeq') {
+      const one = store.selectedEls()[0];
+      if (one?.type === 'image' && one.tex) void import('./equation').then((m) => m.openEquation(this.root, this.board, one));
     } else if (d.pact === 'crop') {
       const one = store.selectedEls()[0];
       if (one?.type === 'image') openCrop(this.root, this.board, one);

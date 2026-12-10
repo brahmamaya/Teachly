@@ -12859,3 +12859,92 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .cs-tip { animation: none; }
 }
+
+/* Insert ▸ Equation (ui/equation.ts) */
+.eq-box {
+  width: min(600px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.eq-prev {
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1.5px solid #cbd5e1;
+}
+.eq-prev img {
+  max-width: 100%;
+  max-height: 160px;
+}
+.eq-err {
+  color: #dc2626;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.eq-in {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  resize: vertical;
+}
+.eq-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+}
+.eq-key,
+.eq-exb {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: #eef2f7;
+  color: #0f172a;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  transition: transform 0.12s ease;
+}
+.eq-key:active,
+.eq-exb:active {
+  transform: scale(0.94);
+}
+.eq-ex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.eq-ex span {
+  font-weight: 700;
+  color: #64748b;
+  margin-right: 4px;
+}
+.eq-exb {
+  min-height: 34px;
+  padding: 0 10px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.eq-cols {
+  display: flex;
+  gap: 10px;
+}
+.eq-cols .swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #cbd5e1;
+}
+.eq-cols .swatch.on {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-key,
+  .eq-exb {
+    transition: none;
+  }
+}
