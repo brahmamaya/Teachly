@@ -12516,3 +12516,28 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
   transition-delay: 0s !important;
 }
 .no-anim .erase-dust { display: none; }
+
+/* ---- Library on a dark screen (owner, 2026-12-10): a notebook without a picture cover was invisible (a black page
+   on black, no edge). Its page now sits on a grey card with a clear edge; before its picture is made it shows faint
+   ruled lines, so it reads as a page. The star moves to the top-left corner, clear of the "Open now" label. ---- */
+#app[data-board] .library:not([data-theme='light']) .nb-card:not(.nb-new):not(.has-cv) .nb-cover {
+  /* !important: an older rule clears every cover's box with !important (picture covers need none) */
+  background: #1d1d21 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+#app[data-board] .library:not([data-theme='light']) .nb-card:not(.nb-new):not(.has-cv) .nb-cover img { background: transparent; }
+.library .nb-card:not(.nb-new):not(.has-cv) .nb-cover:not(:has(img))::before {
+  content: '';
+  position: absolute;
+  inset: 22% 14% 18%;
+  background: repeating-linear-gradient(180deg, transparent 0 13px, rgba(255, 255, 255, 0.1) 13px 14px);
+  pointer-events: none;
+}
+.library[data-theme='light'] .nb-card:not(.nb-new):not(.has-cv) .nb-cover:not(:has(img))::before {
+  background: repeating-linear-gradient(180deg, transparent 0 13px, rgba(15, 23, 42, 0.1) 13px 14px);
+}
+#app .library .lib-grid:not(.as-list) .nb-card .nb-star { left: 10px; right: auto; }
+#app .library .lib-grid:not(.as-list) .nb-card.has-cv[data-o='p'] .nb-star { left: calc(12.5% + 10px); }
+.library .nb-card.current::after { left: auto; right: 10px; }
+.library .nb-card.has-cv[data-o='p'].current::after { left: auto; right: calc(12.5% + 10px); }

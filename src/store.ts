@@ -31,6 +31,8 @@ export interface Settings {
   favPens?: string[];
   /** Animations in the app (page turns, menus opening, gliding). On unless switched off (e.g. for a projector). */
   motion?: boolean;
+  /** Double-tap with two fingers to undo, three fingers to redo. On unless switched off. */
+  tapUndo?: boolean;
   /** The three quick sizes in the pen tray (tap: that size; hold: keep the current size there), pens and highlighter apart. */
   sizePresets?: { pen?: number[]; hl?: number[] };
   /** Draw the line a little ahead of the pen using the browser's predicted points (less trailing on slow boards). Off unless chosen. */
@@ -267,6 +269,7 @@ export class Store {
   commit(pages: Page[], index = this.index): void {
     this.undoStack.push(this.snapshot());
     if (this.undoStack.length > 150) this.undoStack.shift();
+    this.droppedRedo = this.redoStack;
     this.redoStack = [];
     const pageChanged = index !== this.index;
     // Angle marks follow a stretched wedge (only on pages that changed).
@@ -348,6 +351,16 @@ export class Store {
     this.redoStack.push(this.snapshot());
     this.restore(s);
   }
+
+  /** Takes back the last change without keeping it for redo (a dot left by the fingers of an undo tap). */
+  dropLast(): void {
+    const s = this.undoStack.pop();
+    if (!s) return;
+    this.redoStack = this.droppedRedo; // the dot never happened: what could be redone before it still can
+    this.restore(s);
+  }
+  /** The redo list as it was before the last change (that change emptied it). */
+  private droppedRedo: Snapshot[] = [];
 
   redo(): void {
     const s = this.redoStack.pop();

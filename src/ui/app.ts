@@ -1560,6 +1560,7 @@ export class App {
             ${sw('palmErase', 'Erase with palm', s.palmErase)}
             ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
             ${sw('holdShapes', 'Hold pen to make a shape', s.holdShapes)}
+            ${sw('tapUndo', 'Two-finger double-tap: undo (three: redo)', s.tapUndo !== false)}
             ${sw('motion', 'Animations (turn off for a projector)', s.motion !== false)}
             ${hasFastInk() ? sw('fastInk', 'Fast ink (Android draws the line at once)', s.fastInk !== false) : ''}
             ${sw('inkPredict', 'Ink ahead of the pen (try on slow boards)', !!s.inkPredict)}
