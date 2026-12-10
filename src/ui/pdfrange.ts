@@ -87,27 +87,33 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'sv-back dl-back';
-    const rows = [...(o.current ? [['cur', 'Current page']] : []), ['all', 'All pages'], ['range', '']];
+    // One page: nothing to choose, only the file and the Small file switch.
+    const many = o.total > 1;
+    const tabs = [...(o.current ? [['cur', 'This page']] : []), ['all', 'All pages'], ['range', 'Choose']];
     back.innerHTML = `
-      <div class="dl-box" role="dialog" aria-label="Download as PDF">
+      <div class="dl-box dl-pdf" role="dialog" aria-label="Download as PDF">
         <header class="dl-head">
           <button type="button" class="dl-back-btn" data-d="cancel" aria-label="Back">${icon('prev', 22)}</button>
           <h3>Download PDF</h3>
           <span class="dl-sp"></span>
         </header>
-        <p class="dl-note"></p>
-        <div class="dl-rows">${rows.map(([k, l]) => `<button type="button" class="dl-row" data-m="${k}"><span data-l>${l}</span><i>${icon('check', 20)}</i></button>`).join('')}</div>
-        <div class="dl-pick" aria-label="Choose the pages">
-          <div class="wh-col"><div class="wh" data-w="from" role="listbox" aria-label="From page"></div></div>
-          <span class="dl-to">To</span>
-          <div class="wh-col"><div class="wh" data-w="to" role="listbox" aria-label="To page"></div></div>
-        </div>
-        <label class="mt-switch dl-small"><span><b>Small file</b><small>For WhatsApp and Telegram: pictures and scanned pages are made lighter</small></span><input type="checkbox" data-small><i aria-hidden="true"></i></label>
-        <button type="button" class="dl-go" data-d="go">${icon('download', 20)}<span>Download</span></button>
+        <p class="dl-hero"><b data-title></b><span data-sum></span></p>
+        ${many ? `<div class="dl-seg" role="radiogroup" aria-label="Pages" style="--n:${tabs.length}"><i class="dl-seg-pill" aria-hidden="true"></i>${tabs.map(([k, l]) => `<button type="button" role="radio" data-m="${k}">${l}</button>`).join('')}</div>
+        <div class="dl-pick-wrap"><div class="dl-pick" aria-label="Choose the pages">
+          <div class="wh-col"><small>From</small><div class="wh" data-w="from" role="listbox" aria-label="From page"></div></div>
+          <span class="dl-to">to</span>
+          <div class="wh-col"><small>To</small><div class="wh" data-w="to" role="listbox" aria-label="To page"></div></div>
+        </div></div>` : ''}
+        <label class="mt-switch dl-small"><span><b>Small file</b><small>Lighter pictures and scanned pages, for WhatsApp and Telegram</small></span><input type="checkbox" data-small><i aria-hidden="true"></i></label>
+        <button type="button" class="dl-go" data-d="go">${icon('download', 20)}<span data-go>Download</span></button>
       </div>`;
     host.appendChild(back);
     const box = back.querySelector('.dl-box') as HTMLElement;
-    const note = box.querySelector('.dl-note') as HTMLElement;
+    const sum = box.querySelector('[data-sum]') as HTMLElement;
+    const goText = box.querySelector('[data-go]') as HTMLElement;
+    const pick = box.querySelector('.dl-pick') as HTMLElement | null;
+    const seg = box.querySelector('.dl-seg') as HTMLElement | null;
+    (box.querySelector('[data-title]') as HTMLElement).textContent = o.title;
     const smallBox = box.querySelector('[data-small]') as HTMLInputElement;
     try {
       smallBox.checked = localStorage.getItem(SMALL_KEY) === '1';
@@ -117,40 +123,63 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
     let from = 1, to = o.total;
     let mode = 'all';
 
-    const label = () => (from === to ? `Page ${from}` : `Pages ${from} - ${to}`);
+    /** Change a line of text with a small slide (only when it really changes). */
+    const swap = (el: HTMLElement, t: string) => {
+      if (el.textContent === t) return;
+      el.textContent = t;
+      el.classList.remove('tick');
+      void el.offsetWidth;
+      el.classList.add('tick');
+    };
     const paint = () => {
-      box.querySelectorAll<HTMLElement>('.dl-row').forEach((r) => r.classList.toggle('on', r.dataset.m === mode));
-      (box.querySelector('[data-m=range] [data-l]') as HTMLElement).textContent = label();
-      note.textContent = `${o.title} · ${to - from + 1} of ${o.total} page${o.total === 1 ? '' : 's'} as one PDF`;
+      const n = to - from + 1;
+      const pages = `${n} page${n === 1 ? '' : 's'}`;
+      const sumText = !many ? '1 page' : mode === 'all' ? `All ${pages}` : mode === 'cur' ? `Page ${from} of ${o.total}` : from === to ? `Page ${from}` : `Pages ${from} – ${to}`;
+      swap(sum, sumText);
+      swap(goText, `Download · ${pages}`);
+      if (seg) {
+        const i = tabs.findIndex((t) => t[0] === mode);
+        seg.style.setProperty('--i', String(i));
+        seg.querySelectorAll<HTMLElement>('[data-m]').forEach((b) => {
+          b.classList.toggle('on', b.dataset.m === mode);
+          b.setAttribute('aria-checked', String(b.dataset.m === mode));
+        });
+      }
+      box.classList.toggle('choosing', mode === 'range');
     };
     const done = (v: PageRange | null) => {
       fadeOut(back, 180);
       resolve(v);
     };
 
-    const wFrom = makeWheel(box.querySelector('[data-w=from]') as HTMLElement, o.total, from, (v) => {
-      from = v;
-      if (to < from) {
-        to = from;
-        wTo.set(to);
-      }
-      mode = 'range';
-      paint();
-    });
-    const wTo = makeWheel(box.querySelector('[data-w=to]') as HTMLElement, o.total, to, (v) => {
-      to = v;
-      if (from > to) {
-        from = to;
-        wFrom.set(from);
-      }
-      mode = 'range';
-      paint();
-    });
+    const noWheel: Wheel = { set: () => {} };
+    const wFrom = pick
+      ? makeWheel(box.querySelector('[data-w=from]') as HTMLElement, o.total, from, (v) => {
+          from = v;
+          if (to < from) {
+            to = from;
+            wTo.set(to);
+          }
+          mode = 'range';
+          paint();
+        })
+      : noWheel;
+    const wTo = pick
+      ? makeWheel(box.querySelector('[data-w=to]') as HTMLElement, o.total, to, (v) => {
+          to = v;
+          if (from > to) {
+            from = to;
+            wFrom.set(from);
+          }
+          mode = 'range';
+          paint();
+        })
+      : noWheel;
     paint();
 
     box.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      const row = t.closest('.dl-row') as HTMLElement | null;
+      const row = t.closest('.dl-seg [data-m]') as HTMLElement | null;
       if (row) {
         mode = row.dataset.m ?? 'all';
         if (mode === 'all') [from, to] = [1, o.total];

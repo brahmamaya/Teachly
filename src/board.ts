@@ -150,6 +150,15 @@ export class Board {
   /** Typical finger contact size on this screen (for palm detection). */
   private touchSizes: number[] = [];
   private gesture: { ids: [number, number]; startDist: number; startAngle: number; cam: Camera; wx: number; wy: number; held?: boolean } | null = null;
+  /** Set by the app: go to the next (1) or previous (-1) page after a page swipe or a wheel turn on the fixed board. */
+  onPageScroll: ((dir: 1 | -1) => void) | null = null;
+  private wheelSum = 0;
+  private wheelAt = 0;
+  private wheelRest = 0;
+  /** May a swipe or the wheel turn pages now? (the board is fixed and the teacher has not switched it off) */
+  private get pageScroll(): boolean {
+    return !this.free && store.settings.scrollPages !== false && !!this.onPageScroll;
+  }
   private panStart: { sx: number; sy: number; cam: Camera } | null = null;
   spaceDown = false;
   /** A stylus has been used in this session. */
@@ -527,7 +536,7 @@ export class Board {
    * picture that slides and fades away above the new one; only that picture and the two layers move (cheap).
    * Classroom boards: the new page only fades in (no copy). Nothing under reduced motion.
    */
-  turn(kind: 'next' | 'prev' | 'new' | 'fade', change: () => void): void {
+  turn(kind: 'next' | 'prev' | 'new' | 'fade' | 'up' | 'down', change: () => void): void {
     this.stopFx();
     if (this.fxOff() || (kind === 'fade' && this.fxLite())) return change();
     const page = store.page.id, rev = store.doc.rev;
@@ -550,13 +559,13 @@ export class Board {
     const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
     if (ghost) {
       this.ink.after(ghost);
-      const out = kind === 'fade' ? 'none' : `translateX(${kind === 'prev' ? d : -d}px)`;
+      const out = kind === 'fade' ? 'none' : kind === 'up' || kind === 'down' ? `translateY(${kind === 'down' ? d : -d}px)` : `translateX(${kind === 'prev' ? d : -d}px)`;
       const a = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: out }], { duration: kind === 'fade' ? 200 : 280, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
       a.onfinish = () => this.stopFx();
       anims.push(a);
     }
     if (kind !== 'fade') {
-      const from = this.fxLite() ? 'none' : kind === 'new' ? 'scale(0.97)' : `translateX(${kind === 'prev' ? -d : d}px)`;
+      const from = this.fxLite() ? 'none' : kind === 'new' ? 'scale(0.97)' : kind === 'up' || kind === 'down' ? `translateY(${kind === 'down' ? -d : d}px)` : `translateX(${kind === 'prev' ? -d : d}px)`;
       // only the ink moves: the paper stays put under the fading copy, so the middle of the turn never looks washed out
       for (const l of [this.ink]) anims.push(l.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: this.fxLite() ? 200 : 320, easing: ease }));
     }
@@ -983,6 +992,18 @@ export class Board {
         // Ctrl / pinch-to-zoom on a trackpad, or any scroll with the Hand tool: zoom.
         if (e.ctrlKey || e.metaKey) {
           this.zoomAt(sx, sy, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)));
+        } else if (this.pageScroll) {
+          // the fixed board: the wheel turns pages (one turn per push, never a run of pages from one flick)
+          const now = performance.now();
+          if (now < this.wheelRest) return;
+          if (now - this.wheelAt > 300) this.wheelSum = 0;
+          this.wheelAt = now;
+          this.wheelSum += e.deltaY * (e.deltaMode ? 40 : 1);
+          if (Math.abs(this.wheelSum) >= 110) {
+            this.onPageScroll?.(this.wheelSum > 0 ? 1 : -1);
+            this.wheelSum = 0;
+            this.wheelRest = now + 550;
+          }
         } else {
           const k = e.deltaMode ? 30 : 1;
           this.panBy(-(e.shiftKey ? e.deltaY : e.deltaX) * k, -(e.shiftKey ? 0 : e.deltaY) * k);
@@ -1261,16 +1282,24 @@ export class Board {
     this.startPos.delete(p.id);
     this.tapUp(p, performance.now());
     switch (route) {
-      case 'gesture':
+      case 'gesture': {
         if (this.gesture) this.coast();
         this.gesture = null;
         this.unstretch();
         break;
-      case 'pan':
+      }
+      case 'pan': {
+        // "Stylus only" on the fixed board: a finger swept up or down turns the page, like scrolling a book
+        const ps = this.panStart;
+        if (ps && p.type === 'touch' && this.pageScroll) {
+          const dx = p.sx - ps.sx, dy = p.sy - ps.sy;
+          if (Math.abs(dy) > 90 && Math.abs(dy) > Math.abs(dx) * 1.6) this.onPageScroll?.(dy < 0 ? 1 : -1);
+        }
         if (this.panStart) this.coast();
         this.panStart = null;
         this.el.classList.remove('panning');
         break;
+      }
       case 'instrument':
         this.instruments.up(p);
         break;

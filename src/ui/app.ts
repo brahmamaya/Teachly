@@ -392,6 +392,12 @@ export class App {
     new QuickBar(root);
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     wireLinkChips(root, this.board, (to) => to !== store.index && this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
+    // the mouse wheel, or a finger swept up / down with Stylus only: the next / previous page (no new page is made this way)
+    this.board.onPageScroll = (dir) => {
+      const to = store.index + dir;
+      if (to < 0 || to >= store.doc.pages.length) return this.board.bump(dir > 0 ? -1 : 1);
+      this.board.turn(dir > 0 ? 'up' : 'down', () => store.goTo(to));
+    };
     new NotebookTabs(root, (fn) => this.board.turn('fade', fn));
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
@@ -1639,6 +1645,7 @@ export class App {
             ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
             ${sw('holdShapes', 'Hold pen to make a shape', s.holdShapes)}
             ${sw('tapUndo', 'Two-finger double-tap: undo (three: redo)', s.tapUndo !== false)}
+            ${sw('scrollPages', 'Mouse wheel, or a finger swept up or down with Stylus only: next or previous page', s.scrollPages !== false)}
             ${sw('nbTabs', 'Notebook tabs at the top', s.nbTabs !== false)}
             ${sw('motion', 'Animations (turn off for a projector)', s.motion !== false)}
             ${hasFastInk() ? sw('fastInk', 'Fast ink (Android draws the line at once)', s.fastInk !== false) : ''}
