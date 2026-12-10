@@ -1,5 +1,5 @@
-// The pen bar shows the teacher's three pens and a small arrow (+7); the arrow opens all ten pens, each with a star:
-// starred pens stay in the bar (three at most, take one out first; at least one), and the choice is kept.
+// The pen strip shows the teacher's three pens and a small arrow (+7); the arrow opens all ten pens. Press and hold a
+// pen to make it one of the three (a teal clip marks them; three at most, take one out first; at least one); kept.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
 (async () => {
@@ -13,21 +13,29 @@ const { check, finish } = require('./lib.cjs');
   await p.waitForTimeout(300);
   await p.tap('.tb-left [data-tool=pen]');
   await p.waitForTimeout(600);
+  // press and hold a pen (the mouse stands in for the finger): adds it to the three or takes it out
+  const hold = async (k) => {
+    const r = await (await p.$(`.pop-tray .pt-pen[data-style=${k}]`)).boundingBox();
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await p.mouse.down();
+    await p.waitForTimeout(650);
+    await p.mouse.up();
+    await p.waitForTimeout(300);
+  };
   const pens = () => p.$$eval('.pop-tray .pt-pen', (a) => a.map((x) => x.dataset.style));
   let s = await pens();
   check('the bar shows three pens and the arrow', s.join() === 'fineliner,pen,highlighter' && !!(await p.$('.pop-tray [data-penmore]')), JSON.stringify(s));
   await p.tap('.pop-tray [data-penmore]');
   await p.waitForTimeout(400);
   s = await pens();
-  const stars = await p.$$eval('.pop-tray .pt-fav.on', (a) => a.map((x) => x.dataset.fav));
-  check('the arrow opens all ten pens, the three in the bar starred', s.length === 10 && stars.join() === 'fineliner,pen,highlighter', JSON.stringify({ n: s.length, stars }));
-  await p.tap('.pop-tray [data-fav=marker]');
-  await p.waitForTimeout(300);
+  const stars = await p.$$eval('.pop-tray .pt-pen', (a) => a.filter((x) => x.querySelector('.pt-clipm')).map((x) => x.dataset.style));
+  check('the arrow opens all ten pens, the three in the bar with the teal clip', s.length === 10 && stars.join() === 'fineliner,pen,highlighter', JSON.stringify({ n: s.length, stars }));
+  await hold('marker');
   check('a fourth star is refused while three are in the bar', !(await p.evaluate(() => window.__teachly.store.settings.favPens)) && !!(await p.$('.toast')));
-  await p.tap('.pop-tray [data-fav=fineliner]');
-  await p.waitForTimeout(300);
-  await p.tap('.pop-tray [data-fav=marker]');
-  await p.waitForTimeout(300);
+  const before = await p.evaluate(() => window.__teachly.store.tool.penStyle);
+  await hold('fineliner');
+  await hold('marker');
+  check('press and hold does not pick the pen', await p.evaluate(() => window.__teachly.store.tool.penStyle) === before);
   await p.tap('.pop-tray [data-penmore]');
   await p.waitForTimeout(400);
   s = await pens();

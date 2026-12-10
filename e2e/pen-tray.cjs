@@ -1,4 +1,5 @@
-// Pen tray: 10 realistic pens, each draws its own look (even lines, grain, see-through), the touched pen lifts, nothing breaks in PDF.
+// Pen tray: 10 realistic pens lying in a grey strip, each draws its own look (even lines, grain, see-through), the touched pen
+// slides out to the right, nothing breaks in PDF.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
 const SHOT = process.env.SHOT;
@@ -19,9 +20,10 @@ const SHOT = process.env.SHOT;
   await page.click('.pt-more'); // all ten (owner, 2026-12-01: three in the bar, the rest behind the arrow)
   await page.waitForTimeout(400);
   const kinds = await page.$$eval('.pt-pen', (n) => n.map((x) => x.dataset.style));
-  check('the arrow shows all 10 pens in a row', kinds.length === 10, kinds.join(','));
-  const rows = await page.$$eval('.pt-pen', (n) => new Set(n.map((x) => Math.round(x.getBoundingClientRect().top))).size);
-  check('they stand side by side on one line', rows === 1, String(rows));
+  check('the arrow shows all 10 pens', kinds.length === 10, kinds.join(','));
+  const cols = await page.$$eval('.pt-pen', (n) => new Set(n.map((x) => Math.round(x.getBoundingClientRect().left))).size);
+  check('they lie one under another in one column', cols === 1, String(cols));
+  check('the three pens of the teacher carry the teal clip', (await page.$$('.pt-pens .pt-clipm')).length === 3);
   check('ten colour circles (nine colours and the colour flower)', (await page.$$('.pt-cols .pt-col')).length === 10);
   check('the size slider shows straight away (no colour slider)', !!(await page.$('[data-pensize]')) && !(await page.$('[data-penhue]')));
   await page.click('[data-wheel]');
@@ -36,16 +38,16 @@ const SHOT = process.env.SHOT;
   await page.click('[data-wheel]');
   await page.waitForTimeout(300);
   if (SHOT) await page.screenshot({ path: SHOT + '/tray.png' });
-  // lift: pressing a pen moves its picture up
+  // slide: pressing a pen moves its picture out to the right
   const box = await (await page.$('.pt-pen[data-style=marker] .pt-svg')).boundingBox();
-  const before = box.y;
+  const before = box.x;
   const h = await page.$('.pt-pen[data-style=marker]');
   const hb = await h.boundingBox();
-  await page.mouse.move(hb.x + hb.width / 2, hb.y + 40);
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
   await page.mouse.down();
-  await page.waitForTimeout(400);
-  const lifted = (await (await page.$('.pt-pen[data-style=marker] .pt-svg')).boundingBox()).y;
-  check('a pressed pen lifts up', lifted < before - 2, `${before} -> ${lifted}`);
+  await page.waitForTimeout(300);
+  const lifted = (await (await page.$('.pt-pen[data-style=marker] .pt-svg')).boundingBox()).x;
+  check('a pressed pen slides out', lifted > before + 2, `${before} -> ${lifted}`);
   await page.mouse.up();
   await page.waitForTimeout(300);
   const styles = ['pencil', 'fineliner', 'pen', 'crayon', 'fountain', 'marker', 'watercolor', 'brush', 'calligraphy', 'highlighter'];

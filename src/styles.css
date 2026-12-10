@@ -9674,266 +9674,146 @@ button,
   }
 }
 
-/* ---------- Pen tray: realistic pens in a vertical list; the touched pen lifts like one picked up ---------- */
-.pop-n3 .pen-tray {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 6px 8px 8px;
-  border-radius: 14px;
-  background: rgba(127, 127, 127, 0.1);
-}
-.pop-n3 .pt-list { max-height: min(300px, 38vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.pop-n3 .pt-list::-webkit-scrollbar { display: none; }
-.pop-n3 .pt-pen {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 6px 3px 2px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: left;
-  -webkit-tap-highlight-color: transparent;
-}
-.pop-n3 .pt-pen span { opacity: 0.8; white-space: nowrap; }
-.pop-n3 .pt-svg {
-  flex: none;
-  width: 170px;
-  height: 30px;
-  filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.35));
-  transform-origin: 20% 50%;
-  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2), filter 0.18s;
-}
-/* the picked pen: up, slightly turned and out of the tray, with a longer soft shadow */
-.pop-n3 .pt-pen.on .pt-svg,
-.pop-n3 .pt-pen:active .pt-svg {
-  transform: translate(6px, -5px) rotate(-4deg);
-  filter: drop-shadow(0 7px 4px rgba(0, 0, 0, 0.38));
-}
-.pop-n3 .pt-pen.on { background: rgba(127, 127, 127, 0.2); }
-@media (hover: hover) {
-  .pop-n3 .pt-pen:hover .pt-svg { transform: translate(4px, -3px) rotate(-3deg); filter: drop-shadow(0 6px 3px rgba(0, 0, 0, 0.36)); }
-}
-.lite .pop-n3 .pt-svg, .lite .pop-n3 .pt-pen:hover .pt-svg { transition: none; }
-@media (prefers-reduced-motion: reduce) {
-  .pop-n3 .pt-svg { transition: none; }
-}
-/* each pen stands half out of the tray: only its tip half shows, the rest is hidden; the touched pen lifts and slides out a little more */
-.pop-n3 .pt-clip { display: block; flex: none; width: 96px; height: 30px; clip-path: inset(-14px 0 -14px 0); transition: width 0.18s; }
-.pop-n3 .pt-pen.on .pt-clip, .pop-n3 .pt-pen:active .pt-clip { width: 112px; }
-.lite .pop-n3 .pt-clip { transition: none; }
-@media (prefers-reduced-motion: reduce) { .pop-n3 .pt-clip { transition: none; } }
-.pop-n3 .pt-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 2px; padding: 5px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 11px; font-weight: 700; opacity: 0.75; cursor: pointer; }
-.pop-n3 .pt-more .icon { transition: transform 0.18s; }
-.pop-n3 .pt-more.open .icon { transform: rotate(180deg); }
-.lite .pop-n3 .pt-more .icon { transition: none; }
-
-/* ---------- Pen tray, standing pens: a row with only the top of each pen showing; sliders for size and colour ---------- */
+/* ---------- Pen tray (owner, 2026-12-10): a flat grey strip of dark pens lying tip right, cut square at the back; the
+   pen in use slides out to the right. Beside it a grey panel: ten colour circles (5 x 2) and the size slider. Flat
+   colours, no blur (cheap on classroom boards). A short teal clip marks the teacher's three pens. ---------- */
 .popover.pop-n3.pop-tray {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  width: min(480px, calc(100vw - 16px));
-  max-width: none;
-}
-.pop-tray .pen-tray {
-  display: flex;
   flex-direction: row;
-  justify-content: space-between;
-  gap: 2px;
-  padding: 18px 6px 0;
-  border-radius: 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.pop-tray .pen-tray::-webkit-scrollbar { display: none; }
-.pop-tray .pt-pen { flex: 1 0 34px; display: block; padding: 0; justify-content: center; background: none !important; }
-.pop-tray .pt-clip { display: block; width: 30px; height: 76px; margin: 0 auto; clip-path: inset(-18px -6px 0 -6px); position: relative; transition: none; }
-.pop-tray .pt-svg { position: absolute; left: 0; top: 0; width: 30px; height: 170px; transform-origin: 50% 20%; transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2), filter 0.18s; filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.35)); }
-.pop-tray .pt-pen.on .pt-svg, .pop-tray .pt-pen:active .pt-svg { transform: translateY(-12px); filter: drop-shadow(0 6px 3px rgba(0, 0, 0, 0.4)); }
-@media (hover: hover) { .pop-tray .pt-pen:hover .pt-svg { transform: translateY(-8px); } }
-.lite .pop-tray .pt-svg { transition: none; }
-@media (prefers-reduced-motion: reduce) { .pop-tray .pt-svg { transition: none; } }
-.pop-tray .n3-size input[type='range'] { min-width: 0; }
-.pop-tray .n3-hue input[type='range'] {
-  width: 100%;
-  height: 14px;
-  border-radius: 7px;
-  -webkit-appearance: none;
-  appearance: none;
-  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
-}
-.pop-tray .n3-hue input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, 0.45); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
-.pop-tray .n3-hue input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, 0.45); }
-.pop-tray .n3-colors { padding: 0; }
-.pop-tray .n3-colors .swatches { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.pop-tray .n3-colors .swatch { flex: none; }
-.pop-tray .pt-pen.on .pt-clip, .pop-tray .pt-pen:active .pt-clip { width: 30px; }
-.pop-tray .pt-pen { min-width: 0; }
-
-/* ---------- Pen bar, iPad style on black: a pill with white pens standing in a row (tops only, cut by the bar's
-   bottom edge), six colour circles on the right; the pen in use stands higher and shows its size ---------- */
-.popover.pop-n3.pop-tray {
-  flex-direction: column;
-  gap: 0;
+  align-items: flex-end;
+  gap: 24px;
   padding: 0;
   width: max-content;
   max-width: calc(100vw - 16px);
-  border-radius: 56px;
-  background: #0d0d0f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.4);
-  overflow: hidden;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-.popover.pop-n3.pop-tray.opts { border-radius: 30px; }
-.pop-tray .pt-grab { position: absolute; top: 7px; left: 50%; width: 34px; height: 5px; margin-left: -17px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); }
-.pop-tray .pt-bar { display: flex; align-items: center; gap: 14px; padding: 0 22px 0 26px; min-width: 0; }
+.pop-tray .pt-pens,
+.pop-tray .pt-cpanel,
+.pop-tray .pt-wheelbox {
+  background: #5f5f61;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 3px 14px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+}
 .pop-tray .pt-pens {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  height: 112px;
-  padding: 0 14px;
-  min-width: 0;
-  flex: 0 1 auto;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
-  overscroll-behavior-x: contain;
-}
-.pop-tray .pt-pens::-webkit-scrollbar { display: none; }
-/* The bar holds the teacher's three pens; the arrow opens all ten, each with a star to keep it in the bar. */
-.pop-tray .pt-more {
   flex: none;
-  align-self: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 40px;
-  height: 64px;
-  border: 0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.12s ease;
+  width: 54px;
+  max-height: calc(100vh - 120px);
+  padding: 16px 0 7px;
+  border-radius: 27px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
-.pop-tray .pt-more b {
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.75);
-}
-.pop-tray .pt-more:active {
-  transform: scale(0.92);
-}
-.pop-tray .pt-more.open {
-  background: rgba(20, 184, 166, 0.35);
-}
-.pop-tray .pt-slot {
-  flex: none;
-  position: relative;
-  display: block;
-  width: 32px;
-  height: 112px;
-}
-.pop-tray .pt-fav {
-  position: absolute;
-  left: 50%;
-  bottom: 6px;
-  width: 24px;
-  height: 24px;
-  margin-left: -12px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  line-height: 1;
-  color: #334155;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  z-index: 2;
-}
-.pop-tray .pt-fav.on {
-  color: #ffffff;
-  background: #0d9488;
-}
-.pop-tray .pt-fav:active {
-  transform: scale(0.9);
-}
-@media (prefers-reduced-motion: reduce) {
-  .pop-tray .pt-more {
-    transition: none;
-  }
-}
+.pop-tray .pt-pens::-webkit-scrollbar { display: none; }
+/* while it fits, the pen in use may slide out past the strip's right edge */
+.pop-tray .pt-pens:not(.scroll) { overflow: visible; clip-path: inset(-10px -36px -10px 0 round 27px); }
+.pop-tray .pt-slot { position: relative; display: block; flex: none; height: 42px; }
 .pop-tray .pt-pen {
-  flex: none;
-  position: relative;
-  width: 32px;
-  height: 112px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 42px;
   padding: 0;
   border: 0;
-  background: none !important;
+  background: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 .pop-tray .pt-svg {
   position: absolute;
-  left: 0;
-  top: 26px;
-  width: 32px;
-  height: 140px;
-  filter: drop-shadow(-3px 3px 4px rgba(0, 0, 0, 0.55)) drop-shadow(3px 2px 3px rgba(0, 0, 0, 0.35));
-  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  left: -23.4px; /* the back 26 of the pen's length sits past the strip's left edge (hidden), so a pen that slides out never leaves a gap behind it */
+  top: 11px;
+  width: 77.4px;
+  height: 19.8px;
+  filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.3));
+  transition: translate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
-.pop-tray .pt-pen.on .pt-svg { transform: translateY(-16px); }
-.pop-tray .pt-pen:active .pt-svg { transform: translateY(-10px); }
-.pop-tray .pt-pen.on:active .pt-svg { transform: translateY(-18px); }
-.pop-tray .pt-pen.rise .pt-svg { animation: pt-rise 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
-@keyframes pt-rise { from { transform: translateY(0); } }
-.pop-tray .pt-cols { display: grid; grid-template-columns: repeat(5, 36px); gap: 10px 10px; flex: none; padding: 0; }
+.pop-tray .pt-pen.on .pt-svg { translate: 20px 0; }
+.pop-tray .pt-pen:active .pt-svg { translate: 5px 0; }
+.pop-tray .pt-pen.on:active .pt-svg { translate: 22px 0; }
+.pop-tray .pt-pen.rise .pt-svg { animation: pt-slide 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes pt-slide { from { translate: 0 0; } }
+/* the star for keyboards and screen readers: hidden until focused */
+.pop-tray .pt-fav {
+  position: absolute;
+  left: 15px;
+  top: 9px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 24px;
+  color: #fff;
+  background: #0d9488;
+  opacity: 0;
+  pointer-events: none;
+}
+.pop-tray .pt-fav:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid #fff; }
+.pop-tray .pt-more {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0;
+  margin: 4px 6px 0;
+  height: 38px;
+  border: 0;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  font: 700 10.5px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+.pop-tray .pt-more:active { transform: scale(0.92); }
+.pop-tray .pt-more.open { background: rgba(45, 212, 191, 0.28); }
+.pop-tray .pt-side { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.pop-tray .pt-cpanel { padding: 14px 18px 12px; border-radius: 28px; }
+.pop-tray .pt-cols { display: grid; grid-template-columns: repeat(5, 30px); gap: 9px 10px; padding: 0; }
 .pop-tray .pt-col {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: 0;
   padding: 0;
   background: var(--c);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   cursor: pointer;
+  transition: transform 0.12s ease;
 }
-.pop-tray .pt-col.on { box-shadow: inset 0 0 0 3px var(--c), inset 0 0 0 6px #0d0d0f; }
+.pop-tray .pt-col:active { transform: scale(0.9); }
+.pop-tray .pt-col.on { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
 .pop-tray .pt-wheel { position: relative; background: conic-gradient(from 0deg, #ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30); overflow: hidden; }
 .pop-tray .pt-wheel::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 62%); }
-.pop-tray .pt-wheel.on { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px #0d0d0f; }
-.pop-tray .pt-wheel input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
-.pop-tray .pt-opts { display: flex; flex-direction: column; gap: 10px; padding: 12px 22px 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); animation: fade-in 0.18s ease; }
-.lite .pop-tray .pt-svg, .lite .pop-tray .pt-pen.rise .pt-svg, .lite .pop-tray .pt-opts { transition: none; animation: none; }
+.pop-tray .pt-wheel.on { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
+.pop-tray .pt-opts { display: flex; padding: 12px 0 0; border: 0; background: none; }
+.pop-tray .pt-opts input[type='range'] { width: 100%; min-width: 0; margin: 0; }
+.pop-tray .pt-wheelbox { border-radius: 28px; width: 400px; max-width: calc(100vw - 80px); box-sizing: border-box; }
+.lite .pop-tray .pt-svg, .lite .pop-tray .pt-pen.rise .pt-svg, .lite .pop-tray .pt-more, .lite .pop-tray .pt-col { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .pop-tray .pt-svg, .pop-tray .pt-pen.rise .pt-svg, .pop-tray .pt-opts { transition: none; animation: none; }
+  .pop-tray .pt-svg, .pop-tray .pt-pen.rise .pt-svg, .pop-tray .pt-more, .pop-tray .pt-col { transition: none; animation: none; }
 }
 @media (max-width: 560px) {
-  .pop-tray .pt-bar { padding: 0 14px 0 12px; gap: 10px; }
-  .pop-tray .pt-pens { gap: 12px; padding: 0 10px; }
-  .pop-tray .pt-cols { grid-template-columns: repeat(5, 28px); gap: 7px; }
-  .pop-tray .pt-col { width: 28px; height: 28px; }
+  .pop-tray .pt-cols { grid-template-columns: repeat(5, 26px); gap: 8px; }
+  .pop-tray .pt-col { width: 26px; height: 26px; }
+  .pop-tray .pt-cpanel { padding: 12px 14px 10px; }
 }
 /* the colour flower under the bar (opens from the rainbow circle) */
 .pop-tray .pt-wheel { cursor: pointer; }
-.pop-tray .pt-wheel.open { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px #0d0d0f; }
-.pop-tray .pt-wheelbox { display: flex; justify-content: center; padding: 14px 16px 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); animation: fade-in 0.2s ease; }
+.pop-tray .pt-wheel.open { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
+.pop-tray .pt-wheelbox { display: flex; justify-content: center; padding: 14px 16px 10px; animation: fade-in 0.2s ease; }
 .pop-tray .pt-flower { width: min(300px, 74vw, 46vh); height: auto; aspect-ratio: 1; touch-action: manipulation; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5)); }
 .pop-tray .pt-flower [data-wc] { cursor: pointer; }
 .lite .pop-tray .pt-wheelbox { animation: none; }
@@ -10125,8 +10005,8 @@ button,
   border-radius: 18px;
 }
 /* the black circle shows on the dark bar: a thin light edge, a white ring when chosen */
-.pop-tray .pt-col[data-color='#000000'] { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45), 0 1px 3px rgba(0, 0, 0, 0.5); }
-.pop-tray .pt-col.on[data-color='#000000'] { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 6px #0d0d0f; }
+.pop-tray .pt-col[data-color='#000000'] { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3); }
+.pop-tray .pt-col.on[data-color='#000000'] { box-shadow: 0 0 0 2.5px #5f5f61, 0 0 0 4.5px #fff; }
 
 /* ---------- Notebook library type: the iPad notes look (Figtree, sizes measured from the owner's screenshot) ---------- */
 .library,
