@@ -12629,3 +12629,17 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .clean-exit:active { scale: 0.9; }
 #app[data-board='dark'] .clean-exit { color: #e5e7eb; }
 #app[data-tb='top'] .clean-exit { bottom: auto; top: max(10px, env(safe-area-inset-top)); }
+
+/* What's new (once after an update) */
+.wn-back { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.45); animation: fade-in 0.2s ease-out; }
+.wn-back.leaving { opacity: 0; transition: opacity 0.2s ease; }
+.wn-card { width: min(440px, 100%); max-height: calc(100% - 32px); overflow: auto; padding: 22px 20px 18px; border-radius: 22px; background: #fff; color: #111; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); animation: box-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#app[data-board='dark'] .wn-card { background: #1e1e22; color: #f3f4f6; }
+.wn-card h2 { margin: 0 0 12px; font-size: 22px; }
+.wn-card ul { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; }
+.wn-card li { display: flex; gap: 12px; align-items: flex-start; }
+.wn-card li i { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(20, 184, 166, 0.16); color: #0d9488; }
+#app[data-board='dark'] .wn-card li i { color: #5eead4; }
+.wn-card li b { display: block; font-size: 15px; }
+.wn-card li span { display: block; font-size: 13.5px; line-height: 1.4; opacity: 0.75; }
+@media (prefers-reduced-motion: reduce) { .wn-back, .wn-card { animation: none; } }
