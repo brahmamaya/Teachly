@@ -234,6 +234,8 @@ const chip = (attr: string, key: string, name: string, on: boolean, disabled = f
 declare const __BUILD__: string;
 const BUILD_TIME = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 
+/** A colour dropper (picker) icon. */
+const DROPPER = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 013 3L17.5 8 16 9.5 14.5 8 16 6.5z"/><path d="M14.5 8L6 16.5 4.5 21l4.5-1.5L17.5 11"/></svg>';
 const RECENT_KEY = 'teachly.recentColors';
 function recentColors(): string[] {
   try {
@@ -393,7 +395,10 @@ export class App {
     this.bindKeys();
     this.bindDrop();
 
-    store.on('tool', () => this.renderToolbar());
+    store.on('tool', () => {
+      this.renderToolbar();
+      this.updatePenPreview();
+    });
     store.on('doc', () => {
       this.updatePageLabel();
       this.updateBoardTone();
@@ -401,6 +406,7 @@ export class App {
       this.updateUndo();
     });
     store.on('page', () => {
+      this.noteJump();
       this.subject.refresh();
       this.updatePageLabel();
       this.updateZoom(false);
@@ -1738,7 +1744,35 @@ export class App {
   }
 
   /** Marks the quick size that matches the size now in use (none when the slider sits between them). */
+  /** The sample line's look for the pen as it is now (colour, size, kind). */
+  private previewLook(): Record<string, string> {
+    const t = store.tool, hl = t.penStyle === 'highlighter';
+    return {
+      stroke: hl ? t.hlColor : t.color,
+      'stroke-width': String(Math.max(1, Math.min(24, (hl ? t.hlSize : t.size) * 0.8))),
+      'stroke-opacity': String(hl ? 0.45 : t.penStyle === 'marker' ? 0.8 : 1),
+      'stroke-linecap': hl ? 'butt' : 'round',
+      'stroke-dasharray': t.penStyle === 'pencil' ? '0.6 1.4' : 'none',
+    };
+  }
+
+  /** A sample line in the pen's colour, size and kind, on the page's own colour: how the pen will write. */
+  private penPreview(): string {
+    const look = Object.entries(this.previewLook()).map(([k, v]) => `${k}="${v}"`).join(' ');
+    return `<svg class="pt-prev" viewBox="0 0 220 40" aria-hidden="true"><rect width="220" height="40" rx="10" fill="${store.page.bg}"/><path d="M14 28 C44 6 70 6 96 20 S150 36 206 12" fill="none" ${look}/></svg>`;
+  }
+
+  /** Show the pen as it is now in the sample line (live while the size slider moves or a colour is picked). */
+  private updatePenPreview(): void {
+    const svg = this.popover?.querySelector('.pt-prev');
+    if (!svg) return;
+    svg.querySelector('rect')!.setAttribute('fill', store.page.bg);
+    const path = svg.querySelector('path')!;
+    for (const [k, v] of Object.entries(this.previewLook())) path.setAttribute(k, v);
+  }
+
   private markSizes(v: number): void {
+    this.updatePenPreview();
     const p = this.sizePresets();
     this.popover?.querySelectorAll<HTMLElement>('.pt-sz').forEach((b, i) => b.classList.toggle('on', Math.abs(p[i] - v) < 0.05));
   }
@@ -1802,9 +1836,10 @@ export class App {
     return `${this.penWheel ? `<div class="pt-wheelbox${this.wheelCalm ? ' calm' : ''}">
               <div class="pt-chosen" aria-live="polite"><i style="--c:${color}"></i><b>${color.toUpperCase()}</b><span>Chosen</span></div>
               ${colorWheelSvg(color)}
-              <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}</div>
+              <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-drop" data-dropper title="Pick a colour from the page" aria-label="Pick a colour from the page">${DROPPER}</button></div>
               <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
             <div class="pt-cpanel">
+              ${this.penPreview()}
               <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
               <div class="pt-sizes" role="group" aria-label="Quick sizes">${this.sizePresets().map((s, i) => `<button class="pt-sz${Math.abs(s - size) < 0.05 ? ' on' : ''}" data-psz="${i}" aria-label="Size ${s}" title="Tap for this size · hold to keep the size you have now"><i style="--d:${sizeDot(s, hl ? 60 : 40)}px"></i></button>`).join('')}</div>
               <div class="pt-opts n3-size">
@@ -2020,6 +2055,10 @@ export class App {
     const d = b.dataset;
     const t = store.tool;
     if (d.wheel !== undefined) return void this.togglePenWheel();
+    if (d.dropper !== undefined) {
+      this.closePopover();
+      return this.startDropper();
+    }
     if (d.penmore !== undefined) {
       this.togglePenMore();
       return;
@@ -2987,6 +3026,111 @@ export class App {
    * Writing still works with the tool that was chosen. A small dot in the toolbar's corner (or Esc) brings it all back.
    * The board keeps its size, so nothing on the page moves.
    */
+  /**
+   * Colour picker: the next touch on the board takes the colour under it (ink, PDF page or the page) for the pen in use
+   * (or the highlighter), instead of writing. A ring follows the finger with the colour under it.
+   */
+  private startDropper(): void {
+    const host = this.board.el;
+    const ring = document.createElement('div');
+    ring.className = 'drop-ring';
+    ring.hidden = true;
+    document.body.appendChild(ring);
+    toast('Tap the page to take a colour from it');
+    const at = (e: PointerEvent): [string, number, number] => {
+      const r = host.getBoundingClientRect();
+      return [this.board.colorAt(e.clientX - r.left, e.clientY - r.top), e.clientX, e.clientY];
+    };
+    const show = (e: PointerEvent) => {
+      const [c, x, y] = at(e);
+      ring.hidden = false;
+      ring.style.left = `${x}px`;
+      ring.style.top = `${y}px`;
+      ring.style.setProperty('--c', c);
+    };
+    const stop = (e: Event) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const end = () => {
+      for (const [k, f] of handlers) window.removeEventListener(k, f as EventListener, true);
+      fadeOut(ring, 150);
+    };
+    const handlers: [string, (e: PointerEvent) => void][] = [
+      ['pointerdown', (e) => {
+        if (!host.contains(e.target as Node)) return end();
+        stop(e);
+        show(e);
+      }],
+      ['pointermove', (e) => {
+        if (!ring.hidden && e.buttons) {
+          stop(e);
+          show(e);
+        }
+      }],
+      ['pointerup', (e) => {
+        if (ring.hidden) return;
+        stop(e);
+        const [c] = at(e);
+        addRecentColor(c);
+        store.setTool(store.tool.penStyle === 'highlighter' ? { hlColor: c } : { color: c, ...(store.tool.tool === 'pen' ? {} : { tool: 'pen' }) });
+        toast(`Colour ${c.toUpperCase()} taken`);
+        end();
+      }],
+    ];
+    for (const [k, f] of handlers) window.addEventListener(k, f as EventListener, true);
+  }
+
+  /** Where the last page change started (same notebook only), for the "back" pill. */
+  private jumpFrom: { doc: string; id: string; i: number; n: number } | null = null;
+  private backPill: HTMLElement | null = null;
+  private backT = 0;
+
+  /**
+   * After a jump of more than one page (Outline, Search, the scrubber, a page link), a small pill above the page
+   * number offers the way back ("‹ Page 3"). Tapping it jumps back, and the pill then offers the page you came from:
+   * two pages (a question and its solution) are one tap apart. It fades after a while.
+   */
+  private noteJump(): void {
+    const doc = store.doc.id ?? '', n = store.doc.pages.length, i = store.index;
+    const from = this.jumpFrom;
+    this.jumpFrom = { doc, id: store.page.id, i, n };
+    if (this.backPill && this.backPill.dataset.id === store.page.id) this.hideBack();
+    if (!from || from.doc !== doc || from.n !== n || Math.abs(from.i - i) < 2 || IS_PANE) return;
+    const idx = store.doc.pages.findIndex((p) => p.id === from.id);
+    if (idx < 0) return;
+    this.hideBack(true);
+    const label = this.root.querySelector('.page-label') as HTMLElement | null;
+    const r = label?.getBoundingClientRect();
+    if (!r || !r.width) return;
+    const top = tbEdge() === 'top';
+    const b = document.createElement('button');
+    b.className = 'back-pill';
+    b.dataset.id = from.id;
+    b.innerHTML = `${icon(idx < i ? 'prev' : 'next', 16)}<span>Page ${idx + 1}</span>`;
+    b.setAttribute('aria-label', `Back to page ${idx + 1}`);
+    b.style.left = `${r.left + r.width / 2}px`;
+    b.style.top = top ? `${r.bottom + 14}px` : `${r.top - 52}px`;
+    b.addEventListener('click', () => {
+      const to = store.doc.pages.findIndex((p) => p.id === from.id);
+      this.hideBack(true);
+      if (to >= 0 && to !== store.index) this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to));
+    });
+    this.root.appendChild(b);
+    this.backPill = b;
+    clearTimeout(this.backT);
+    this.backT = window.setTimeout(() => this.hideBack(), 12000);
+  }
+
+  private hideBack(now = false): void {
+    const b = this.backPill;
+    if (!b) return;
+    this.backPill = null;
+    clearTimeout(this.backT);
+    if (now) b.remove();
+    else fadeOut(b, 200);
+  }
+
   private cleanScreen(on: boolean): void {
     if (on === this.root.classList.contains('clean')) return;
     this.root.classList.toggle('clean', on);

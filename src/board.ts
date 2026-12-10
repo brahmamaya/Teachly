@@ -343,6 +343,25 @@ export class Board {
     return Math.abs(c.z - f.z) < 1e-3 && Math.abs(c.x - f.x) * c.z < 1 && Math.abs(c.y - f.y) * c.z < 1;
   }
 
+  /**
+   * The colour shown at a screen point, for the colour picker: the strongest ink near the finger (a thin line is easy
+   * to hit), else the page itself (its colour, or the PDF page / picture under it).
+   */
+  colorAt(sx: number, sy: number): string {
+    const d = this.dpr, W = this.ink.width, H = this.ink.height, R = Math.round(3 * d);
+    const cx = Math.max(0, Math.min(W - 1, Math.round(sx * d))), cy = Math.max(0, Math.min(H - 1, Math.round(sy * d)));
+    const x0 = Math.max(0, cx - R), y0 = Math.max(0, cy - R), w = Math.min(W, cx + R + 1) - x0, h = Math.min(H, cy + R + 1) - y0;
+    const ink = this.inkCtx.getImageData(x0, y0, w, h).data;
+    let best = -1, ba = 0;
+    for (let i = 0; i < ink.length; i += 4) if (ink[i + 3] > ba) [ba, best] = [ink[i + 3], i];
+    const hex = (r: number, g: number, b: number) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    if (ba > 160) return hex(ink[best], ink[best + 1], ink[best + 2]);
+    // the page: what the ink layer shows over the background (a PDF page is on the ink layer, under the writing)
+    const k = (cy - y0) * w * 4 + (cx - x0) * 4, a = ink[k + 3] / 255;
+    const bg = this.bgCtx.getImageData(cx, cy, 1, 1).data;
+    return hex(ink[k] * a + bg[0] * (1 - a), ink[k + 1] * a + bg[1] * (1 - a), ink[k + 2] * a + bg[2] * (1 - a));
+  }
+
   /** Give a page that has never been shown the fitted view. */
   ensureCam(): void {
     if (!store.cameras.has(store.page.id) || store.camera.z < this.fitZ * 0.3 - 1e-3) store.setCamera(this.fitCam());
