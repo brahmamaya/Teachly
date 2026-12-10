@@ -1729,6 +1729,47 @@ export class App {
    * its top is uncovered (clip), the pens that stay glide to their new places and the others slide in (or out) at
    * the side. Only clip, moves and opacity, so it stays cheap on classroom boards.
    */
+  /**
+   * The colour flower opens and closes smoothly: it rises and grows from the colour circles below it, and on close it
+   * sinks and fades before it is taken away. Only the colour panel is drawn again (the pens stay); opacity and a small
+   * move/scale only, nothing under reduced motion.
+   */
+  private wheelBusy = false;
+  private togglePenWheel(): void {
+    const pop = this.popover;
+    const side = pop?.querySelector('.pt-side') as HTMLElement | null;
+    if (this.wheelBusy) return;
+    const redraw = () => {
+      this.wheelCalm = false;
+      if (!pop || !side) return void (this.fillPopover(), this.placePenPop());
+      pop.classList.toggle('wheel', this.penWheel);
+      side.innerHTML = this.penSide();
+      if (this.penWheel) this.wireFlower(side.querySelector('.pt-wheelbox') as HTMLElement);
+      this.placePenPop();
+    };
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const box = side?.querySelector('.pt-wheelbox') as HTMLElement | null;
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    if (this.penWheel) {
+      this.penWheel = false;
+      if (still || !box?.animate) return redraw();
+      this.wheelBusy = true;
+      side!.querySelector('.pt-wheel')?.classList.remove('open');
+      const a = box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px) scale(0.96)' }], { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+      a.onfinish = a.oncancel = () => {
+        this.wheelBusy = false;
+        if (this.popover === pop && pop?.isConnected) redraw();
+      };
+      return;
+    }
+    this.penWheel = true;
+    redraw();
+    const nb = this.popover?.querySelector('.pt-wheelbox') as HTMLElement | null;
+    if (still || !nb?.animate) return;
+    nb.style.transformOrigin = '50% 100%';
+    nb.animate([{ opacity: 0, transform: 'translateY(16px) scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: ease });
+  }
+
   private penMoreBusy = false;
   private togglePenMore(): void {
     if (this.penMoreBusy) return;
@@ -1846,13 +1887,7 @@ export class App {
     if (!b) return;
     const d = b.dataset;
     const t = store.tool;
-    if (d.wheel !== undefined) {
-      this.penWheel = !this.penWheel;
-      this.wheelCalm = false;
-      this.fillPopover();
-      this.placePenPop();
-      return;
-    }
+    if (d.wheel !== undefined) return void this.togglePenWheel();
     if (d.penmore !== undefined) {
       this.togglePenMore();
       return;
