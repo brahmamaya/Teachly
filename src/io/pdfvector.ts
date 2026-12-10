@@ -110,6 +110,20 @@ class PdfCtx {
   save(): void {}
   restore(): void {}
   clip(): void {}
+  font = '16px sans-serif';
+  textAlign: CanvasTextAlign = 'left';
+  textBaseline: CanvasTextBaseline = 'alphabetic';
+  /** Template labels (Name, Date, …): plain Helvetica text at the size the font asks for. */
+  fillText(t: string, x: number, y: number): void {
+    const [r, g, b, a] = rgba(this.fillStyle);
+    const size = parseFloat(/([\d.]+)px/.exec(this.font)?.[1] ?? '16');
+    const pdf = this.pdf;
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(size * pdf.internal.scaleFactor);
+    pdf.setTextColor(r, g, b);
+    setAlpha(pdf, Math.round(a * this.globalAlpha * 100) / 100);
+    pdf.text(t, x - this.dx, y - this.dy, { align: this.textAlign === 'right' ? 'right' : this.textAlign === 'center' ? 'center' : 'left', baseline: this.textBaseline === 'middle' ? 'middle' : 'alphabetic' });
+  }
 
   fill(p?: Path2D | CanvasFillRule, rule?: CanvasFillRule): void {
     const path = p instanceof RecPath ? p : this.path;

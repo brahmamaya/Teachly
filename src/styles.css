@@ -12643,3 +12643,31 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .wn-card li b { display: block; font-size: 15px; }
 .wn-card li span { display: block; font-size: 13.5px; line-height: 1.4; opacity: 0.75; }
 @media (prefers-reduced-motion: reduce) { .wn-back, .wn-card { animation: none; } }
+
+/* Teacher templates: a row of their own under the patterns (sketch + name) */
+.mt-temps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(127, 127, 127, 0.08);
+}
+.mt-temp {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 2px 5px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  opacity: 0.8;
+  cursor: pointer;
+}
+.mt-temp span { max-width: 100%; }
+.mt-temp.on { background: #0d9488; color: #fff; opacity: 1; }

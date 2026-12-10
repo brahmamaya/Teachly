@@ -12,6 +12,7 @@ export const NEWS = {
     ['pages', 'Pages: Outline and Search', 'In Pages, name a page (Outline) and search typed text and PDF text.'],
     ['notebook', 'Notebook tabs', 'Your recent notebooks sit as tabs at the top: one tap to switch.'],
     ['next', 'Page scrubber', 'Slide your finger on the page number (like 3 / 40) to run through pages.'],
+    ['pages', 'Teacher templates', 'Menu ▸ Question / Solution, Formula sheet, Weekly test, Lesson plan.'],
     ['hide', 'Clean screen', 'Menu ▸ Clean screen hides the toolbar for the projector.'],
     ['settings', 'Your choice', 'Tabs, finger taps and animations can be turned off in Menu ▸ Settings.'],
   ] as [string, string, string][],

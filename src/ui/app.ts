@@ -106,6 +106,10 @@ const PATTERN_ICONS: Record<BgPattern, string> = {
   graph: pat('<path d="M4 1v18M7 1v18M10 1v18M13 1v18M16 1v18M19 1v18M22 1v18M1 4h26M1 7h26M1 10h26M1 13h26M1 16h26" stroke-width=".6" opacity=".7"/>'),
   music: pat('<path d="M4 5h20M4 7h20M4 9h20M4 11h20M4 13h20" stroke-width=".8"/>'),
   cornell: pat('<path d="M9 1v14M1 15h26" opacity=".8"/>'),
+  qsol: pat('<path d="M12 1v18M1 6h26" opacity=".9"/><path d="M3 10h7M3 14h7M15 10h9M15 14h9" opacity=".5"/>'),
+  formula: pat('<path d="M4 4h20" opacity=".9"/><path d="M4 7h9v5H4zM15 7h9v5h-9zM4 13.5h9V17H4zM15 13.5h9V17h-9z" stroke-width=".9" opacity=".7"/>'),
+  test: pat('<path d="M4 4h9M17 4h7M1 7h26" opacity=".9"/><path d="M6 7v12M22 7v12M3 11h22M3 15h22" stroke-width=".8" opacity=".55"/>'),
+  lesson: pat('<path d="M4 4h12M1 7h26" opacity=".9"/><path d="M4 9h6v4H4zM11 9h6v4h-6zM18 9h6v4h-6zM4 14h6v4H4zM11 14h6v4h-6zM18 14h6v4h-6z" stroke-width=".8" opacity=".65"/>'),
 };
 const PATTERNS: [BgPattern, string][] = [
   ['none', 'Plain'],
@@ -116,6 +120,13 @@ const PATTERNS: [BgPattern, string][] = [
   ['graph', 'Graph'],
   ['music', 'Music'],
   ['cornell', 'Cornell'],
+];
+/** Ready-made teacher pages (a pattern with labels): picked from their own row in the menu. */
+const TEMPLATES: [BgPattern, string][] = [
+  ['qsol', 'Question / Solution'],
+  ['formula', 'Formula sheet'],
+  ['test', 'Weekly test'],
+  ['lesson', 'Lesson plan'],
 ];
 
 const SHAPES: [ShapeKind, string, string][] = [
@@ -1554,6 +1565,7 @@ export class App {
               <label class="swatch custom" title="Any colour"><input type="color" id="board-color" value="${p.bg}" data-bgpick aria-label="Pick any board colour"></label></div>
           </div>
           <div class="mt-patterns">${PATTERNS.map(([k, n]) => `<button class="mt-pat ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n}" aria-label="${n}">${PATTERN_ICONS[k]}</button>`).join('')}</div>
+          <div class="mt-temps" role="group" aria-label="Page templates">${TEMPLATES.map(([k, n]) => `<button class="mt-temp ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n} page" aria-label="${n} page">${PATTERN_ICONS[k]}<span>${n}</span></button>`).join('')}</div>
           <div class="mt-grid">
             ${tile('library', 'notebook', 'Notebooks')}
             ${tile('new', 'new', 'New')}
