@@ -34,14 +34,20 @@ const root = document.getElementById('app')!;
 if (IS_CLASS_SCREEN) void import('./ui/classscreen').then((m) => m.runClassScreen(root));
 else startApp();
 
-/** After the opening screen: the toolbar glides in from its edge of the screen (once, transform and opacity only). */
+/** After the opening screen: the toolbar glides in from its edge of the screen (once, transform and opacity only).
+ * Each half moves by itself and the move is added to where it already is: moving the wrapper instead would make it
+ * the frame its halves are placed in, and they jumped off the screen for a moment. */
 function arriveToolbar(): void {
-  const bars = root.querySelector<HTMLElement>('.toolbars');
-  const r = bars?.querySelector('.tb-left')?.getBoundingClientRect();
   root.classList.remove('tb-wait');
-  if (!bars?.animate || !r) return;
+  const halves = [...root.querySelectorAll<HTMLElement>('.toolbars > .toolbar')];
+  const r = halves[0]?.getBoundingClientRect();
+  if (!r || !halves[0].animate) return;
   const dy = r.top + r.height / 2 < innerHeight / 2 ? -14 : 14;
-  bars.animate([{ opacity: 0, translate: `0 ${dy}px` }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+  const ease = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+  for (const h of halves) {
+    h.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 420, easing: ease, composite: 'add' });
+    h.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+  }
 }
 
 /** Starts the app itself (everything except the class screen window). */

@@ -13144,3 +13144,6 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 
 /* While the opening screen opens, the toolbar waits; it glides in once after (src/main.ts) */
 #app.tb-wait .toolbars { opacity: 0; transition: none; }
+/* A plain notebook's grey card (owner, 2026-12-10): its page sits in the middle with a margin all round (it was
+   pinned to the bottom edge); every card keeps the same size */
+.library .lib-grid .nb-card:not(.nb-new):not(.has-cv) .nb-cover:has(img) { padding: 9px; align-items: center; }
