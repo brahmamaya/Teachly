@@ -392,6 +392,12 @@ export class App {
     new QuickBar(root);
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     wireLinkChips(root, this.board, (to) => to !== store.index && this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
+    // the mouse wheel, or a finger swept up / down with Stylus only: the next / previous page (no new page is made this way)
+    this.board.onPageScroll = (dir) => {
+      const to = store.index + dir;
+      if (to < 0 || to >= store.doc.pages.length) return this.board.bump(dir > 0 ? -1 : 1);
+      this.board.turn(dir > 0 ? 'up' : 'down', () => store.goTo(to));
+    };
     new NotebookTabs(root, (fn) => this.board.turn('fade', fn));
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
@@ -1447,6 +1453,7 @@ export class App {
             ${this.menuItem('pptx', 'slides', 'PowerPoint')}
             ${this.menuItem('table', 'table', 'Table')}
             ${this.menuItem('graph', 'graph', 'Graph y = f(x)')}
+            ${this.menuItem('equation', 'calc', 'Equation')}
             ${this.menuItem('elements', 'star', 'My elements')}
             ${this.menuItem('page', 'pages', 'New page')}
             ${hasClipboard() ? this.menuItem('paste', 'paste', 'Paste copied items') : ''}
@@ -1638,6 +1645,7 @@ export class App {
             ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
             ${sw('holdShapes', 'Hold pen to make a shape', s.holdShapes)}
             ${sw('tapUndo', 'Two-finger double-tap: undo (three: redo)', s.tapUndo !== false)}
+            ${sw('scrollPages', 'Mouse wheel, or a finger swept up or down with Stylus only: next or previous page', s.scrollPages !== false)}
             ${sw('nbTabs', 'Notebook tabs at the top', s.nbTabs !== false)}
             ${sw('motion', 'Animations (turn off for a projector)', s.motion !== false)}
             ${hasFastInk() ? sw('fastInk', 'Fast ink (Android draws the line at once)', s.fastInk !== false) : ''}
@@ -2382,6 +2390,10 @@ export class App {
         return this.togglePopover('table', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
       case 'elements':
         return this.togglePopover('elements', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
+      case 'equation':
+        this.closePopover();
+        void import('./equation').then((m) => m.openEquation(this.root, b));
+        return;
       case 'ruler':
       case 'protractor':
         b.instruments.toggle(act);
@@ -2480,7 +2492,7 @@ export class App {
         this.closePopover();
         void import('./pdfrange').then(async ({ askPdfRange }) => {
           const total = store.doc.pages.length;
-          const r = await askPdfRange(this.root, { total, current: store.index + 1, title: store.doc.title || 'Notebook' });
+          const r = await askPdfRange(this.root, { total, current: store.index + 1, title: store.doc.title || 'Notebook', pages: store.doc.pages });
           if (r) await this.withProgress('Making PDF', () => exportPdf(b, r));
         });
         return;
@@ -2663,7 +2675,8 @@ export class App {
         ${texts.length === 1 && paths.length ? act('data-pact="edittext"', 'text', 'Edit the label (mass, name …)') : ''}
         ${!pinned && this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${!pinned && els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
-        ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
+        ${!pinned && els.length === 1 && els[0].type === 'image' && els[0].tex ? capt('data-pact="editeq"', 'text', 'Edit', 'Edit equation') : ''}
+        ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf && !els[0].tex ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
         ${els.length === 1 && store.doc.pages.length > 1 ? `<button class="pv-btn has-cap ${sec === 'link' ? 'on' : ''}" data-sec="link" title="Link to a page" aria-label="Link to a page">${icon('link', 22)}<span class="pv-cap">Link</span></button>` : ''}
         ${capt('data-pact="keep"', 'star', 'Keep', 'Keep in My elements: put it on any page of any notebook later (Insert ▸ My elements)')}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
@@ -2747,6 +2760,9 @@ export class App {
       store.setTool({ shapeFill: f });
     } else if (d.trows || d.tcols) {
       store.mapEls(store.selection, (el) => (el.type === 'table' ? resizeTable(el, Number(d.trows ?? 0), Number(d.tcols ?? 0)) : el));
+    } else if (d.pact === 'editeq') {
+      const one = store.selectedEls()[0];
+      if (one?.type === 'image' && one.tex) void import('./equation').then((m) => m.openEquation(this.root, this.board, one));
     } else if (d.pact === 'crop') {
       const one = store.selectedEls()[0];
       if (one?.type === 'image') openCrop(this.root, this.board, one);

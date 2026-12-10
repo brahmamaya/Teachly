@@ -12859,3 +12859,173 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .cs-tip { animation: none; }
 }
+
+/* Insert ▸ Equation (ui/equation.ts) */
+.eq-box {
+  width: min(600px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.eq-prev {
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1.5px solid #cbd5e1;
+}
+.eq-prev img {
+  max-width: 100%;
+  max-height: 160px;
+}
+.eq-err {
+  color: #dc2626;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.eq-in {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  resize: vertical;
+}
+.eq-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+}
+.eq-key,
+.eq-exb {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: #eef2f7;
+  color: #0f172a;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  transition: transform 0.12s ease;
+}
+.eq-key:active,
+.eq-exb:active {
+  transform: scale(0.94);
+}
+.eq-ex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.eq-ex span {
+  font-weight: 700;
+  color: #64748b;
+  margin-right: 4px;
+}
+.eq-exb {
+  min-height: 34px;
+  padding: 0 10px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.eq-cols {
+  display: flex;
+  gap: 10px;
+}
+.eq-cols .swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #cbd5e1;
+}
+.eq-cols .swatch.on {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-key,
+  .eq-exb {
+    transition: none;
+  }
+}
+
+/* ---------- Download PDF, calm look (owner, 10 Dec: "AI jaisa lag raha hai"): plain text, one tab row with a
+   sliding pill, compact From / To wheels that light up on "Choose", one accent colour, no boxes in boxes.
+   Only opacity and transform move. ---------- */
+.dl-pdf { gap: 14px; --wh: 40px; }
+.dl-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: -6px 0 2px; text-align: center; }
+.dl-hero b { max-width: 100%; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--lb-soft, #64748b); }
+.dl-hero span { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.dl-seg { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); padding: 3px; border-radius: 14px; background: rgba(127, 127, 127, 0.13); }
+.dl-seg-pill { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); border-radius: 11px; background: var(--lb-card, #fff); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.dl-seg button { position: relative; height: 40px; border: 0; background: none; color: inherit; opacity: 0.6; font: inherit; font-size: 15px; font-weight: 600; transition: opacity 0.2s ease; }
+.dl-seg button.on { opacity: 1; }
+.dl-pick-wrap { display: grid; grid-template-rows: 0fr; margin: -7px 0; opacity: 0; transition: grid-template-rows 0.34s cubic-bezier(0.2, 0.9, 0.3, 1), margin 0.34s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.2s ease; }
+.dl-pick-wrap > .dl-pick { min-height: 0; overflow: hidden; }
+.dl-pdf.choosing .dl-pick-wrap { grid-template-rows: 1fr; margin: 0; opacity: 1; transition-delay: 0s, 0s, 0.08s; }
+.dl-pdf .dl-pick { padding: 0 6px; background: none; translate: 0 -6px; transition: translate 0.34s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.dl-pdf.choosing .dl-pick { translate: 0 0; }
+.dl-pdf .tick { display: inline-block; animation: dl-tick 0.26s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes dl-tick { from { opacity: 0; translate: 0 6px; } }
+.dl-pdf .dl-back-btn { background: rgba(127, 127, 127, 0.12); border: 0; }
+.dl-pdf .wh { height: calc(var(--wh) * 3); padding: var(--wh) 0; -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); }
+.dl-pdf .wh-col small { display: block; text-align: center; font-size: 12px; font-weight: 600; color: var(--lb-soft, #64748b); }
+.dl-pdf .wh-col::before { top: calc(50% + 8px - var(--wh) / 2); border-radius: 12px; background: rgba(127, 127, 127, 0.13); }
+.dl-pdf .wh-i { font-size: 20px; }
+.dl-pdf .dl-to { padding: 16px 4px 0; font-size: 14px; font-weight: 600; }
+.dl-pdf .dl-small { gap: 12px; padding: 12px 2px 0; border-top: 1px solid var(--lb-line, rgba(127, 127, 127, 0.2)); }
+.dl-pdf .dl-small > span { flex: 1; }
+.dl-pdf .dl-go { box-shadow: none; }
+.dl-pdf .dl-go span { font-variant-numeric: tabular-nums; }
+.lite .dl-seg-pill, .lite .dl-pdf .dl-pick, .lite .dl-pick-wrap { transition: none; }
+.lite .dl-pdf .tick { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dl-seg-pill, .dl-seg button, .dl-pdf .dl-pick, .dl-pick-wrap { transition: none; } .dl-pdf .tick { animation: none; } }
+
+/* ---------- Subject shapes picker, calm and clear (owner, 10 Dec): one short line on what it is, a plain heading
+   per subject, each class a quiet tile with its number in the subject colour. The step slides in from the side
+   it came from. ---------- */
+.subj-picker { width: min(94vw, 420px); padding: 18px; }
+.spk-title { align-items: center; margin: 0 0 6px; font-size: 19px; }
+.spk-tt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.spk-title .spk-tt small { margin: 3px 0 0; padding: 0; background: none; border-radius: 0; font: 500 13px/1.35 system-ui, sans-serif; opacity: 0.6; }
+.spk-x, .subj-picker .spk-back { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(127, 127, 127, 0.14); color: inherit; transition: transform 0.15s var(--ease, ease); }
+.spk-x:active, .subj-picker .spk-back:active { transform: scale(0.9); }
+.spk-step { animation: spk-fwd 0.24s var(--ease, ease) both; }
+.spk-step.back { animation-name: spk-back; }
+@keyframes spk-fwd { from { opacity: 0; translate: 14px 0; } }
+@keyframes spk-back { from { opacity: 0; translate: -14px 0; } }
+.spk-group { margin-top: 16px; }
+.spk-group h4 { margin: 0 2px 8px; font: 700 14px system-ui, sans-serif; opacity: 0.7; }
+.spk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.subj-picker .spk-cls { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 0; margin: 0; padding: 14px; border-radius: 16px; background: rgba(127, 127, 127, 0.09); }
+.spk-big { font: 800 26px/1 system-ui, sans-serif; color: var(--c); font-variant-numeric: tabular-nums; }
+.spk-cn { font: 600 14px system-ui, sans-serif; }
+.spk-cls small { font: 500 12px system-ui, sans-serif; opacity: 0.55; }
+.subj-picker .spk-cls:hover { background: rgba(127, 127, 127, 0.15); }
+.subj-picker .spk-item.ready { background: rgba(127, 127, 127, 0.09); }
+.subj-picker .spk-item.ready .spk-n { color: inherit; background: rgba(127, 127, 127, 0.18); }
+.subj-picker .spk-list { margin-top: 10px; }
+.lite .spk-step { animation: none; }
+@media (prefers-reduced-motion: reduce) { .spk-step { animation: none; } }
+/* Download PDF: the pages that go in, as a small fanned stack (first, middle, last) */
+.dl-stack { position: relative; height: 100px; margin: 0 0 2px; }
+.dl-card { position: absolute; left: 50%; bottom: 4px; width: 132px; height: 84px; margin-left: -66px; border-radius: 10px; overflow: hidden; background: #111; box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.3), 0 8px 18px rgba(15, 23, 42, 0.22); transform-origin: 50% 100%; animation: dl-card-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.dl-card img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.dl-card span { position: absolute; right: 5px; bottom: 5px; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }
+.dl-card[data-pos='left'] { transform: translateX(-70px) rotate(-7deg) scale(0.9); }
+.dl-card[data-pos='right'] { transform: translateX(70px) rotate(7deg) scale(0.9); }
+@keyframes dl-card-in { from { opacity: 0; translate: 0 8px; } }
+.lite .dl-card { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dl-card { animation: none; } }
+/* Download PDF opens softly: the page stack fans out from the middle, then each part comes in a moment later */
+.dl-stack.first .dl-card[data-pos='left'] { animation: dl-fan-l 0.5s 0.06s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.dl-stack.first .dl-card[data-pos='right'] { animation: dl-fan-r 0.5s 0.06s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+@keyframes dl-fan-l { from { opacity: 0; transform: translateX(0) rotate(0) scale(0.86); } }
+@keyframes dl-fan-r { from { opacity: 0; transform: translateX(0) rotate(0) scale(0.86); } }
+.dl-pdf > .dl-hero, .dl-pdf > .dl-seg, .dl-pdf > .dl-small, .dl-pdf > .dl-go { animation: soft-in 0.3s var(--ease) both; }
+.dl-pdf > .dl-hero { animation-delay: 0.04s; }
+.dl-pdf > .dl-seg { animation-delay: 0.08s; }
+.dl-pdf > .dl-small { animation-delay: 0.12s; }
+.dl-pdf > .dl-go { animation-delay: 0.16s; }
+.lite .dl-pdf > *, .lite .dl-stack .dl-card { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .dl-pdf > *, .dl-stack .dl-card { animation: none !important; } }

@@ -649,7 +649,7 @@ export class Library {
         const doc = m ? await loadNotebook(id) : null;
         if (!m || !doc) return toast('Could not open that notebook');
         const total = doc.pages.length;
-        const r = await askPdfRange(this.el, { total, current: id === store.doc.id ? Math.min(total, store.index + 1) : 0, title: m.title });
+        const r = await askPdfRange(this.el, { total, current: id === store.doc.id ? Math.min(total, store.index + 1) : 0, title: m.title, pages: doc.pages });
         if (!r) return;
         toast('Making the PDF…', 2500);
         try {

@@ -33,6 +33,8 @@ export interface Settings {
   motion?: boolean;
   /** Double-tap with two fingers to undo, three fingers to redo. On unless switched off. */
   tapUndo?: boolean;
+  /** The mouse wheel, or a finger swept up / down with Stylus only, goes to the next / previous page (fixed board). On unless switched off. */
+  scrollPages?: boolean;
   /** Notebook tabs at the top (the notebooks opened lately); missing = on. */
   nbTabs?: boolean;
   /** The "What's new" card seen last (its id). */

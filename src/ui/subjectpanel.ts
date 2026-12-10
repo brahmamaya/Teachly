@@ -625,20 +625,28 @@ export class SubjectPanel {
     const draw = () => {
       let html = '';
       if (step.k === 'class') {
-        // one list: the classes of every subject (Physics first, then Maths), still one tap to the chapters
+        // each subject is a group with its own colour; each class is a big tile saying how many chapters are ready
         const COL: Record<string, string> = { physics: '#6366f1', maths: '#0d9488' };
-        html = `<div class="spk-title"><span class="spk-badge">${icon('atom', 18)}</span>Subject shapes</div>
-          ${SUBJECTS.flatMap((s) => s.classes.map((c) => `<button class="spk-item spk-subj" data-c="${c.id}" style="--c:${COL[s.id] ?? '#6366f1'}"><span class="spk-ic spk-num">${esc(c.id)}</span><span>${esc(s.id === 'physics' ? c.name : `${s.name} · ${c.name}`)}</span><i>›</i></button>`)).join('')}`;
+        html = `<div class="spk-title"><span class="spk-tt">Subject shapes<small>Diagrams for your class, ready to place on the board</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
+          ${SUBJECTS.map((s) => {
+            const col = COL[s.id] ?? '#6366f1';
+            return `<section class="spk-group" style="--c:${col}"><h4>${esc(s.name)}</h4><div class="spk-grid">${s.classes
+              .map((c) => {
+                const ready = c.chapters.filter((ch) => ch.comps).length;
+                return `<button class="spk-item spk-cls" data-c="${c.id}"><span class="spk-big">${esc(c.id.replace('-', '–'))}</span><span class="spk-cn">${esc(c.name)}</span><small>${ready ? `${ready} chapters` : 'Soon'}</small></button>`;
+              })
+              .join('')}</div></section>`;
+          }).join('')}`;
       } else {
         const st = step;
         const s = SUBJECTS.find((x) => x.id === st.s)!;
         const c = s.classes.find((x) => x.id === st.c)!;
-        html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">‹</button>${esc(s.name)} · ${esc(c.name)}</div>
+        html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">${icon('prev', 18)}</button><span class="spk-tt">${esc(c.name)}<small>${esc(s.name)} · tap a chapter</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
           <div class="spk-list">${c.chapters
             .map((ch, i) => `<button class="spk-item spk-ch ${ch.comps ? 'ready' : ''} ${current === ch.id ? 'on' : ''}" data-ch="${ch.id}" ${ch.comps ? '' : 'disabled'}><b class="spk-n">${i + 1}</b><span>${esc(ch.name)}</span>${ch.comps ? '' : '<i>Soon</i>'}</button>`)
             .join('')}</div>`;
       }
-      box.innerHTML = html + `<button class="spk-close" data-close="1">Close</button>`;
+      box.innerHTML = `<div class="spk-step ${step.k === 'class' ? 'back' : 'fwd'}">${html}</div>`;
     };
     box.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button');
