@@ -190,7 +190,7 @@ export class Board {
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
     // Pages of a kept PDF are drawn when first shown (pdf.js loads only then).
-    setLazyImageLoader((src) => (src.startsWith('asset:') ? import('./io/assets').then((m) => m.assetURL(src)) : import('./io/pdfpages').then((m) => m.pageURL(src))));
+    setLazyImageLoader((src, early) => (src.startsWith('asset:') ? import('./io/assets').then((m) => m.assetURL(src)) : import('./io/pdfpages').then((m) => m.pageURL(src, early))));
     setAssetLoadCallback(() => {
       this.inkState = null;
       this.invalidate('ink');

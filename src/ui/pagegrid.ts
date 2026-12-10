@@ -37,7 +37,7 @@ export async function makeThumb(p: Page): Promise<string | null> {
     const els = await Promise.all(
       p.els.map(async (e) => {
         if (e.type !== 'image' || !e.src.startsWith('pdfp:')) return e;
-        const small = await smallPageURL(e.src, 420);
+        const small = await smallPageURL(e.src);
         return small ? { ...e, src: small } : e;
       }),
     );

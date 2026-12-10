@@ -169,8 +169,10 @@ export function setAssetLoadCallback(fn: () => void): void {
 }
 
 /** Pictures that are made on demand: pages of a kept PDF (`pdfp:…`) and stored pictures (`asset:…`). */
-let lazyLoader: ((src: string) => Promise<string | null>) | null = null;
-export function setLazyImageLoader(fn: (src: string) => Promise<string | null>): void {
+let lazyLoader: ((src: string, early: (url: string) => void) => Promise<string | null>) | null = null;
+/** Quick small pictures shown until the sharp one is ready (a book page appears at once, then sharpens). */
+const lows = new Map<string, HTMLImageElement>();
+export function setLazyImageLoader(fn: (src: string, early: (url: string) => void) => Promise<string | null>): void {
   lazyLoader = fn;
 }
 
@@ -193,6 +195,7 @@ export function imageCacheSize(): number {
 
 /** Let go of one picture (it is fetched again if it is ever needed). */
 export function forgetImage(src: string): void {
+  lows.delete(src);
   const img = images.get(src);
   if (!img) return;
   img.onload = null;
@@ -206,6 +209,7 @@ export function trimImageCache(keep: Set<string>, which?: (src: string) => boole
   let freed = 0;
   for (const [src, img] of images) {
     if (keep.has(src) || (which && !which(src))) continue;
+    lows.delete(src);
     img.onload = null;
     if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
     img.src = '';
@@ -220,11 +224,22 @@ export function getImage(src: string): HTMLImageElement {
   if (!img) {
     img = new Image();
     img.decoding = 'async';
-    img.onload = () => onAssetLoad();
+    img.onload = () => {
+      lows.delete(src);
+      onAssetLoad();
+    };
     images.set(src, img);
     if (src.startsWith('pdfp:') || src.startsWith('asset:')) {
       const mine = img;
-      void lazyLoader?.(src).then((url) => {
+      const early = (url: string) => {
+        if (images.get(src) !== mine || (mine.complete && mine.naturalWidth)) return;
+        const lo = new Image();
+        lo.decoding = 'async';
+        lo.onload = () => images.get(src) === mine && !mine.naturalWidth && onAssetLoad();
+        lo.src = url;
+        lows.set(src, lo);
+      };
+      void lazyLoader?.(src, early).then((url) => {
         if (url && images.get(src) === mine) mine.src = url;
         else if (url) URL.revokeObjectURL(url);
       });
@@ -658,7 +673,8 @@ function drawBox(ctx: CanvasRenderingContext2D, el: BoxEl): void {
       drawTape(ctx, el);
       break;
     case 'image': {
-      const img = getImage(el.src);
+      const main = getImage(el.src), low = lows.get(el.src);
+      const img = main.complete && main.naturalWidth ? main : low?.complete && low.naturalWidth ? low : main;
       // A book page lies on the board like a sheet of paper: a soft shadow
       // under it and a fine edge (four faint rectangles: cheap to draw).
       // A file's page (PDF / picture page) is drawn as it is: no shadow or edge line around it (they showed as lines
