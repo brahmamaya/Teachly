@@ -285,6 +285,14 @@ function hexAlpha(): number {
   return typeof a === 'number' && a >= 0.2 && a <= 1 ? a : 1;
 }
 
+/** The quick sizes the tray starts with (thin, medium, thick), for pens and for the highlighter. */
+const SIZE_PRESETS = { pen: [2, 4, 9], hl: [12, 22, 40] };
+
+/** How big the dot of a quick size is drawn (3 to 18 px), so thin, medium and thick read at a glance. */
+function sizeDot(v: number, max: number): number {
+  return Math.round(3 + 15 * Math.sqrt(Math.max(0, v - 1) / (max - 1)));
+}
+
 /** How far along its track a slider value sits, as a CSS percentage (the filled part of the pen-size slider). */
 function sliderPct(v: number, min: number, max: number): string {
   return `${(((v - min) / (max - min)) * 100).toFixed(1)}%`;
@@ -1680,6 +1688,61 @@ export class App {
   /** The pen bar shows the teacher's three pens; the arrow opens all of them (owner, 2026-12-01: ten looked confusing). */
   private penMore = false;
 
+  /** The three quick sizes for the pen in use (the teacher's own, or the starting ones). */
+  private sizePresets(): number[] {
+    const hl = store.tool.penStyle === 'highlighter';
+    const own = store.settings.sizePresets?.[hl ? 'hl' : 'pen'];
+    return own?.length === 3 ? own : SIZE_PRESETS[hl ? 'hl' : 'pen'];
+  }
+
+  /** Marks the quick size that matches the size now in use (none when the slider sits between them). */
+  private markSizes(v: number): void {
+    const p = this.sizePresets();
+    this.popover?.querySelectorAll<HTMLElement>('.pt-sz').forEach((b, i) => b.classList.toggle('on', Math.abs(p[i] - v) < 0.05));
+  }
+
+  /** A quick size tapped: the pen takes it and the slider's knob glides there (a short tween, only on the tap). */
+  private pickSize(i: number): void {
+    const hl = store.tool.penStyle === 'highlighter';
+    const to = this.sizePresets()[i];
+    const from = hl ? store.tool.hlSize : store.tool.size;
+    store.setTool(hl ? { hlSize: to } : { size: to });
+    this.markSizes(to);
+    const el = this.popover?.querySelector('[data-pensize]') as HTMLInputElement | null;
+    if (!el) return;
+    const set = (v: number) => {
+      el.value = String(v);
+      el.style.setProperty('--p', sliderPct(v, Number(el.min), Number(el.max)));
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return set(to);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 220);
+      set(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /** A quick size held down: it keeps the size in use now (for this kind of pen). */
+  private keepSize(i: number): void {
+    const hl = store.tool.penStyle === 'highlighter';
+    const v = Math.round((hl ? store.tool.hlSize : store.tool.size) * 10) / 10;
+    const list = this.sizePresets().slice();
+    list[i] = v;
+    store.setSettings({ sizePresets: { ...store.settings.sizePresets, [hl ? 'hl' : 'pen']: list } });
+    const b = this.popover?.querySelectorAll<HTMLElement>('.pt-sz')[i];
+    if (b) {
+      b.setAttribute('aria-label', `Size ${v}`);
+      (b.firstElementChild as HTMLElement).style.setProperty('--d', `${sizeDot(v, hl ? 60 : 40)}px`);
+      b.classList.remove('kept');
+      void b.offsetWidth;
+      b.classList.add('kept');
+    }
+    this.markSizes(v);
+    toast('Size kept on this button');
+  }
+
   /** The three starred pens (in the bar's order); a default set until the teacher picks. */
   private favPens(): string[] {
     const known = new Set(PEN_TYPES.map(([k]) => k as string));
@@ -1701,6 +1764,7 @@ export class App {
               <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
             <div class="pt-cpanel">
               <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
+              <div class="pt-sizes" role="group" aria-label="Quick sizes">${this.sizePresets().map((s, i) => `<button class="pt-sz${Math.abs(s - size) < 0.05 ? ' on' : ''}" data-psz="${i}" aria-label="Size ${s}" title="Tap for this size · hold to keep the size you have now"><i style="--d:${sizeDot(s, hl ? 60 : 40)}px"></i></button>`).join('')}</div>
               <div class="pt-opts n3-size">
                 <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" step="0.1" value="${size}" style="--p:${sliderPct(size, 1, hl ? 60 : 40)}" data-pensize aria-label="Size">
               </div>
@@ -1869,27 +1933,31 @@ export class App {
 
   /** Press and hold a pen in the tray (half a second, finger still) to add it to the three or take it out. */
   private penHoldAt = 0;
+  /** Which button was held (only its own click, which ends the hold, is ignored; the tray may be drawn again). */
+  private penHoldKey = '';
   private wirePenHold(pop: HTMLElement): void {
     if (pop.dataset.hold) return;
     pop.dataset.hold = '1';
     let timer = 0, x = 0, y = 0;
     const stop = () => { clearTimeout(timer); timer = 0; };
     pop.addEventListener('pointerdown', (e) => {
-      const pen = (e.target as Element).closest('.pt-pen') as HTMLElement | null;
+      const pen = (e.target as Element).closest('.pt-pen, .pt-sz') as HTMLElement | null;
       stop();
       if (!pen || !pop.classList.contains('pop-tray')) return;
       x = e.clientX; y = e.clientY;
       timer = window.setTimeout(() => {
         timer = 0;
         this.penHoldAt = performance.now();
+        this.penHoldKey = pen.dataset.style ?? `sz${pen.dataset.psz}`;
         navigator.vibrate?.(12);
-        this.toggleFavPen(pen.dataset.style!);
+        if (pen.dataset.psz !== undefined) this.keepSize(Number(pen.dataset.psz));
+        else this.toggleFavPen(pen.dataset.style!);
       }, 500);
     });
     pop.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 8) stop(); });
     pop.addEventListener('pointerup', stop);
     pop.addEventListener('pointercancel', stop);
-    pop.addEventListener('contextmenu', (e) => { if ((e.target as Element).closest('.pt-pen')) e.preventDefault(); });
+    pop.addEventListener('contextmenu', (e) => { if ((e.target as Element).closest('.pt-pen, .pt-sz')) e.preventDefault(); });
   }
 
   private onPopoverClick(e: MouseEvent): void {
@@ -1915,8 +1983,12 @@ export class App {
       return;
     }
     if (d.fav) return void this.toggleFavPen(d.fav);
+    if (d.psz !== undefined) {
+      if (this.penHoldKey === `sz${d.psz}` && performance.now() - this.penHoldAt < 700) return; // the click that ends a press-and-hold
+      return this.pickSize(Number(d.psz));
+    }
     if (d.style) {
-      if (performance.now() - this.penHoldAt < 700) return; // the click that ends a press-and-hold
+      if (this.penHoldKey === d.style && performance.now() - this.penHoldAt < 700) return; // the click that ends a press-and-hold
       if (d.style === t.penStyle) return;
       const prev = t.penStyle;
       store.setTool({ penStyle: d.style as ToolState['penStyle'] });
@@ -1994,6 +2066,7 @@ export class App {
     if (el.dataset.pensize !== undefined) {
       Object.assign(store.tool, store.tool.penStyle === 'highlighter' ? { hlSize: v } : { size: v });
       el.style.setProperty('--p', sliderPct(v, Number(el.min), Number(el.max)));
+      this.markSizes(v);
       const prev = this.popover?.querySelector('[data-penprev]') as HTMLElement | null;
       if (prev) prev.style.width = prev.style.height = `${Math.min(26, v + 2)}px`;
     } else if (el.dataset.hexsize !== undefined) {
