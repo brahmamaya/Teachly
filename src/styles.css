@@ -9736,12 +9736,12 @@ button,
   width: 97.5px;
   height: 24.9px;
   filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.3));
-  transition: translate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  transition: translate 0.3s cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 .pop-tray .pt-pen.on .pt-svg { translate: 25px 0; }
 .pop-tray .pt-pen:active .pt-svg { translate: 6px 0; }
 .pop-tray .pt-pen.on:active .pt-svg { translate: 27px 0; }
-.pop-tray .pt-pen.rise .pt-svg { animation: pt-slide 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.pop-tray .pt-pen.rise .pt-svg { animation: pt-slide 0.3s cubic-bezier(0.22, 0.8, 0.28, 1); }
 @keyframes pt-slide { from { translate: 0 0; } }
 /* the star for keyboards and screen readers: hidden until focused */
 .pop-tray .pt-fav {
@@ -9811,7 +9811,9 @@ button,
 .pop-tray .pt-opts { display: flex; padding: 16px 0 2px; border: 0; background: none; }
 .pop-tray .pt-opts input[type='range'] { width: 100%; min-width: 0; margin: 0; }
 .pop-tray .pt-wheelbox { border-radius: 28px; width: 400px; max-width: calc(100vw - 80px); box-sizing: border-box; }
-.lite .pop-tray .pt-svg, .lite .pop-tray .pt-pen.rise .pt-svg, .lite .pop-tray .pt-more, .lite .pop-tray .pt-col { transition: none; animation: none; }
+/* classroom boards: the pens still slide (one small move), without their shadow so nothing repaints */
+.lite .pop-tray .pt-svg { filter: none; }
+.lite .pop-tray .pt-more, .lite .pop-tray .pt-col { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .pop-tray .pt-svg, .pop-tray .pt-pen.rise .pt-svg, .pop-tray .pt-more, .pop-tray .pt-col { transition: none; animation: none; }
 }

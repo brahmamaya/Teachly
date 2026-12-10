@@ -1252,29 +1252,13 @@ export class App {
     const t = store.tool;
     switch (this.popFor) {
       case 'pen': {
-        const hl = t.penStyle === 'highlighter';
-        const color = hl ? t.hlColor : t.color;
-        const size = hl ? t.hlSize : t.size;
         // Pen tray (owner, 2026-12-10): a grey strip of pens lying tip right (the pen in use slides out), and beside it
         // a grey panel with ten colour circles and the size slider; the colour flower opens above that panel.
         const keepScroll = (pop.querySelector('.pt-pens') as HTMLElement | null)?.scrollTop ?? null;
-        const cols = hl ? HL_COLORS : BAR_COLORS;
         pop.className = `popover pop-n3 pop-tray${this.penWheel ? ' wheel' : ''}`;
         pop.innerHTML = `
           <div class="pt-pens" role="listbox" aria-label="Pen type">${PEN_DEFS}${this.trayPens()}</div>
-          <div class="pt-side">
-            ${this.penWheel ? `<div class="pt-wheelbox${this.wheelCalm ? ' calm' : ''}">
-              <div class="pt-chosen" aria-live="polite"><i style="--c:${color}"></i><b>${color.toUpperCase()}</b><span>Chosen</span></div>
-              ${colorWheelSvg(color)}
-              <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}</div>
-              <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
-            <div class="pt-cpanel">
-              <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
-              <div class="pt-opts n3-size">
-                <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
-              </div>
-            </div>
-          </div>`;
+          <div class="pt-side">${this.penSide()}</div>`;
         const pens = pop.querySelector('.pt-pens') as HTMLElement;
         if (keepScroll !== null) pens.scrollTop = keepScroll;
         this.wirePenHold(pop);
@@ -1673,6 +1657,46 @@ export class App {
     return f.length ? f : ['pen', 'fineliner', 'highlighter'];
   }
 
+  /** The panel beside the pens: ten colour circles and the size slider (and the colour flower above, when open). */
+  private penSide(): string {
+    const t = store.tool;
+    const hl = t.penStyle === 'highlighter';
+    const color = hl ? t.hlColor : t.color;
+    const size = hl ? t.hlSize : t.size;
+    const cols = hl ? HL_COLORS : BAR_COLORS;
+    return `${this.penWheel ? `<div class="pt-wheelbox${this.wheelCalm ? ' calm' : ''}">
+              <div class="pt-chosen" aria-live="polite"><i style="--c:${color}"></i><b>${color.toUpperCase()}</b><span>Chosen</span></div>
+              ${colorWheelSvg(color)}
+              <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}</div>
+              <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
+            <div class="pt-cpanel">
+              <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
+              <div class="pt-opts n3-size">
+                <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
+              </div>
+            </div>`;
+  }
+
+  /**
+   * A pen picked in the tray: the old pen slides back in and the new one slides out together (the pens stay, so the
+   * slide is one smooth move), and only the colour panel is drawn again. False when the strip must change (a pen
+   * that is not one of the three leaves the short list): then the whole tray is drawn again.
+   */
+  private pickPenInPlace(prev: string, next: string): boolean {
+    const pop = this.popover;
+    const strip = pop?.querySelector('.pt-pens');
+    const side = pop?.querySelector('.pt-side') as HTMLElement | null;
+    if (!pop || !strip || !side || (!this.penMore && !this.favPens().includes(prev))) return false;
+    for (const b of strip.querySelectorAll<HTMLElement>('.pt-pen')) {
+      const on = b.dataset.style === next;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    }
+    side.innerHTML = this.penSide();
+    if (this.penWheel) this.wireFlower(side.querySelector('.pt-wheelbox') as HTMLElement);
+    return true;
+  }
+
   /**
    * The pens lie in a column, tip right; the pen in use slides out. A short teal clip marks the teacher's three pens
    * (press and hold a pen to add or remove it); the arrow at the bottom shows all ten or only those three.
@@ -1770,10 +1794,10 @@ export class App {
     if (d.style) {
       if (performance.now() - this.penHoldAt < 700) return; // the click that ends a press-and-hold
       if (d.style === t.penStyle) return;
-      else {
-        this.penLift = d.style;
-        store.setTool({ penStyle: d.style as ToolState['penStyle'] });
-      }
+      const prev = t.penStyle;
+      store.setTool({ penStyle: d.style as ToolState['penStyle'] });
+      if (this.pickPenInPlace(prev, d.style)) return;
+      this.penLift = d.style;
       this.fillPopover();
       this.placePenPop();
       return;
