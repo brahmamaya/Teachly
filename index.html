@@ -74,21 +74,31 @@
             transform: none;
           }
         }
-        /* Going away (normal devices): a round window opens from the middle and shows the board, with no grey
-           half-white moment; the name fades and grows a little. Classroom boards keep the plain fade (.hide). */
-        @property --sp-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+        /* Going away (normal devices), like a phone app opening: the name fades, the logo dips a little, then the
+           logo itself becomes a window that grows fast and shows the board (no grey half-white moment). The hole
+           sits where the logo is (--sp-x, --sp-y set by src/main.ts). Classroom boards keep the plain fade (.hide). */
+        @property --sp-s { syntax: '<length>'; inherits: false; initial-value: 0px; }
         #splash.reveal {
-          -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--sp-r), #000 calc(var(--sp-r) + 1.5px));
-          mask: radial-gradient(circle at 50% 50%, transparent var(--sp-r), #000 calc(var(--sp-r) + 1.5px));
-          animation: sp-reveal 0.66s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+          --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='23'/%3E%3C/svg%3E");
+          -webkit-mask: var(--hole) calc(var(--sp-x, 50vw) - var(--sp-s) / 2) calc(var(--sp-y, 50vh) - var(--sp-s) / 2) / var(--sp-s) var(--sp-s) no-repeat, linear-gradient(#000, #000);
+          -webkit-mask-composite: xor;
+          mask: var(--hole) calc(var(--sp-x, 50vw) - var(--sp-s) / 2) calc(var(--sp-y, 50vh) - var(--sp-s) / 2) / var(--sp-s) var(--sp-s) no-repeat exclude, linear-gradient(#000, #000);
+          animation: sp-open 0.82s forwards;
           pointer-events: none;
         }
-        #splash.reveal .sp-in {
-          opacity: 0;
-          transform: scale(1.08);
-          transition: opacity 0.28s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+        @keyframes sp-open {
+          0%, 30% { --sp-s: 0px; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+          34% { --sp-s: calc(var(--sp-l, 96px) * 0.86); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.25); }
+          100% { --sp-s: 320vmax; }
         }
-        @keyframes sp-reveal { to { --sp-r: 75vmax; } }
+        #splash.reveal .sp-name, #splash.reveal .sp-by { opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.3s ease; }
+        #splash.reveal .sp-logo { animation: sp-logo 0.82s forwards; }
+        @keyframes sp-logo {
+          0% { transform: scale(1); }
+          30% { transform: scale(0.86); opacity: 1; animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.25); }
+          36% { opacity: 0; }
+          100% { transform: scale(14); opacity: 0; }
+        }
         #splash .sp-logo {
           display: block;
           width: clamp(72px, 12vmin, 160px);

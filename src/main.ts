@@ -69,7 +69,16 @@ function startApp(): void {
         // Start the fade on a fresh frame (never in the middle of the app's own start-up work), then remove it.
         // A round window opening from the middle where the device is quick and motion is on; a plain fade elsewhere.
         const reveal = !quick && !liteDevice() && !calmMotion() && 'registerProperty' in CSS;
-        if (reveal) root.classList.add('tb-wait'); // the toolbar comes in once, after the board shows
+        if (reveal) {
+          root.classList.add('tb-wait'); // the toolbar comes in once, after the board shows
+          // the window opens where the logo is, at the logo's size
+          const lr = splash.querySelector('.sp-logo')?.getBoundingClientRect();
+          if (lr?.width) {
+            splash.style.setProperty('--sp-x', `${lr.left + lr.width / 2}px`);
+            splash.style.setProperty('--sp-y', `${lr.top + lr.height / 2}px`);
+            splash.style.setProperty('--sp-l', `${lr.width}px`);
+          }
+        }
         requestAnimationFrame(() => requestAnimationFrame(() => splash.classList.add(reveal ? 'reveal' : 'hide')));
         window.setTimeout(() => {
           splash.remove();
@@ -77,7 +86,7 @@ function startApp(): void {
           // name never seems to jump from the middle to the corner.
           root.classList.remove('starting');
           if (reveal) arriveToolbar();
-        }, reveal ? 620 : 650);
+        }, reveal ? 800 : 650);
       },
       quick ? 0 : Math.max(0, 1500 - performance.now()),
     );
