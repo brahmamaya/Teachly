@@ -6,7 +6,7 @@ import { fadeOut } from './panel';
 // what is stored or sent, change these texts in the same commit and update
 // the date.
 
-const UPDATED = '10 December 2026';
+const UPDATED = '11 December 2026';
 
 const PRIVACY = `
 <h1>Privacy policy</h1>
@@ -41,6 +41,8 @@ const PRIVACY = `
   <li><b>Website version:</b> your browser downloads Physica Notes' files from the website host. Like every website host, it receives the technical details needed to send the files (such as your IP address, browser type and time) and may keep them in its own logs under its own privacy policy. Physica Notes adds nothing to this. After the first visit Physica Notes also works without internet.</li>
   <li><b>Android app from Google Play:</b> the app does not use the internet. It contains all its files, and Google Play delivers updates. (Only a copy of the app installed outside Google Play may check the website for newer app files; nothing about you or your lessons is sent.)</li>
   <li><b>Share Physica Notes:</b> only when you tap it, your device's share menu opens with a link to physica.in.</li>
+  <li><b>Class screen:</b> the page goes from your window to the class screen window on the same device only; nothing is sent over the internet. On a computer with two screens the browser may ask once whether Physica Notes may place that window on the other screen; you can say no.</li>
+  <li><b>Save PDF ▸ Small file:</b> on a phone or tablet your device's share menu opens with the PDF; it goes only to the app or person you pick.</li>
   <li><b>Links:</b> a web link you open from Physica Notes opens in your browser.</li>
 </ul>
 

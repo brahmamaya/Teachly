@@ -131,6 +131,8 @@ export interface ToolState {
   inkSmooth: number;
   /** The laser blinks (pulses) while it is shown. */
   laserBlink: boolean;
+  /** Laser drawn as plain ink that fades away ("fading ink") instead of the glowing pointer. */
+  laserInk?: boolean;
   tapeColor: string;
   /** Slide mode (✋): the board can be slid / zoomed while writing. */
   slide: boolean;

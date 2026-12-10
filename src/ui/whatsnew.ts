@@ -6,14 +6,12 @@ import { fadeOut } from './panel';
 // very first open (the welcome does that job). Edit NEWS with each update that changes what a teacher sees.
 
 export const NEWS = {
-  id: '2026-12-11',
+  id: '2026-12-12',
   items: [
-    ['text', 'Zoom writing', 'Tools ▸ Zoom writing: write big in a strip, it lands small on the page.'],
-    ['star', 'My elements', 'Select a drawing ▸ Keep. Insert (+) ▸ My elements puts it on any page.'],
-    ['link', 'Page links', 'Select anything ▸ Link: a button on it opens another page.'],
-    ['prev', 'Back to page', 'After a jump, the green button above the page number takes you back.'],
-    ['palette', 'Colour picker', 'Pen ▸ rainbow ▸ dropper: take a colour from the page or a PDF.'],
-    ['notebook', 'Continue where you left off', 'Notebooks opens with your last page on top; sort by Recent or A–Z.'],
+    ['fullscreen', 'Class screen', 'Laptop + projector: Menu ▸ Class screen. The class sees only the page, you keep the tools.'],
+    ['pen', 'Fading ink', 'Tools ▸ Fading ink: write, and it fades away by itself after a few seconds.'],
+    ['download', 'Small PDF for WhatsApp', 'Save PDF ▸ Small file: pictures and scanned pages made light to send.'],
+    ['atom', 'Maths shapes', 'Menu ▸ Physics & Maths shapes: axes, triangles, circles, solids, conics, vectors and more.'],
   ] as [string, string, string][],
 };
 

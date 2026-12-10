@@ -107,14 +107,27 @@ export class LaserTool implements Tool {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    if (store.tool.laserInk) {
+      // Fading ink: looks like plain pen ink in the chosen colour, then fades the same way.
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = Math.max(2, store.tool.size || 4); // page units, so it looks like the pen at every zoom
+      for (const t of this.trails) {
+        traceTrail(ctx, smooth(t.pts));
+        ctx.stroke();
+      }
+      if (this.tip && this.cur.size === 0) {
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath();
+        ctx.arc(this.tip[0], this.tip[1], 2.5 * px, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      return fading || blink;
+    }
     for (const t of this.trails) {
-      const p = smooth(t.pts);
-      ctx.beginPath();
-      ctx.moveTo(p[0], p[1]);
-      if (p.length === 2) ctx.lineTo(p[0] + 0.01, p[1]);
-      // Smooth curve through the midpoints.
-      for (let i = 2; i < p.length - 2; i += 2) ctx.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
-      if (p.length > 2) ctx.lineTo(p[p.length - 2], p[p.length - 1]);
+      traceTrail(ctx, smooth(t.pts));
       // Measured from the reference (screen points): a 2.9 pt white-pink core,
       // a 1.5 pt coloured rim on each side, and a glow ~4 pt on each side
       // (three light layers, cheaper than a blur).
@@ -168,6 +181,15 @@ export class LaserTool implements Tool {
     // Animate only during the short fade-out (or while blinking).
     return fading || blink;
   }
+}
+
+/** Builds the path of one trail: a smooth curve through the midpoints (shared by glow and ink looks). */
+function traceTrail(ctx: CanvasRenderingContext2D, p: number[]): void {
+  ctx.beginPath();
+  ctx.moveTo(p[0], p[1]);
+  if (p.length === 2) ctx.lineTo(p[0] + 0.01, p[1]);
+  for (let i = 2; i < p.length - 2; i += 2) ctx.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+  if (p.length > 2) ctx.lineTo(p[p.length - 2], p[p.length - 1]);
 }
 
 /** Gentle smoothing of the trail (two light passes), ends kept in place. */

@@ -194,29 +194,62 @@ function ownPicture(el: El): { src: string; fmt: 'JPEG' | 'PNG' } | null {
   return null;
 }
 
-/** One item drawn alone, sharp (3x), with a see-through background. */
-function itemPicture(el: El, k: number): { url: string; r: Rect } | null {
+/** Small mode (for WhatsApp): pictures become JPEGs no longer than this on their long side. */
+const SMALL_SIDE = 1400;
+
+/** A stored picture made smaller for sending (long side SMALL_SIDE, JPEG on white); small PNGs stay as they are. */
+async function shrinkPicture(src: string): Promise<{ src: string; fmt: 'JPEG' | 'PNG' }> {
+  const fmt = src.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+  if (src.length < 200_000) return { src, fmt };
+  const img = new Image();
+  img.src = src;
+  try {
+    await img.decode();
+  } catch {
+    return { src, fmt };
+  }
+  const f = Math.min(1, SMALL_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * f));
+  c.height = Math.max(1, Math.round(img.naturalHeight * f));
+  const ctx = c.getContext('2d');
+  if (!ctx) return { src, fmt };
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  const out = c.toDataURL('image/jpeg', 0.72);
+  c.width = c.height = 1;
+  return out.length < src.length ? { src: out, fmt: 'JPEG' } : { src, fmt };
+}
+
+/** One item drawn alone, sharp (3x), with a see-through background. In small mode a picture item becomes a JPEG. */
+function itemPicture(el: El, k: number, small = false): { url: string; r: Rect; fmt: 'PNG' | 'JPEG' } | null {
   const b = bbox(el);
-  const pad = 4;
+  const pad = small && el.type === 'image' ? 0 : 4;
   const r = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
-  const s = Math.min(k, Math.sqrt(8_000_000 / Math.max(1, r.w * r.h)));
+  const s = Math.min(k, Math.sqrt((small ? 2_000_000 : 8_000_000) / Math.max(1, r.w * r.h)));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(r.w * s));
   c.height = Math.max(1, Math.round(r.h * s));
   const ctx = c.getContext('2d');
   if (!ctx) return null;
+  const jpeg = small && el.type === 'image';
+  if (jpeg) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+  }
   ctx.setTransform(s, 0, 0, s, -r.x * s, -r.y * s);
   drawEl(ctx, el);
-  const url = c.toDataURL('image/png');
+  const url = jpeg ? c.toDataURL('image/jpeg', 0.72) : c.toDataURL('image/png');
   c.width = c.height = 1;
-  return { url, r };
+  return { url, r, fmt: jpeg ? 'JPEG' : 'PNG' };
 }
 
 /**
  * Write board elements into the current PDF page (sized to the page region
  * `r`): the background first when `bg`, then each element in order.
  */
-function drawLayer(pdf: JsPDF, page: Page, r: Rect, els: El[], bg: boolean, k: number): void {
+function drawLayer(pdf: JsPDF, page: Page, r: Rect, els: El[], bg: boolean, k: number, small: Map<string, { src: string; fmt: 'JPEG' | 'PNG' }> | null): void {
   // Background colour and its lines / grid / dots, lined up as on the board
   // (drawn in coordinates that already start at the region's corner).
   if (bg) drawBackground(new PdfCtx(pdf, 0, 0) as unknown as CanvasRenderingContext2D, page.bg, page.pattern, { x: r.x, y: r.y, z: 1 }, r.w, r.h);
@@ -230,7 +263,8 @@ function drawLayer(pdf: JsPDF, page: Page, r: Rect, els: El[], bg: boolean, k: n
       );
       continue;
     }
-    const own = ownPicture(el);
+    const mine = ownPicture(el);
+    const own = mine && small ? (small.get(mine.src) ?? mine) : mine;
     if (own) {
       // The same picture used twice is stored once.
       let alias = pics.get(own.src);
@@ -239,10 +273,10 @@ function drawLayer(pdf: JsPDF, page: Page, r: Rect, els: El[], bg: boolean, k: n
       pdf.addImage(own.src, own.fmt, el.x - r.x, el.y - r.y, el.w, el.h, alias, 'NONE');
       continue;
     }
-    const pic = itemPicture(el, k);
+    const pic = itemPicture(el, k, !!small);
     if (pic) {
       setAlpha(pdf, 1);
-      pdf.addImage(pic.url, 'PNG', pic.r.x - r.x, pic.r.y - r.y, pic.r.w, pic.r.h, undefined, 'FAST');
+      pdf.addImage(pic.url, pic.fmt, pic.r.x - r.x, pic.r.y - r.y, pic.r.w, pic.r.h, undefined, 'FAST');
     }
   }
 }
@@ -257,7 +291,11 @@ type SrcPage = { key: string; page: number; el: El & { type: 'image' } };
  * and the original PDF page is put between them, so a book stays as small
  * and sharp as the original file.
  */
-export async function makePdf(notebookPages: Page[], k: number): Promise<{ blob: Blob; pictures: number }> {
+/** Small mode: an original PDF heavier than this per page (a scanned book) goes in as small pictures instead. */
+const HEAVY_PAGE = 180_000;
+
+export async function makePdf(notebookPages: Page[], k: number, opts: { small?: boolean } = {}): Promise<{ blob: Blob; pictures: number }> {
+  if (opts.small) k = Math.min(k, 1.6);
   // Pictures kept on the device as assets are written out as data URLs first, and every
   // picture is ready before anything is drawn (items drawn as pictures need them loaded).
   const pages = await inlinePictures(notebookPages);
@@ -270,6 +308,26 @@ export async function makePdf(notebookPages: Page[], k: number): Promise<{ blob:
   for (const key of keys) {
     const b = await loadSource(key);
     if (b) sources.set(key, b);
+  }
+  if (opts.small) {
+    // A scanned book is big because every page is a photo: send those pages as small pictures instead.
+    const used = new Map<string, number>();
+    for (const p of pages) for (const e of p.els) if (e.type === 'image' && e.pdf) used.set(e.pdf.src, (used.get(e.pdf.src) ?? 0) + 1);
+    const { openSource } = await import('./pdfpages');
+    for (const [key, bytes] of sources) {
+      const n = (await openSource(key).then((d) => d.numPages).catch(() => 0)) || used.get(key) || 1;
+      if (bytes.byteLength / n > HEAVY_PAGE) sources.delete(key);
+    }
+  }
+  // Small mode: every stored picture made smaller once (the same picture used twice is shrunk once).
+  let shrunk: Map<string, { src: string; fmt: 'JPEG' | 'PNG' }> | null = null;
+  if (opts.small) {
+    shrunk = new Map();
+    for (const p of pages)
+      for (const e of p.els) {
+        const own = ownPicture(e);
+        if (own && !shrunk.has(own.src)) shrunk.set(own.src, await shrinkPicture(own.src));
+      }
   }
   // Opened-PDF pages that have no kept original (opened before this version, or on another device).
   let pictures = 0;
@@ -298,7 +356,7 @@ export async function makePdf(notebookPages: Page[], k: number): Promise<{ blob:
     const flush = () => {
       if (!first && !run.length) return;
       const n = newLayer(r);
-      drawLayer(pdf, page, r, run, first, k);
+      drawLayer(pdf, page, r, run, first, k, shrunk);
       parts.push({ layer: n });
       first = false;
       run = [];
