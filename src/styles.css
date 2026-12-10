@@ -12492,3 +12492,15 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .lite #app[data-board='dark'] .toolbar { --bar: #2e2e32; }
 /* the bar's own icon colours are dark tints made for a white bar: on the grey bar they turn light, one calm colour */
 #app[data-board='dark'] .toolbar .tb-btn { color: #e5e7eb; }
+/* the joined middle bar (iPad) paints its one background on .tb-left::before, which sets its own --bar: dark there too */
+#app[data-board='dark'] .toolbar.tb-left,
+#app[data-board='dark'] .toolbar.tb-right,
+#app[data-board='dark'][data-tbjoin] .toolbar.tb-left::before {
+  --bar: rgba(46, 46, 50, 0.94);
+  --bar-border: rgba(255, 255, 255, 0.1);
+}
+.lite #app[data-board='dark'] .toolbar.tb-left,
+.lite #app[data-board='dark'] .toolbar.tb-right,
+.lite #app[data-board='dark'][data-tbjoin] .toolbar.tb-left::before { --bar: #2e2e32; }
+#app[data-board='dark'] .toolbar .tb-sep,
+#app[data-board='dark'] .toolbar .tb-divider { background: rgba(255, 255, 255, 0.14); }
