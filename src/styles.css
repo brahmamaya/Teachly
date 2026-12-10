@@ -12477,3 +12477,18 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
   .pop-tray .pt-sz, .pop-tray .pt-sz i { transition: none; }
   .pop-tray .pt-sz.kept { animation: none; }
 }
+
+/* ---- Dark board: the toolbar takes the pen tray's deep grey (owner, 2026-12-10), so the bar and its menus read as
+   one family; a light board keeps the white bar. Solid colour on classroom boards (no blur). ---- */
+#app[data-board='dark'] .toolbar {
+  --bar: rgba(46, 46, 50, 0.94);
+  --bar-border: rgba(255, 255, 255, 0.1);
+  --bar-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 -6px 22px rgba(0, 0, 0, 0.55);
+  color: #e5e7eb;
+}
+#app[data-tb='top'][data-board='dark'] .toolbar {
+  --bar-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 6px 22px rgba(0, 0, 0, 0.55);
+}
+.lite #app[data-board='dark'] .toolbar { --bar: #2e2e32; }
+/* the bar's own icon colours are dark tints made for a white bar: on the grey bar they turn light, one calm colour */
+#app[data-board='dark'] .toolbar .tb-btn { color: #e5e7eb; }
