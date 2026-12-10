@@ -442,7 +442,7 @@ export class SubjectPanel {
 
   closeSheet(): void {
     if (!this.sheet) return;
-    fadeOut(this.sheet);
+    fadeOut(this.sheet, 220);
     this.sheet = null;
     this.host.classList.remove('sheet-open');
     this.onChange();
@@ -616,7 +616,7 @@ export class SubjectPanel {
     const current = store.settings.subject;
     const close = () => {
       document.removeEventListener('pointerdown', away, true);
-      fadeOut(box);
+      fadeOut(box, 220);
       if (this.picker === box) this.picker = null;
     };
     const away = (ev: Event) => {

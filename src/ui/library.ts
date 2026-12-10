@@ -68,7 +68,7 @@ function modal<T>(host: HTMLElement, html: string, read: (box: HTMLElement) => T
     host.appendChild(back);
     const box = back.querySelector('.sv-box') as HTMLFormElement;
     const done = (v: T | null) => {
-      fadeOut(back);
+      fadeOut(back, 220);
       resolve(v);
     };
     back.addEventListener('pointerdown', (e) => {
@@ -309,6 +309,41 @@ export class Library {
       this.render();
     });
     await this.refresh();
+    this.backInto();
+  }
+
+  /**
+   * Back from a notebook to the library: the page shrinks into its own cover while the library settles in around
+   * it (the reverse of opening). A copy of the cover flies, the real one shows when it lands; only transform and
+   * opacity animate. Skipped on classroom boards and with calm motion.
+   */
+  private backInto(): void {
+    const el = this.el;
+    const cover = el?.querySelector<HTMLElement>('.nb-card.current .nb-cover');
+    const r = cover?.getBoundingClientRect();
+    if (!el || !cover || !r?.width || r.bottom < 0 || r.top > innerHeight || calmMotion() || liteDevice() || !el.animate) return;
+    const ghost = cover.cloneNode(true) as HTMLElement;
+    ghost.querySelectorAll('.nb-age').forEach((x) => x.remove());
+    ghost.classList.add('nb-zoom');
+    Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', zIndex: '9999', pointerEvents: 'none' });
+    document.body.appendChild(ghost);
+    const s = Math.max(innerWidth / r.width, innerHeight / r.height);
+    const tx = innerWidth / 2 - (r.left + r.width / 2), ty = innerHeight / 2 - (r.top + r.height / 2);
+    const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+    cover.style.visibility = 'hidden';
+    ghost.animate(
+      [
+        { transform: `translate(${tx}px, ${ty}px) scale(${s})`, opacity: 0 },
+        { opacity: 1, offset: 0.3 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 420, easing: ease },
+    ).onfinish = () => {
+      cover.style.visibility = '';
+      ghost.remove();
+    };
+    el.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
+    el.animate([{ transform: 'scale(1.08)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: ease });
   }
 
   close(): void {

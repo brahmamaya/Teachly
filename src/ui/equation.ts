@@ -87,7 +87,7 @@ export async function openEquation(host: HTMLElement, board: Board, edit?: Image
   };
   const done = () => {
     clearTimeout(t);
-    fadeOut(back);
+    fadeOut(back, 220);
   };
   input.addEventListener('input', soon);
   input.addEventListener('keydown', (e) => {
