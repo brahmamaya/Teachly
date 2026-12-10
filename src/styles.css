@@ -13084,3 +13084,6 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
   .progress-toast, .subj-picker, #app .subj-panel { animation: none !important; }
   .progress-toast .pt-bar.wait u { animation: none; width: 100%; opacity: 0.4; }
 }
+
+/* Main menu: labels big enough to read at a glance on phones and iPads (the whole menu is scaled down for the screen) */
+.pop-menu .mt-tile { font-size: 12px; line-height: 1.12; opacity: 1; letter-spacing: -0.01em; padding-inline: 0; overflow-wrap: normal; word-break: normal; }
