@@ -76,6 +76,26 @@ const { check, finish } = require('./lib.cjs');
   const col = await page.evaluate(() => window.__teachly.store.tool.color);
   check('the dropper takes the colour under the finger', col.toLowerCase() === '#22c55e', col);
   check('…without writing on the page', (await page.evaluate(() => window.__teachly.store.page.els.length)) === n0);
+
+  // --- library: continue card and order
+  await page.waitForTimeout(2500); // autosave
+  await page.click('[data-pop=menu]');
+  await page.waitForTimeout(400);
+  await page.click('[data-act=library]');
+  await page.waitForTimeout(900);
+  const hero = await page.$eval('.lib-hero', (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
+  check('the library shows where you left off', !!hero && /Page 2 of 7/.test(hero), String(hero));
+  await shot('lib');
+  const s0 = await page.$eval('.lib-sort', (e) => e.textContent);
+  await page.click('.lib-sort');
+  await page.waitForTimeout(300);
+  const s1 = await page.$eval('.lib-sort', (e) => e.textContent);
+  const titles = await page.$$eval('.nb-card:not(.nb-new) .nb-title', (l) => l.map((e) => e.textContent.trim()));
+  check('the order button switches Recent / A–Z and sorts by name', s0 === 'Recent' && s1 === 'A–Z' && titles.join() === [...titles].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).join(), `${s0} → ${s1}: ${titles.join(', ')}`);
+  await page.click('.lib-sort');
+  await page.click('.lib-hero');
+  await page.waitForTimeout(700);
+  check('Continue goes back to the board', !(await page.$('.library')));
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();

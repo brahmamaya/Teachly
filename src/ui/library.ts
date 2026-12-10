@@ -34,6 +34,20 @@ import { calmMotion, fadeOut, toast } from './panel';
 // "My notebooks": every lesson saved on this device, as cover cards, sorted
 // into folders the teacher makes. Unlimited notebooks and folders, all free.
 
+const SORT_KEY = 'teachly.libSort';
+/** How the notebooks are ordered: last changed first (as before), or by name. */
+function libSort(): 'recent' | 'name' {
+  try {
+    return localStorage.getItem(SORT_KEY) === 'name' ? 'name' : 'recent';
+  } catch {
+    return 'recent';
+  }
+}
+/** The notebooks in the chosen order (the stored list is already newest first). */
+function sortNotebooks<T extends { title: string }>(list: T[]): T[] {
+  return libSort() === 'name' ? list.slice().sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })) : list;
+}
+
 function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
@@ -278,6 +292,7 @@ export class Library {
             <i class="lt-thumb"></i>
           </button>
           <input class="lib-search" type="search" placeholder="Search" aria-label="Search notebooks">
+          <button class="lib-sort" data-lib="sort" title="Order of the notebooks"></button>
           <button class="icon-btn lib-layout" data-lib="layout" title="Grid or list" aria-label="Show as a list" aria-pressed="false">${icon('list', 24)}</button>
           <button class="icon-btn" data-lib="new-folder" title="New folder" aria-label="New folder">${icon('folderPlus', 24)}</button>
           <button class="icon-btn" data-lib="close" title="Back to board" aria-label="Back to board">${icon('close', 22)}</button>
@@ -384,22 +399,38 @@ export class Library {
     lb.setAttribute('aria-pressed', String(asList));
     lb.innerHTML = icon(asList ? 'grid' : 'list', 24);
     lb.setAttribute('aria-label', asList ? 'Show as covers' : 'Show as a list');
+    const sb = el.querySelector('.lib-sort') as HTMLElement;
+    sb.innerHTML = `${icon('sort', 18)}<span>${libSort() === 'name' ? 'A–Z' : 'Recent'}</span>`;
+    sb.setAttribute('aria-label', `Order: ${libSort() === 'name' ? 'by name' : 'last changed first'} (tap to change)`);
     grid.classList.toggle('fresh', grid.dataset.shown !== this.view);
     grid.dataset.shown = this.view;
 
     // The bar under the title: folder tools, or the trash tools.
     const bar = el.querySelector('.lib-bar') as HTMLElement;
+    let cur: (typeof live)[number] | undefined;
     if (this.view === 'trash')
       bar.innerHTML = trash.length
         ? `<p>Deleted notebooks wait here. Restore them, or empty the trash to remove them for good.</p><button class="trash-btn" data-lib="empty">${icon('bin', 20)}<span>Empty trash</span><b class="trash-n">${trash.length}</b></button>`
         : '<p>The trash is empty.</p>';
-    else if (folder)
+    else if (this.view === 'all' && !this.query && (cur = live.find((m) => m.id === store.doc.id))) {
+      // Where the teacher left off: the open notebook and its page, one tap back to it.
+      const cv = coverById(cur.cover);
+      bar.innerHTML = `<button class="lib-hero" data-lib="close" aria-label="Continue ${esc(cur.title)}, page ${store.index + 1}">
+        <span class="lh-cover${cv ? ' has-cv' : ''}" data-o="${cur.portrait ? 'p' : 'l'}">${cv ? coverHTML(cv, cur.title, !!cur.portrait) : cur.thumb ? `<img src="${cur.thumb}" alt="">` : ''}</span>
+        <span class="lh-text"><small>Continue where you left off</small><b>${esc(cur.title)}</b><span>Page ${store.index + 1} of ${store.doc.pages.length}</span></span>
+        <span class="lh-go">${icon('next', 22)}</span></button>`;
+      // the page itself (not the first page) on the card, when the notebook has no chosen cover
+      if (!cv) void import('./pagegrid').then(({ makeThumb }) => makeThumb(store.page)).then((url) => {
+        const box = bar.querySelector('.lh-cover');
+        if (url && box) box.innerHTML = `<img src="${url}" alt="">`;
+      });
+    } else if (folder)
       bar.innerHTML = `<button class="lib-chip" data-lib="rename-folder">${icon('text', 18)}Rename folder</button><button class="lib-chip ${this.armed === folder.id ? 'armed' : ''}" data-lib="delete-folder">${icon('trash', 18)}Delete folder</button>`;
     else bar.innerHTML = '';
 
     const q = this.query;
     const pool = this.view === 'trash' ? trash : live;
-    const items = pool.filter((m) => {
+    const items = sortNotebooks(pool).filter((m) => {
       if (q) return m.title.toLowerCase().includes(q);
       if (this.view === 'fav') return !!m.fav;
       if (this.view === 'unfiled') return !this.folderOf(m);
@@ -521,6 +552,12 @@ export class Library {
       case 'side':
         this.el.classList.toggle('side-off');
         return;
+      case 'sort':
+        try {
+          localStorage.setItem(SORT_KEY, libSort() === 'name' ? 'recent' : 'name');
+        } catch {}
+        (this.el.querySelector('.lib-grid') as HTMLElement).dataset.shown = '';
+        return this.render();
       case 'layout': {
         store.setSettings({ libList: !store.settings.libList });
         const grid = this.el.querySelector('.lib-grid') as HTMLElement;
