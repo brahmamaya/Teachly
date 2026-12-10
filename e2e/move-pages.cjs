@@ -7,6 +7,7 @@ const is = async (page, want) => JSON.stringify(await counts(page)) === JSON.str
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+  await ctx.addInitScript(() => { try { const k = 'teachly.settings'; const s = JSON.parse(localStorage.getItem(k) || '{}'); if (!('pagesGrid' in s)) localStorage.setItem(k, JSON.stringify({ ...s, pagesGrid: false })); } catch {} }); // these checks are for one page per row
   let page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

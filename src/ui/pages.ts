@@ -4,7 +4,8 @@ import { store } from '../store';
 import type { Page } from '../types';
 import { icon } from './icons';
 import { lazyThumbs } from './pagegrid';
-import { calmMotion, fadeOut, toast } from './panel';
+import { askName } from './library';
+import { calmMotion, esc, fadeOut, toast } from './panel';
 
 // Pages (side panel): every page as a thumbnail in a vertical list.
 // Tap a page to open it; the buttons below act on the open page. The
@@ -34,6 +35,8 @@ export class PagesPanel {
   ) {}
   /** The page just added: its picture in the list grows in once. */
   private fresh = '';
+  /** Which tab of the panel is shown: every page, or the Outline (only the pages the teacher named, like chapters). */
+  private view: 'pages' | 'outline' = 'pages';
 
   /** The new page's picture grows into the list (drawn again once more so the class lands on it). */
   private markFresh(): void {
@@ -108,10 +111,26 @@ export class PagesPanel {
     // A big notebook (hundreds or thousands of pages): only the pages near the view are made (see fillWindow).
     const big = pages.length > PAGES_WINDOW_FROM;
     const thumb = (k: number) => `<button class="page-thumb ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}" aria-label="Page ${k + 1}">
-            <img alt="" draggable="false"><span>${k + 1}</span></button>`;
+            <img alt="" draggable="false"><span>${k + 1}</span>${pages[k].tag ? `<em class="pt-tag">${esc(pages[k].tag!)}</em>` : ''}</button>`;
+    const cols = this.cols;
+    const head = `<header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small pg-cols" data-pg="cols" title="${cols === 2 ? 'One page per row' : 'Two pages per row'}" aria-label="${cols === 2 ? 'Show one page per row' : 'Show two pages per row'}">${icon(cols === 2 ? 'list' : 'grid', 18)}</button><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>`;
+    const tabs = `<div class="pg-tabs" role="tablist"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><i></i></div>`;
+    if (this.view === 'outline') {
+      const named = pages.map((p, k) => [p, k] as const).filter(([p]) => p.tag);
+      const rows = named.map(([p, k]) => `<button class="ol-row ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}"><b>${esc(p.tag!)}</b><span>p. ${k + 1}</span></button>`).join('');
+      el.innerHTML = `
+      ${head}
+      ${tabs}
+      <div class="pg-outline">${rows || '<p class="ol-empty">Give a page a name (like a chapter or topic) and it shows here. Tap a name to jump to that page.</p>'}</div>
+      <div class="pages-cur" aria-live="polite">Page <b>${i + 1}</b> of ${pages.length}</div>
+      <button class="btn wide" data-pg="name">${icon('tag', 20)} ${store.page.tag ? 'Rename this page' : 'Name this page'}</button>`;
+      el.querySelector('.ol-row.on')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     el.innerHTML = `
-      <header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>
-      <div class="pages-list ${big ? 'windowed' : ''}">${big ? '<i class="pv-pad top"></i><div class="pv-items"></div><i class="pv-pad bottom"></i>' : pages.map((_p, k) => thumb(k)).join('')}</div>
+      ${head}
+      ${tabs}
+      <div class="pages-list ${big ? 'windowed' : ''} ${cols === 2 ? 'cols2' : ''}">${big ? '<i class="pv-pad top"></i><div class="pv-items"></div><i class="pv-pad bottom"></i>' : pages.map((_p, k) => thumb(k)).join('')}</div>
       <div class="pages-cur" aria-live="polite">Page <b>${i + 1}</b> of ${pages.length}</div>
       <div class="pages-actions">
         <button data-pg="up" ${i === 0 ? 'disabled' : ''}>${icon('up', 20)}<span>Up</span></button>
@@ -137,7 +156,12 @@ export class PagesPanel {
     }
   }
 
-  /** Height of one page in the list plus the gap (measured once a page is shown). */
+  /** Pages per row in the list: two (a grid, the default) or one. */
+  private get cols(): 1 | 2 {
+    return store.settings.pagesGrid === false ? 1 : 2;
+  }
+
+  /** Height of one row of pages in the list plus the gap (measured once a page is shown). */
   private step = 0;
   private winFrom = -1;
   private winTo = -1;
@@ -149,7 +173,7 @@ export class PagesPanel {
    * works within the window; the window does not move while a page is held.
    */
   private fillWindow(list: HTMLElement, scroll: number, thumb: (k: number) => string, fresh: boolean): void {
-    const n = store.doc.pages.length, i = store.index;
+    const n = store.doc.pages.length, i = store.index, c = this.cols;
     const items = list.querySelector('.pv-items') as HTMLElement;
     const top = list.querySelector('.pv-pad.top') as HTMLElement, bottom = list.querySelector('.pv-pad.bottom') as HTMLElement;
     const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
@@ -168,27 +192,25 @@ export class PagesPanel {
       this.winFrom = from;
       this.winTo = to;
       const s = this.step || 160;
-      top.style.height = `${Math.max(0, from * s - gap)}px`;
-      bottom.style.height = `${Math.max(0, (n - to) * s - gap)}px`;
+      top.style.height = `${Math.max(0, (from / c) * s - gap)}px`;
+      bottom.style.height = `${Math.max(0, Math.ceil((n - to) / c) * s - gap)}px`;
       this.stopThumbs?.();
       this.stopThumbs = lazyThumbs(list, '.page-thumb', (c) => store.doc.pages[Number(c.dataset.i)]);
     };
-    const range = () => {
-      const s = this.step || 160, h = list.clientHeight || 600;
-      const a = Math.max(0, Math.floor(list.scrollTop / s) - 10);
-      return [a, Math.min(n, Math.ceil((list.scrollTop + h) / s) + 10)] as const;
-    };
+    // window bounds in pages, always whole rows (a row of the grid is never split)
+    const rows = (top: number, h: number) => [Math.max(0, Math.floor(top / (this.step || 160)) - 10) * c, Math.min(n, (Math.ceil((top + h) / (this.step || 160)) + 10) * c)] as const;
+    const range = () => rows(list.scrollTop, list.clientHeight || 600);
     if (fresh) {
       this.winFrom = this.winTo = -1;
       // first a few pages around the open one, to learn the height of one page
-      paint(Math.max(0, i - 2), Math.min(n, i + 3));
+      const r0 = Math.floor(i / c) * c;
+      paint(Math.max(0, r0 - 2 * c), Math.min(n, r0 + 3 * c));
       const one = items.querySelector('.page-thumb') as HTMLElement | null;
-      if (one) this.step = one.getBoundingClientRect().height + gap;
-      const want = scroll || Math.max(0, i * this.step - (list.clientHeight - this.step) / 2);
+      if (one) this.step = one.offsetHeight + gap; // offsetHeight: not shrunk by the panel's opening scale
+      const want = scroll || Math.max(0, Math.floor(i / c) * this.step - (list.clientHeight - this.step) / 2);
       fresh = true;
       this.winFrom = -1;
-      const s = this.step || 160, h = list.clientHeight || 600;
-      paint(Math.max(0, Math.floor(want / s) - 10), Math.min(n, Math.ceil((want + h) / s) + 10));
+      paint(...rows(want, list.clientHeight || 600));
       fresh = false;
       list.scrollTop = want;
       if (!list.dataset.win) {
@@ -285,7 +307,7 @@ export class PagesPanel {
 
   private wireSort(panel: HTMLElement): void {
     const smooth = !document.documentElement.classList.contains('lite') && !calmMotion();
-    type Drag = { list: HTMLElement; items: HTMLElement[]; from: number; to: number; tops: number[]; h: number; step: number; grab: number; grabX: number; s0: number; ghost: HTMLElement; x: number; y: number; out: boolean; raf: number };
+    type Drag = { list: HTMLElement; items: HTMLElement[]; from: number; to: number; tops: number[]; lefts: number[]; h: number; w: number; grab: number; grabX: number; s0: number; ghost: HTMLElement; x: number; y: number; out: boolean; raf: number };
     let d: Drag | null = null;
     let press = 0, sx = 0, sy = 0, cand: HTMLElement | null = null, pid = -1;
     const listOf = () => panel.querySelector('.pages-list') as HTMLElement;
@@ -297,6 +319,7 @@ export class PagesPanel {
       const lr = list.getBoundingClientRect();
       const rects = items.map((x) => x.getBoundingClientRect());
       const tops = rects.map((r) => r.top - lr.top + list.scrollTop);
+      const lefts = rects.map((r) => r.left - lr.left);
       const r = rects[from];
       const ghost = t.cloneNode(true) as HTMLElement;
       ghost.className = 'page-thumb page-ghost';
@@ -310,13 +333,13 @@ export class PagesPanel {
         /* the pointer is gone */
       }
       navigator.vibrate?.(8);
-      d = { list, items, from, to: from, tops, h: r.height, step: items.length > 1 ? tops[1] - tops[0] : r.height, grab: y - r.top, grabX: x - r.left, s0: list.scrollTop, ghost, x, y, out: false, raf: 0 };
+      d = { list, items, from, to: from, tops, lefts, h: r.height, w: r.width, grab: y - r.top, grabX: x - r.left, s0: list.scrollTop, ghost, x, y, out: false, raf: 0 };
       requestAnimationFrame(() => ghost.classList.add('up'));
       edge();
     };
     const place = () => {
       if (!d) return;
-      const { list, items, from, tops, h, step, grab, ghost } = d;
+      const { list, items, from, tops, lefts, h, w, grab, ghost } = d;
       const lr = list.getBoundingClientRect();
       // Out of the panel, over the board: the page follows the finger freely, smaller, to be dropped on the open page.
       const out = d.x < panel.getBoundingClientRect().left - 4;
@@ -332,16 +355,22 @@ export class PagesPanel {
         }
         return;
       }
-      ghost.style.transform = `translateY(${d.y - grab - parseFloat(ghost.style.top)}px)`;
-      // the dragged page's centre, in list coordinates: count the pages whose centre is above it
-      const c = d.y - grab - lr.top + list.scrollTop + h / 2;
-      let to = 0;
-      for (let k = 0; k < tops.length; k++) if (k !== from && tops[k] + h / 2 < c) to++;
+      const grid = list.classList.contains('cols2');
+      const gx = grid ? d.x - d.grabX - parseFloat(ghost.style.left) : 0;
+      ghost.style.transform = `translate(${gx}px, ${d.y - grab - parseFloat(ghost.style.top)}px)`;
+      // the dragged page's centre, in list coordinates: the free place is the nearest place (a slot of the list)
+      const cy = d.y - grab - lr.top + list.scrollTop + h / 2, cx = d.x - d.grabX - lr.left + w / 2;
+      let to = from, best = Infinity;
+      for (let k = 0; k < tops.length; k++) {
+        const dist = Math.hypot(lefts[k] + w / 2 - cx, tops[k] + h / 2 - cy);
+        if (dist < best) [best, to] = [dist, k];
+      }
       if (to !== d.to) {
         d.to = to;
+        // the pages between move one place along (to the place of their neighbour)
         items.forEach((it, k) => {
-          const sh = from < to && k > from && k <= to ? -step : to < from && k >= to && k < from ? step : 0;
-          it.style.transform = sh ? `translateY(${sh}px)` : '';
+          const j = from < to && k > from && k <= to ? k - 1 : to < from && k >= to && k < from ? k + 1 : k;
+          it.style.transform = j !== k ? `translate(${lefts[j] - lefts[k]}px, ${tops[j] - tops[k]}px)` : '';
         });
       }
     };
@@ -359,7 +388,7 @@ export class PagesPanel {
     };
     const finish = (commit: boolean) => {
       if (!d) return;
-      const { list, items, from, to, tops, ghost, out, x, y } = d;
+      const { list, items, from, to, tops, lefts, ghost, out, x, y } = d;
       cancelAnimationFrame(d.raf);
       d = null;
       this.sortedAt = performance.now();
@@ -382,9 +411,10 @@ export class PagesPanel {
       }
       // glide into the free place, then the list is drawn in its new order
       const lr = list.getBoundingClientRect();
-      const slot = commit ? lr.top + tops[to] - list.scrollTop : lr.top + tops[from] - list.scrollTop;
+      const k = commit ? to : from;
+      const slot = lr.top + tops[k] - list.scrollTop;
       ghost.classList.add('drop');
-      ghost.style.transform = `translateY(${slot - parseFloat(ghost.style.top)}px)`;
+      ghost.style.transform = `translate(${lr.left + lefts[k] - parseFloat(ghost.style.left)}px, ${slot - parseFloat(ghost.style.top)}px)`;
       setTimeout(done, 200);
     };
     panel.addEventListener('pointerdown', (e) => {
@@ -442,6 +472,28 @@ export class PagesPanel {
     switch (b.dataset.pg) {
       case 'close':
         return this.close();
+      case 'cols':
+        store.setSettings({ pagesGrid: this.cols === 1 });
+        this.render();
+        this.el?.querySelector('.pages-list')?.classList.add('pg-swap');
+        return;
+      case 'vpages':
+      case 'voutline': {
+        const v = b.dataset.pg === 'vpages' ? 'pages' : 'outline';
+        if (v === this.view) return;
+        this.view = v;
+        this.render();
+        this.el?.querySelector('.pages-list, .pg-outline')?.classList.add('pg-swap');
+        return;
+      }
+      case 'name':
+        return void askName(this.host, store.page.tag ? 'Rename this page' : 'Name this page', store.page.tag ?? '', 'For example: Chapter 2, Newton\'s laws').then((name) => {
+          if (name === null) return;
+          const all = store.doc.pages.slice();
+          const { tag: _old, ...rest } = all[i];
+          all[i] = name.trim() ? { ...rest, tag: name.trim().slice(0, 40) } : rest;
+          store.commit(all);
+        });
       case 'expand':
         this.close();
         return this.onExpand();

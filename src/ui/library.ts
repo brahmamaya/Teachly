@@ -9,6 +9,7 @@ import {
   type Folder,
   listFolders,
   listNotebooks,
+  coverMode,
   loadNotebook,
   moveNotebook,
   type NotebookMeta,
@@ -254,7 +255,13 @@ export class Library {
   async show(): Promise<void> {
     if (this.el) return;
     // Save what is on the board first so its cover is up to date (the board may change meanwhile: it is never replaced).
-    await saveNotebook(store.doc);
+    // The cover picture is drawn now (never while writing): without this the open notebook showed an empty cover.
+    coverMode.final = true;
+    try {
+      await saveNotebook(store.doc);
+    } finally {
+      coverMode.final = false;
+    }
     const el = document.createElement('section');
     el.className = 'library';
     this.applyTheme(el);

@@ -902,6 +902,46 @@ export class Board {
     );
   }
 
+  /**
+   * Fingers tapping together (two: undo, three: redo, both as a double tap, like other note apps). Watched beside
+   * the normal handling: a tap is 2 or 3 touches landing within 150 ms, none moving, all lifted within 350 ms. A dot
+   * the first finger left is taken back. A resting palm (long touch) or a moving finger is never a tap.
+   */
+  private tap: { start: number; ids: Set<number>; n: number; moved: boolean; rev: number; x: Map<number, [number, number]> } | null = null;
+  private lastTap = { n: 0, t: 0 };
+  private tapDown(p: Ptr, now: number): void {
+    if (p.type !== 'touch' || store.settings.tapUndo === false || store.settings.multiWrite) return;
+    // (a touch whose "up" the board lost leaves an old tap behind: start afresh after a second)
+    if (!this.tap || this.tap.ids.size === 0 || now - this.tap.start > 1000) this.tap = { start: now, ids: new Set(), n: 0, moved: false, rev: store.doc.rev ?? 0, x: new Map() };
+    const t = this.tap;
+    if (now - t.start > 150) t.moved = true; // a late finger: not a tap
+    t.ids.add(p.id);
+    t.x.set(p.id, [p.sx, p.sy]);
+    t.n = Math.max(t.n, t.ids.size);
+  }
+  private tapMove(p: Ptr): void {
+    const t = this.tap, s = t?.x.get(p.id);
+    if (t && s && Math.hypot(p.sx - s[0], p.sy - s[1]) > 18) t.moved = true;
+  }
+  private tapUp(p: Ptr, now: number): void {
+    const t = this.tap;
+    if (!t || !t.ids.delete(p.id) || t.ids.size) return;
+    this.tap = null;
+    if (t.moved || t.n < 2 || t.n > 3 || now - t.start > 350) return;
+    if ((store.doc.rev ?? 0) !== t.rev) store.dropLast(); // the dot the first finger made
+    const l = this.lastTap;
+    if (l.n === t.n && now - l.t < 450) {
+      this.lastTap = { n: 0, t: 0 };
+      if (t.n === 2) {
+        this.turn('fade', () => store.undo());
+        toast('Undo', 900);
+      } else {
+        this.turn('fade', () => store.redo());
+        toast('Redo', 900);
+      }
+    } else this.lastTap = { n: t.n, t: now };
+  }
+
   private touchCount(): number {
     let n = 0;
     for (const p of this.pointers.values()) if (p.type === 'touch') n++;
@@ -915,6 +955,7 @@ export class Board {
     this.overlay.setPointerCapture(e.pointerId);
     const p = this.makePtr(e);
     this.pointers.set(p.id, p);
+    this.tapDown(p, performance.now());
 
     // Touch frames on classroom boards sometimes lose a finger's "up":
     // forget pointers that have been silent for a while.
@@ -1086,6 +1127,7 @@ export class Board {
     this.lastSeen.set(e.pointerId, (lastInputAt = performance.now()));
     const p = this.makePtr(e);
     if (p.type === 'pen') this.lastPenAt = performance.now();
+    if (this.tap) this.tapMove(p);
     const route = this.routed.get(p.id);
     if (!route) {
       this.lastHover = p;
@@ -1122,6 +1164,7 @@ export class Board {
     this.lastSeen.delete(p.id);
     this.downAt.delete(p.id);
     this.startPos.delete(p.id);
+    this.tapUp(p, performance.now());
     switch (route) {
       case 'gesture':
         if (this.gesture) this.coast();
