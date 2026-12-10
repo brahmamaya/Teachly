@@ -96,6 +96,30 @@ const { check, finish } = require('./lib.cjs');
   await page.click('.lib-hero');
   await page.waitForTimeout(700);
   check('Continue goes back to the board', !(await page.$('.library')));
+
+  // --- page link: a text on page 2 linked to page 6, its button goes there
+  await page.evaluate(() => {
+    const s = window.__teachly.store;
+    s.goTo(1);
+    s.setEls([...s.page.els, { id: 'lk', type: 'text', x: 300, y: 300, w: 400, h: 50, rot: 0, text: 'See the solution', color: '#ffffff', fontSize: 36, bg: null }]);
+    s.setTool({ tool: 'select' });
+    s.select(['lk']);
+  });
+  await page.waitForTimeout(500);
+  await page.click('.props [data-sec=link], [data-sec=link]');
+  await page.waitForTimeout(300);
+  await shot('linkpanel');
+  await page.click('[data-plink]:nth-child(6)');
+  await page.waitForTimeout(400);
+  const chip = await page.$eval('.link-chip', (e) => e.textContent).catch(() => null);
+  check('a linked item shows its page button', chip === 'Page 6', String(chip));
+  await page.evaluate(() => window.__teachly.store.select([]));
+  await page.waitForTimeout(200);
+  await shot('chip');
+  await page.click('.link-chip');
+  await page.waitForTimeout(700);
+  check('tapping the button opens that page', (await page.evaluate(() => window.__teachly.store.index)) === 5);
+  check('…and no chip shows on the other page', !(await page.$('.link-chip')));
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();

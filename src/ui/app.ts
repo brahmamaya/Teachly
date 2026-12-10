@@ -23,6 +23,7 @@ import { isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { NotebookTabs } from './tabs';
 import { wireScrubber } from './scrubber';
+import { wireLinkChips } from './pagelinks';
 import { NEWS, showNews } from './whatsnew';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
@@ -155,7 +156,7 @@ const SHAPES: [ShapeKind, string, string][] = [
 // The three shapes a teacher draws most, shown beside the Shapes button while that tool is chosen (one tap, no menu).
 const QUICK_SHAPES = (['circle', 'line', 'rect'] as ShapeKind[]).map((k) => SHAPES.find((x) => x[0] === k)!);
 
-type PropSection = 'style' | 'table' | null;
+type PropSection = 'style' | 'table' | 'link' | null;
 
 /** Toolbar buttons the teacher can show or hide (Menu → Edit toolbar). Menu itself always stays. */
 /** Buttons that are off until the teacher ticks them in Edit toolbar. */
@@ -386,6 +387,7 @@ export class App {
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
+    wireLinkChips(root, this.board, (to) => to !== store.index && this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     new NotebookTabs(root, (fn) => this.board.turn('fade', fn));
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
@@ -2567,6 +2569,11 @@ export class App {
       if (fillable) panel += part('Fill', this.swatches(FILLS, fill, 'pfill', `<button class="swatch none ${!fill ? 'on' : ''}" data-pfill="none" aria-label="No fill"></button>`));
     }
     if (sec === 'table' && table) panel = this.tableStylePanel(table);
+    if (sec === 'link' && els.length === 1) {
+      // Link to a page: tap a page number (this page is greyed); "No link" takes it off.
+      const cur = els[0].link;
+      panel = `<div class="pv-part"><div class="pv-title">Link to page</div><div class="mp-grid pl-grid">${store.doc.pages.map((p, i) => `<button data-plink="${p.id}" class="${cur === p.id ? 'on' : ''}" ${i === store.index ? 'disabled' : ''} aria-label="Link to page ${i + 1}">${i + 1}</button>`).join('')}</div>${cur ? '<button class="pl-none" data-plink="none">No link</button>' : ''}</div>`;
+    }
 
     // A slim vertical bar of icons beside the selection; its options open
     // to the side.
@@ -2584,6 +2591,7 @@ export class App {
         ${!pinned && this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${!pinned && els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
         ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
+        ${els.length === 1 && store.doc.pages.length > 1 ? `<button class="pv-btn has-cap ${sec === 'link' ? 'on' : ''}" data-sec="link" title="Link to a page" aria-label="Link to a page">${icon('link', 22)}<span class="pv-cap">Link</span></button>` : ''}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
         ${capt('data-pact="dup"', 'clone', 'Clone', 'Clone: the same thing again, right beside it')}
         ${capt('data-pact="forward"', 'layerUp', 'Front', 'Bring forward: one step in front of what is over it')}
@@ -2650,6 +2658,12 @@ export class App {
       const c = d.pcolor;
       store.mapEls(store.selection, (el) => (el.type === 'path' || el.type === 'text' || el.type === 'table' || el.type === 'tape' ? ({ ...el, color: c } as El) : el));
       if (store.selectedEls().some((x) => x.type === 'path' && x.style === 'shape')) store.setTool({ shapeColor: c });
+    } else if (d.plink) {
+      const to = d.plink === 'none' ? undefined : d.plink;
+      store.mapEls(store.selection, (el) => ({ ...el, link: to }) as El);
+      this.propSection = null;
+      this.renderProps();
+      toast(to ? `Linked to page ${store.doc.pages.findIndex((p) => p.id === to) + 1}: tap its button to go there` : 'Link removed');
     } else if (d.pw) this.setWidth(Number(d.pw) * inkScale(), true);
     else if (d.pfill) {
       const f = d.pfill === 'none' ? null : d.pfill;
