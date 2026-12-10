@@ -63,7 +63,7 @@ import { newNotebookFlow } from './newnotebook';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
-import { calmMotion, fadeOut, toast } from './panel';
+import { calmMotion, esc, fadeOut, toast } from './panel';
 import { showLegal } from './legal';
 import { Split } from './split';
 import { IS_PANE, splitHost } from '../pane';
@@ -1211,6 +1211,9 @@ export class App {
   /** When the menu opened: the click a phone sends right after the finger lifts must not press what now lies under it. */
   private popOpenedAt = 0;
 
+  /** The button the open popover belongs to (to place it again when its content arrives later). */
+  private popAnchor: HTMLElement | null = null;
+
   private togglePopover(kind: string, anchor: HTMLElement): void {
     if (this.popFor === kind) return this.closePopover();
     this.popOpenedAt = performance.now();
@@ -1233,6 +1236,8 @@ export class App {
       pop.classList.add('pt-open');
       setTimeout(() => pop.classList.remove('pt-open'), 900);
     }
+    this.popAnchor = anchor;
+    this.hideBack(true);
     this.fillPopover();
     pop.querySelectorAll('.pm-list').forEach((l) => l.setAttribute('role', 'menu'));
     nameControls(pop);
@@ -1434,10 +1439,26 @@ export class App {
             ${this.menuItem('pptx', 'slides', 'PowerPoint')}
             ${this.menuItem('table', 'table', 'Table')}
             ${this.menuItem('graph', 'graph', 'Graph y = f(x)')}
+            ${this.menuItem('elements', 'star', 'My elements')}
             ${this.menuItem('page', 'pages', 'New page')}
             ${hasClipboard() ? this.menuItem('paste', 'paste', 'Paste copied items') : ''}
           </div>`;
         break;
+      case 'elements': {
+        // My elements: the drawings the teacher kept (Select ▸ Keep), tap one to put it on this page
+        pop.className = 'popover pop-list pop-elements';
+        pop.innerHTML = `<div class="pm-title">My elements</div><div class="el-grid" aria-live="polite"></div>`;
+        void import('./elements').then(async ({ listElements }) => {
+          const list = await listElements();
+          const grid = pop.querySelector('.el-grid');
+          if (!grid || this.popFor !== 'elements') return;
+          grid.innerHTML = list.length
+            ? list.map((x) => `<div class="el-item"><button class="el-put" data-elput="${x.id}" aria-label="Put ${esc(x.name)} on this page"><img src="${x.thumb}" alt=""><span>${esc(x.name)}</span></button><button class="el-del" data-eldel="${x.id}" aria-label="Remove ${esc(x.name)} from My elements">${icon('close', 14)}</button></div>`).join('')
+            : `<p class="el-empty">Nothing kept yet. Draw something (a circuit, a diagram), select it and tap <b>Keep</b>: it waits here for any page of any notebook.</p>`;
+          if (this.popAnchor) this.positionPopover(this.popAnchor);
+        });
+        break;
+      }
       case 'table':
         // Word-style picker: slide over the grid to choose rows × columns.
         pop.innerHTML = `<div class="pop-title">Table <span data-tsize>3 × 3</span></div>
@@ -2062,6 +2083,22 @@ export class App {
     const d = b.dataset;
     const t = store.tool;
     if (d.wheel !== undefined) return void this.togglePenWheel();
+    if (d.elput || d.eldel) {
+      void import('./elements').then(async (m) => {
+        const list = await m.listElements();
+        const x = list.find((e) => e.id === (d.elput ?? d.eldel));
+        if (!x) return;
+        if (d.elput) {
+          this.closePopover();
+          m.placeElement(x, this.board);
+        } else {
+          await m.removeElement(x.id);
+          toast(`${x.name} removed from My elements`);
+          this.fillPopover();
+        }
+      });
+      return;
+    }
     if (d.dropper !== undefined) {
       this.closePopover();
       return this.startDropper();
@@ -2322,6 +2359,8 @@ export class App {
         return;
       case 'table':
         return this.togglePopover('table', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
+      case 'elements':
+        return this.togglePopover('elements', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
       case 'ruler':
       case 'protractor':
         b.instruments.toggle(act);
@@ -2592,6 +2631,7 @@ export class App {
         ${!pinned && els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
         ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
         ${els.length === 1 && store.doc.pages.length > 1 ? `<button class="pv-btn has-cap ${sec === 'link' ? 'on' : ''}" data-sec="link" title="Link to a page" aria-label="Link to a page">${icon('link', 22)}<span class="pv-cap">Link</span></button>` : ''}
+        ${capt('data-pact="keep"', 'star', 'Keep', 'Keep in My elements: put it on any page of any notebook later (Insert ▸ My elements)')}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
         ${capt('data-pact="dup"', 'clone', 'Clone', 'Clone: the same thing again, right beside it')}
         ${capt('data-pact="forward"', 'layerUp', 'Front', 'Bring forward: one step in front of what is over it')}
@@ -2707,6 +2747,13 @@ export class App {
       const ids = new Set(store.selection);
       store.mapEls(ids, (e) => ({ ...e, group: undefined }) as El);
       store.clearSelection();
+    } else if (d.pact === 'keep') {
+      const els = store.selectedEls();
+      void import('./library').then(({ askName }) => askName(this.root, 'Keep in My elements', '', 'Name, e.g. Circuit')).then(async (name) => {
+        if (!name) return;
+        await (await import('./elements')).keepElements(els, name);
+        toast(`${name} kept. Insert ▸ My elements puts it on any page.`, 3500);
+      });
     } else if (d.pact === 'copy') {
       const n = copySelection();
       toast(`${n} copied. Go to any page and tap the Paste button.`, 3500);

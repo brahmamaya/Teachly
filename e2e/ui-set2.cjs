@@ -120,6 +120,35 @@ const { check, finish } = require('./lib.cjs');
   await page.waitForTimeout(700);
   check('tapping the button opens that page', (await page.evaluate(() => window.__teachly.store.index)) === 5);
   check('…and no chip shows on the other page', !(await page.$('.link-chip')));
+
+  // --- My elements: keep the green square + its label, put it on another page
+  await page.evaluate(() => {
+    const s = window.__teachly.store;
+    s.goTo(1);
+    s.setTool({ tool: 'select' });
+    s.select(['gr', 'lk']);
+  });
+  await page.waitForTimeout(400);
+  await page.click('[data-pact=keep]');
+  await page.waitForTimeout(400);
+  await page.fill('.sv-input', 'Green block');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { const s = window.__teachly.store; s.select([]); s.goTo(3); });
+  await page.waitForTimeout(500);
+  await page.click('[data-pop=insert]');
+  await page.waitForTimeout(300);
+  await page.click('[data-act=elements]');
+  await page.waitForTimeout(600);
+  await shot('elements');
+  const items = await page.$$eval('.el-put span', (l) => l.map((e) => e.textContent));
+  check('the kept drawing is listed in My elements', items[0] === 'Green block', items.join());
+  const n0e = await page.evaluate(() => window.__teachly.store.page.els.length);
+  await page.click('.el-put');
+  await page.waitForTimeout(400);
+  const placed = await page.evaluate(() => { const s = window.__teachly.store; return [s.page.els.length, s.selection.size, s.page.els.filter((e) => e.group).length]; });
+  check('tapping it puts it on this page, selected as one group', placed[0] === n0e + 2 && placed[1] === 2 && placed[2] === 2, placed.join());
+  await shot('placed');
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();
