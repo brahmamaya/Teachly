@@ -84,7 +84,7 @@ export function closePanel(id: string): void {
   if (!el) return;
   open.delete(id);
   el._onClose?.();
-  el.remove();
+  fadeOut(el, 180);
 }
 
 export function isPanelOpen(id: string): boolean {
