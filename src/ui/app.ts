@@ -21,6 +21,7 @@ import {
 } from '../io/files';
 import { isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
+import { NotebookTabs } from './tabs';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { fastInkOn, hasFastInk } from '../io/fastink';
@@ -369,6 +370,7 @@ export class App {
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
+    new NotebookTabs(root, (fn) => this.board.turn('fade', fn));
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
     this.renderToolbar();
@@ -1561,6 +1563,7 @@ export class App {
             ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
             ${sw('holdShapes', 'Hold pen to make a shape', s.holdShapes)}
             ${sw('tapUndo', 'Two-finger double-tap: undo (three: redo)', s.tapUndo !== false)}
+            ${sw('nbTabs', 'Notebook tabs at the top', s.nbTabs !== false)}
             ${sw('motion', 'Animations (turn off for a projector)', s.motion !== false)}
             ${hasFastInk() ? sw('fastInk', 'Fast ink (Android draws the line at once)', s.fastInk !== false) : ''}
             ${sw('inkPredict', 'Ink ahead of the pen (try on slow boards)', !!s.inkPredict)}

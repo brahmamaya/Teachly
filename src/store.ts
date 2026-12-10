@@ -33,6 +33,8 @@ export interface Settings {
   motion?: boolean;
   /** Double-tap with two fingers to undo, three fingers to redo. On unless switched off. */
   tapUndo?: boolean;
+  /** Notebook tabs at the top (the notebooks opened lately); missing = on. */
+  nbTabs?: boolean;
   /** The three quick sizes in the pen tray (tap: that size; hold: keep the current size there), pens and highlighter apart. */
   sizePresets?: { pen?: number[]; hl?: number[] };
   /** Draw the line a little ahead of the pen using the browser's predicted points (less trailing on slow boards). Off unless chosen. */

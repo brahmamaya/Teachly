@@ -1,0 +1,48 @@
+// Notebook tabs: after a second notebook is opened a tab strip shows both; a tap switches; closing a tab hides the strip; Settings can turn it off.
+const { chromium } = require('playwright');
+const { check, finish } = require('./lib.cjs');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 }));
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.goto('http://localhost:5173/');
+  await page.waitForTimeout(1800);
+  check('no tab strip with one notebook', await page.$eval('.nb-tabs', (e) => e.hidden));
+  const firstId = await page.evaluate(async () => {
+    const { store, library } = window.__teachly;
+    store.setTitle('Class 9 Physics');
+    await library.saveNotebook(store.doc);
+    const id = store.doc.id;
+    const d = library.blankNotebook('Class 11 Maths');
+    await library.saveNotebook(d);
+    store.loadDoc(d);
+    return id;
+  });
+  await page.waitForTimeout(600);
+  const names = await page.$$eval('.nbt-go', (e) => e.map((x) => x.textContent));
+  check('strip shows both notebooks', names.join('|') === 'Class 11 Maths|Class 9 Physics', names.join('|'));
+  check('open notebook is marked', (await page.textContent('.nbt.on')).includes('Class 11 Maths'));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-tabs.png' });
+  await page.tap('.nbt:not(.on) .nbt-go');
+  await page.waitForTimeout(800);
+  check('tap on a tab opens that notebook', (await page.evaluate(() => window.__teachly.store.doc.id)) === firstId);
+  check('tab order stays', (await page.$$eval('.nbt-go', (e) => e.map((x) => x.textContent))).join('|') === 'Class 11 Maths|Class 9 Physics');
+  await page.reload();
+  await page.waitForTimeout(1800);
+  check('tabs are kept after a reload', (await page.$$('.nbt')).length === 2);
+  await page.tap('.nbt:not(.on) .nbt-x');
+  await page.waitForTimeout(500);
+  check('closing the other tab hides the strip', await page.$eval('.nb-tabs', (e) => e.hidden));
+  await page.evaluate(async () => { const { store, library } = window.__teachly; const d = library.blankNotebook('Third'); await library.saveNotebook(d); store.loadDoc(d); });
+  await page.waitForTimeout(500);
+  check('strip is back with a new notebook', !(await page.$eval('.nb-tabs', (e) => e.hidden)));
+  await page.evaluate(() => window.__teachly.store.setSettings({ nbTabs: false }));
+  await page.waitForTimeout(300);
+  check('Settings switch hides it', await page.$eval('.nb-tabs', (e) => e.hidden));
+  check('no page errors', errs.length === 0, errs.join('|'));
+  await b.close();
+  finish();
+})();
