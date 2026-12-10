@@ -1,5 +1,6 @@
 import { icon } from './icons';
 import { fadeOut } from './panel';
+import type { Page } from '../types';
 
 // "Download": which pages to put in the PDF. Three choices (the page you
 // are on, all pages, or a range) and two wheels, From and To: the number in
@@ -83,7 +84,7 @@ function makeWheel(root: HTMLElement, count: number, start: number, onPick: (v: 
  * notebook is on (0 = not open: no "Current page" choice). Resolves with
  * the range (1-based, from <= to) or null if cancelled.
  */
-export function askPdfRange(host: HTMLElement, o: { total: number; current: number; title: string }): Promise<PageRange | null> {
+export function askPdfRange(host: HTMLElement, o: { total: number; current: number; title: string; pages?: Page[] }): Promise<PageRange | null> {
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'sv-back dl-back';
@@ -97,6 +98,7 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
           <h3>Download PDF</h3>
           <span class="dl-sp"></span>
         </header>
+        ${o.pages ? '<div class="dl-stack" aria-hidden="true"></div>' : ''}
         <p class="dl-hero"><b data-title></b><span data-sum></span></p>
         ${many ? `<div class="dl-seg" role="radiogroup" aria-label="Pages" style="--n:${tabs.length}"><i class="dl-seg-pill" aria-hidden="true"></i>${tabs.map(([k, l]) => `<button type="button" role="radio" data-m="${k}">${l}</button>`).join('')}</div>
         <div class="dl-pick-wrap"><div class="dl-pick" aria-label="Choose the pages">
@@ -146,6 +148,44 @@ export function askPdfRange(host: HTMLElement, o: { total: number; current: numb
         });
       }
       box.classList.toggle('choosing', mode === 'range');
+      showStack();
+    };
+    // The pages that go in: the first, the middle and the last as a small fanned stack (thumbnails are drawn once
+    // and kept; a wheel turning fast only redraws the stack when it rests).
+    const stack = box.querySelector('.dl-stack') as HTMLElement | null;
+    let stackT = 0, stackKey = '';
+    const showStack = () => {
+      if (!stack || !o.pages) return;
+      const nums = [...new Set([from, Math.round((from + to) / 2), to])];
+      const key = nums.join();
+      if (key === stackKey) return;
+      stackKey = key;
+      clearTimeout(stackT);
+      stackT = window.setTimeout(async () => {
+        const { makeThumb } = await import('./pagegrid');
+        const urls = await Promise.all(nums.map((n) => (o.pages![n - 1] ? makeThumb(o.pages![n - 1]) : null)));
+        if (key !== stackKey) return;
+        const cards = nums.map((n, i) => ({ n, url: urls[i] }));
+        const order = cards.length === 3 ? [cards[0], cards[2], cards[1]] : cards.length === 2 ? [cards[1], cards[0]] : cards;
+        stack.style.setProperty('--k', String(cards.length));
+        stack.replaceChildren(
+          ...order.map((c, i) => {
+            const el = document.createElement('div');
+            el.className = 'dl-card';
+            el.dataset.pos = cards.length === 1 ? 'mid' : cards.length === 2 ? (i === 0 ? 'right' : 'left') : (['left', 'right', 'mid'] as const)[i];
+            if (c.url) {
+              const im = document.createElement('img');
+              im.src = c.url;
+              im.alt = '';
+              el.appendChild(im);
+            }
+            const tag = document.createElement('span');
+            tag.textContent = String(c.n);
+            el.appendChild(tag);
+            return el;
+          }),
+        );
+      }, 120);
     };
     const done = (v: PageRange | null) => {
       fadeOut(back, 180);

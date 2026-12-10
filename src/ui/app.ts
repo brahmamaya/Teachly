@@ -2492,7 +2492,7 @@ export class App {
         this.closePopover();
         void import('./pdfrange').then(async ({ askPdfRange }) => {
           const total = store.doc.pages.length;
-          const r = await askPdfRange(this.root, { total, current: store.index + 1, title: store.doc.title || 'Notebook' });
+          const r = await askPdfRange(this.root, { total, current: store.index + 1, title: store.doc.title || 'Notebook', pages: store.doc.pages });
           if (r) await this.withProgress('Making PDF', () => exportPdf(b, r));
         });
         return;
