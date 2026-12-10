@@ -13147,3 +13147,32 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 /* A plain notebook's grey card (owner, 2026-12-10): its page sits in the middle with a margin all round (it was
    pinned to the bottom edge); every card keeps the same size */
 .library .lib-grid .nb-card:not(.nb-new):not(.has-cv) .nb-cover:has(img) { padding: 9px; align-items: center; }
+
+/* ---------- Library, plain and quiet like a notes app shelf (owner, 2026-12-11: "AI jaisa lag rha hai") ----------
+   No gradients, no glows, no filled circles: header icons stand alone, "Continue" is a quiet row, "New notebook" is
+   a plain dashed card with a thin plus. Colour stays only where it means something (the open notebook mark). */
+#app[data-board] .library .lib-main .lib-head .icon-btn,
+.library .lib-main .lib-head .icon-btn.icon-btn {
+  width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--lb-text);
+}
+#app[data-board] .library .lib-main .lib-head .icon-btn:hover { background: rgba(127, 127, 127, 0.14); }
+#app[data-board] .library .lib-main .lib-head .icon-btn[data-lib='new-folder'] { color: var(--lb-text); }
+#app .library .lib-hero {
+  width: min(520px, 100%); padding: 10px 12px 10px 10px; gap: 14px; border-radius: 14px;
+  background: rgba(127, 127, 127, 0.1); color: var(--lb-text); box-shadow: none;
+  transition: scale 0.12s ease, background 0.2s ease;
+}
+#app .library .lib-hero:hover { background: rgba(127, 127, 127, 0.16); }
+#app .library .lh-cover { width: 76px; height: 52px; border-radius: 6px; background: #111; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); }
+#app .library .lh-cover[data-o='p'] { width: 42px; height: 58px; }
+#app .library .library[data-theme='light'] .lh-cover, #app .library[data-theme='light'] .lh-cover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14); }
+#app .library .lh-text small { font-size: 12px; opacity: 0.6; letter-spacing: 0; }
+#app .library .lh-text b { font-size: 16px; font-weight: 600; }
+#app .library .lh-text span { font-size: 12.5px; opacity: 0.6; }
+#app .library .lh-go { width: 28px; height: 28px; background: none; opacity: 0.45; }
+#app[data-board] .library .lib-grid .nb-card.nb-new { border: 1.5px dashed rgba(127, 127, 127, 0.38); border-radius: 12px; }
+#app[data-board] .library .nb-new .nb-cover, #app .library .lib-grid .nb-card.nb-new .nb-cover {
+  width: 40px; height: 40px; background: transparent; border: 0; box-shadow: none; color: var(--lb-text); opacity: 0.75;
+}
+#app .library .lib-grid .nb-card.nb-new .nb-title { font-weight: 500; opacity: 0.8; }
+#app .library .lib-fab { background: var(--lb-accent, #0d9488); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); }
