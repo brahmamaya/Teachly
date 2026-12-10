@@ -351,7 +351,7 @@ export class App {
 
     this.toolbar = root.querySelector('.toolbars') as HTMLElement;
     this.grid = new PagesGrid(root, () => this.renderToolbar());
-    this.pages = new PagesPanel(root, () => { this.renderToolbar(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y));
+    this.pages = new PagesPanel(root, () => { this.renderToolbar(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
@@ -553,6 +553,21 @@ export class App {
     this.placeMiddle(); // the "Middle" bar is placed for the row's real width
   }
 
+  /** The pen colour changed: its dot in the toolbar gives a small bounce, so the teacher sees the new colour land. */
+  private lastInk = '';
+  private popInk(): void {
+    const t = store.tool;
+    const ink = t.penStyle === 'highlighter' ? t.hlColor : t.color;
+    const was = this.lastInk;
+    this.lastInk = ink;
+    if (!was || was === ink) return;
+    this.toolbar.querySelectorAll<HTMLElement>('.tb-left .pr-dot.cur, .tb-left [data-tool=pen] .swatch-dot').forEach((d) => {
+      d.classList.remove('ink-pop');
+      void d.offsetWidth; // restart the bounce when colours are picked quickly
+      d.classList.add('ink-pop');
+    });
+  }
+
   private markActive(): void {
     const t = store.tool;
     // which menu / panel is open: only a class changes (the whole toolbar used to be rebuilt each time a menu opened)
@@ -576,6 +591,7 @@ export class App {
       sl.setAttribute('aria-pressed', String(!!t.slide));
     }
     this.moveIndicator(left);
+    this.popInk();
     this.toolbar.querySelectorAll('.hexdock .hx').forEach((h) => h.classList.remove('active'));
     this.renderHex();
     this.syncA11y();
@@ -633,6 +649,7 @@ export class App {
     this.markReadOnly();
     this.placeMiddle();
     this.moveIndicator(left);
+    this.popInk();
     this.syncA11y();
     if (this.popover) {
       const anchor = this.toolbar.querySelector(`${this.popFromHex ? '.hexdock ' : ''}[data-tool="${this.popFor}"],${this.popFromHex ? '.hexdock ' : ''}[data-pop="${this.popFor}"]`) as HTMLElement | null;
@@ -2039,9 +2056,9 @@ export class App {
     const b = this.board;
     switch (act) {
       case 'undo':
-        return store.undo();
+        return b.turn('fade', () => store.undo());
       case 'redo':
-        return store.redo();
+        return b.turn('fade', () => store.redo());
       case 'pages':
         this.closePopover();
         this.pages.toggle();
@@ -2063,17 +2080,17 @@ export class App {
         );
       }
       case 'zoom-reset':
-        return b.fitPage();
+        return b.fitPage(true);
       case 'prev':
-        return store.goTo(store.index - 1);
+        return b.turn('prev', () => store.goTo(store.index - 1));
       case 'next':
         if (store.index === store.doc.pages.length - 1) {
-          store.addPage();
+          b.turn('new', () => store.addPage());
           toast(`Page ${store.index + 1}`);
-        } else store.goTo(store.index + 1);
+        } else b.turn('next', () => store.goTo(store.index + 1));
         return;
       case 'page':
-        store.addPage();
+        b.turn('new', () => store.addPage());
         return toast(`Page ${store.index + 1}`);
       case 'clear':
         if (store.page.els.some((e) => !e.locked)) {
@@ -3016,8 +3033,8 @@ export class App {
       if (e.key === ' ' && !this.board.spaceDown) {
         this.board.spaceDown = true;
         this.board.updateCursor();
-      } else if (ctrl && k === 'z' && !e.shiftKey) store.undo();
-      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) store.redo();
+      } else if (ctrl && k === 'z' && !e.shiftKey) this.board.turn('fade', () => store.undo());
+      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) this.board.turn('fade', () => store.redo());
       else if (ctrl && k === 's') void saveNotebookDialog(this.root);
       else if (ctrl && k === 'c') copySelection();
       else if (ctrl && k === 'v') return; // handled by the paste event

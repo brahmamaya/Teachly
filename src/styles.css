@@ -12402,3 +12402,43 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .split-pane .sp-fail [data-f='retry'] { background: #0d9488; }
 #app .split-pane .sp-fail button:active { scale: 0.94; }
 @media (prefers-reduced-motion: reduce) { #app .split-pane .sp-wait i { animation-duration: 3s; } #app .split-pane .sp-fail { animation: none; } }
+
+/* ---- board animations (Board.turn / glideFrom): the copied old view above the new one, never takes a touch ---- */
+.layer.fx-ghost { pointer-events: none; will-change: opacity, transform; }
+/* rubbing out: a little dust in the colour of the ink drifts away and fades (Eraser.dust) */
+.erase-dust {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: var(--c);
+  pointer-events: none;
+  z-index: 3;
+  animation: erase-dust 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.erase-dust::before, .erase-dust::after {
+  content: '';
+  position: absolute;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: var(--c);
+  left: -7px;
+  top: 3px;
+}
+.erase-dust::after { left: 8px; top: -3px; width: 3px; height: 3px; }
+@keyframes erase-dust {
+  from { opacity: 0.85; transform: none; }
+  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+}
+/* the pen colour just changed: its toolbar dot gives a small bounce */
+#app .pr-dot.ink-pop, #app .tb-btn .swatch-dot.ink-pop { animation: ink-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes ink-pop { from { transform: scale(0.6); } 60% { transform: scale(1.18); } to { transform: none; } }
+/* a page just added grows into the pages list */
+.page-thumb.pg-fresh { animation: pg-fresh 0.36s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pg-fresh { from { opacity: 0; transform: translateY(-10px) scale(0.92); } }
+@media (prefers-reduced-motion: reduce) {
+  .erase-dust { display: none; }
+  #app .pr-dot.ink-pop, #app .tb-btn .swatch-dot.ink-pop, .page-thumb.pg-fresh { animation: none; }
+}

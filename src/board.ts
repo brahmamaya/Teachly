@@ -357,9 +357,92 @@ export class Board {
     this.setCam({ x: wx - sx / z, y: wy - sy / z, z });
   }
 
-  /** Back to the whole page. */
-  fitPage(): void {
+  /** Back to the whole page (gliding there when the teacher asked for it). */
+  fitPage(glide = false): void {
+    const from = this.cam;
     store.setCamera(this.fitCam());
+    if (glide) this.glideFrom(from);
+  }
+
+  // ---- short board animations (only on a button press, never while writing) -----------------------------------
+
+  private fx: { ghost: HTMLCanvasElement | null; anims: Animation[] } = { ghost: null, anims: [] };
+  /** Reduced motion asked for: no board animations. Classroom boards (lite) get only the cheap ones. */
+  private fxOff(): boolean {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches || !this.bg.animate;
+  }
+  private fxLite(): boolean {
+    return document.documentElement.classList.contains('lite');
+  }
+  /** Ends a running board animation at once (a new one starts, or the teacher is quick). */
+  private stopFx(): void {
+    for (const a of this.fx.anims) a.cancel();
+    this.fx.ghost?.remove();
+    this.fx = { ghost: null, anims: [] };
+  }
+  /** Draws what is pending now, so an animation starts from the new picture (no one-frame flash of the old one). */
+  private renderNow(): void {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.frame();
+  }
+
+  /**
+   * Changes what the board shows with a short animation: 'next' / 'prev' turn the page sideways, 'new' brings a
+   * fresh page, 'fade' melts the old picture into the new one (undo, redo). The old view is copied once into a
+   * picture that slides and fades away above the new one; only that picture and the two layers move (cheap).
+   * Classroom boards: the new page only fades in (no copy). Nothing under reduced motion.
+   */
+  turn(kind: 'next' | 'prev' | 'new' | 'fade', change: () => void): void {
+    this.stopFx();
+    if (this.fxOff() || (kind === 'fade' && this.fxLite())) return change();
+    const page = store.page.id, rev = store.doc.rev;
+    let ghost: HTMLCanvasElement | null = null;
+    if (!this.fxLite()) {
+      this.renderNow();
+      ghost = document.createElement('canvas');
+      ghost.className = 'layer fx-ghost';
+      ghost.width = this.bg.width;
+      ghost.height = this.bg.height;
+      const g = ghost.getContext('2d')!;
+      g.drawImage(this.bg, 0, 0);
+      g.drawImage(this.ink, 0, 0);
+    }
+    change();
+    if (kind === 'fade' ? store.doc.rev === rev : store.page.id === page) return;
+    this.renderNow();
+    const anims: Animation[] = [];
+    const d = Math.min(64, this.w * 0.06);
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    if (ghost) {
+      this.ink.after(ghost);
+      const out = kind === 'fade' ? 'none' : `translateX(${kind === 'prev' ? d : -d}px)`;
+      const a = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: out }], { duration: kind === 'fade' ? 200 : 280, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+      a.onfinish = () => this.stopFx();
+      anims.push(a);
+    }
+    if (kind !== 'fade') {
+      const from = this.fxLite() ? 'none' : kind === 'new' ? 'scale(0.97)' : `translateX(${kind === 'prev' ? -d : d}px)`;
+      // only the ink moves: the paper stays put under the fading copy, so the middle of the turn never looks washed out
+      for (const l of [this.ink]) anims.push(l.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: this.fxLite() ? 200 : 320, easing: ease }));
+    }
+    this.fx = { ghost, anims };
+  }
+
+  /**
+   * The view jumped (whole page, double-tap zoom): the new view is drawn once and its layers glide from where the old
+   * view was to their place (a move and a scale of the drawn picture only: cheap, also on classroom boards).
+   */
+  glideFrom(o: Camera): void {
+    this.stopFx();
+    const c = this.cam;
+    if (this.fxOff() || !this.free) return;
+    const k = o.z / c.z, tx = (c.x - o.x) * o.z, ty = (c.y - o.y) * o.z;
+    if (Math.abs(k - 1) < 1e-3 && Math.abs(tx) < 1 && Math.abs(ty) < 1) return;
+    this.renderNow();
+    const anims = [this.bg, this.ink, this.overlay].map((l) =>
+      l.animate([{ transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${k})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }),
+    );
+    this.fx = { ghost: null, anims };
   }
 
   centerOn(r: Rect): void {
@@ -913,8 +996,10 @@ export class Board {
         // Double-tap: zoom in 2× there, or back to the whole page.
         const now = performance.now(), lt = this.lastHandTap;
         if (now - lt.t < 320 && Math.hypot(p.sx - lt.x, p.sy - lt.y) < 40) {
+          const from = this.cam;
           if (this.isHome) this.zoomAt(p.sx, p.sy, 2);
           else this.fitPage();
+          this.glideFrom(from);
           this.lastHandTap = { t: 0, x: 0, y: 0 };
         } else this.lastHandTap = { t: now, x: p.sx, y: p.sy };
       }

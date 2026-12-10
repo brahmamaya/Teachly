@@ -29,7 +29,17 @@ export class PagesPanel {
     private onExpand: () => void = () => {},
     /** A page was dragged out of the panel and let go over the board at (x, y): copy its content there. */
     private onDropPage: (i: number, x: number, y: number) => void = () => {},
+    /** Shows a page change with the board's short page-turn animation. */
+    private turn: (kind: 'next' | 'prev' | 'new', change: () => void) => void = (_k, change) => change(),
   ) {}
+  /** The page just added: its picture in the list grows in once. */
+  private fresh = '';
+
+  /** The new page's picture grows into the list (drawn again once more so the class lands on it). */
+  private markFresh(): void {
+    this.fresh = store.page.id;
+    if (this.el) this.render();
+  }
 
   get open(): boolean {
     return !!this.el;
@@ -119,6 +129,8 @@ export class PagesPanel {
     // Keep the open page in view.
     // Keep the open page fully in view (with its ring): if any part is hidden, bring it to the middle.
     const on = newList.querySelector('.page-thumb.on') as HTMLElement | null;
+    if (on && this.fresh === store.page.id) on.classList.add('pg-fresh');
+    this.fresh = '';
     if (on) {
       const r = on.getBoundingClientRect(), l = newList.getBoundingClientRect();
       if (r.top < l.top + 8 || r.bottom > l.bottom - 8) on.scrollIntoView({ block: 'center' });
@@ -433,8 +445,10 @@ export class PagesPanel {
       case 'expand':
         this.close();
         return this.onExpand();
-      case 'go':
-        return store.goTo(Number(b.dataset.i));
+      case 'go': {
+        const to = Number(b.dataset.i);
+        return this.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to));
+      }
       case 'up':
         return store.movePage(i, i - 1);
       case 'down':
@@ -445,14 +459,16 @@ export class PagesPanel {
         return toast(`Page ${i + 1} copied`);
       case 'paste':
         if (!copied) return;
-        store.addPage(i, { ...copied, id: uid(), els: copied.els.map((x) => ({ ...x, id: uid() })) });
+        this.turn('new', () => store.addPage(i, { ...copied!, id: uid(), els: copied!.els.map((x) => ({ ...x, id: uid() })) }));
+        this.markFresh();
         return toast(`Pasted as page ${store.index + 1}`);
       case 'delete':
         store.deletePage(i);
         return toast('Page deleted — tap Undo to bring it back');
       case 'add':
         // right after the page that is chosen (the teacher picks where the new page goes)
-        store.addPage(i);
+        this.turn('new', () => store.addPage(i));
+        this.markFresh();
         return;
     }
   }

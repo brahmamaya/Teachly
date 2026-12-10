@@ -101,7 +101,10 @@ export class EraserTool implements Tool {
       a.ly = y;
     }
     // Redraw only what this move changed (a full page of writing stays smooth).
-    if (this.dirtyRect) this.board.markInk(this.dirtyRect);
+    if (this.dirtyRect) {
+      this.board.markInk(this.dirtyRect);
+      this.dust(p);
+    }
     this.board.invalidate('overlay');
   }
 
@@ -162,7 +165,29 @@ export class EraserTool implements Tool {
 
   /** Area of the ink layer changed by this move (redrawn alone, not the whole page). */
   private dirtyRect: Rect | null = null;
+  /** Colour of the last thing rubbed out (the dust takes it). */
+  private dustColor = '';
+  private dustAt = 0;
+  /**
+   * A little dust where ink was just rubbed out: a tiny element that drifts and fades (CSS, on the compositor). At
+   * most one every 50 ms and only when something was erased; none on classroom boards or under reduced motion.
+   */
+  private dust(p: Ptr): void {
+    const now = performance.now();
+    if (now - this.dustAt < 50 || this.lasso) return;
+    const root = document.documentElement;
+    if (root.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.dustAt = now;
+    const d = document.createElement('i');
+    d.className = 'erase-dust';
+    const a = Math.random() * Math.PI * 2;
+    d.style.cssText = `left:${p.sx}px;top:${p.sy}px;--c:${this.dustColor || '#9ca3af'};--dx:${(Math.cos(a) * 14).toFixed(1)}px;--dy:${(Math.sin(a) * 10 + 10).toFixed(1)}px`;
+    this.board.el.appendChild(d);
+    window.setTimeout(() => d.remove(), 520);
+  }
   private touch(e: El): void {
+    const c = (e as { color?: string }).color;
+    if (typeof c === 'string' && c.startsWith('#')) this.dustColor = c;
     const b = bbox(e);
     const pad = (e.type === 'path' ? e.size : 4) + 4 * this.board.px;
     const r = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
