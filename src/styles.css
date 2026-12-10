@@ -13035,3 +13035,10 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .subj-picker .spk-cls .spk-big { font-size: 24px; }
 .subj-picker .spk-cls small { font-size: 11px; }
 .subj-picker .spk-cls:active { transform: scale(0.94); }
+/* Download PDF wheels (owner, 11 Dec: "aur smooth"): a flick glides through many numbers and settles softly (no forced
+   stop at every number); each number's size, tilt and fade follow its exact distance from the middle every frame
+   (set in pdfrange.ts), so nothing jumps in steps. */
+.dl-pdf { --wh: 44px; }
+.dl-pdf .wh { scroll-snap-type: y mandatory; }
+.dl-pdf .wh-i { scroll-snap-stop: normal; transition: none; will-change: transform, opacity; font-weight: 600; transform-origin: 50% 50%; }
+.dl-pdf .wh-i[data-d='0'] { font-weight: 800; }
