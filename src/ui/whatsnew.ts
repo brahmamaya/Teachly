@@ -6,15 +6,14 @@ import { fadeOut } from './panel';
 // very first open (the welcome does that job). Edit NEWS with each update that changes what a teacher sees.
 
 export const NEWS = {
-  id: '2026-12-10',
+  id: '2026-12-11',
   items: [
-    ['undo', 'Two-finger undo', 'Tap the board twice with two fingers to undo, three fingers to redo.'],
-    ['pages', 'Pages: Outline and Search', 'In Pages, name a page (Outline) and search typed text and PDF text.'],
-    ['notebook', 'Notebook tabs', 'Your recent notebooks sit as tabs at the top: one tap to switch.'],
-    ['next', 'Page scrubber', 'Slide your finger on the page number (like 3 / 40) to run through pages.'],
-    ['pages', 'Teacher templates', 'Menu ▸ Question / Solution, Formula sheet, Weekly test, Lesson plan.'],
-    ['hide', 'Clean screen', 'Menu ▸ Clean screen hides the toolbar for the projector.'],
-    ['settings', 'Your choice', 'Tabs, finger taps and animations can be turned off in Menu ▸ Settings.'],
+    ['text', 'Zoom writing', 'Tools ▸ Zoom writing: write big in a strip, it lands small on the page.'],
+    ['star', 'My elements', 'Select a drawing ▸ Keep. Insert (+) ▸ My elements puts it on any page.'],
+    ['link', 'Page links', 'Select anything ▸ Link: a button on it opens another page.'],
+    ['prev', 'Back to page', 'After a jump, the green button above the page number takes you back.'],
+    ['palette', 'Colour picker', 'Pen ▸ rainbow ▸ dropper: take a colour from the page or a PDF.'],
+    ['notebook', 'Continue where you left off', 'Notebooks opens with your last page on top; sort by Recent or A–Z.'],
   ] as [string, string, string][],
 };
 

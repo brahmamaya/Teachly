@@ -23,6 +23,7 @@ import { isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { NotebookTabs } from './tabs';
 import { wireScrubber } from './scrubber';
+import { wireLinkChips } from './pagelinks';
 import { NEWS, showNews } from './whatsnew';
 import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
@@ -62,7 +63,7 @@ import { newNotebookFlow } from './newnotebook';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
-import { calmMotion, fadeOut, toast } from './panel';
+import { calmMotion, esc, fadeOut, toast } from './panel';
 import { showLegal } from './legal';
 import { Split } from './split';
 import { IS_PANE, splitHost } from '../pane';
@@ -155,7 +156,7 @@ const SHAPES: [ShapeKind, string, string][] = [
 // The three shapes a teacher draws most, shown beside the Shapes button while that tool is chosen (one tap, no menu).
 const QUICK_SHAPES = (['circle', 'line', 'rect'] as ShapeKind[]).map((k) => SHAPES.find((x) => x[0] === k)!);
 
-type PropSection = 'style' | 'table' | null;
+type PropSection = 'style' | 'table' | 'link' | null;
 
 /** Toolbar buttons the teacher can show or hide (Menu → Edit toolbar). Menu itself always stays. */
 /** Buttons that are off until the teacher ticks them in Edit toolbar. */
@@ -234,6 +235,8 @@ const chip = (attr: string, key: string, name: string, on: boolean, disabled = f
 declare const __BUILD__: string;
 const BUILD_TIME = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 
+/** A colour dropper (picker) icon. */
+const DROPPER = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 013 3L17.5 8 16 9.5 14.5 8 16 6.5z"/><path d="M14.5 8L6 16.5 4.5 21l4.5-1.5L17.5 11"/></svg>';
 const RECENT_KEY = 'teachly.recentColors';
 function recentColors(): string[] {
   try {
@@ -384,6 +387,7 @@ export class App {
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
+    wireLinkChips(root, this.board, (to) => to !== store.index && this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     new NotebookTabs(root, (fn) => this.board.turn('fade', fn));
     this.pasteChip();
     this.props = root.querySelector('.props') as HTMLElement;
@@ -393,7 +397,10 @@ export class App {
     this.bindKeys();
     this.bindDrop();
 
-    store.on('tool', () => this.renderToolbar());
+    store.on('tool', () => {
+      this.renderToolbar();
+      this.updatePenPreview();
+    });
     store.on('doc', () => {
       this.updatePageLabel();
       this.updateBoardTone();
@@ -401,6 +408,7 @@ export class App {
       this.updateUndo();
     });
     store.on('page', () => {
+      this.noteJump();
       this.subject.refresh();
       this.updatePageLabel();
       this.updateZoom(false);
@@ -422,7 +430,12 @@ export class App {
     this.startClock();
     // First open: a short welcome (not during automated browser tests, which set navigator.webdriver).
     if (!IS_PANE && !store.settings.welcomeDone && (!navigator.webdriver || (window as unknown as { __teachlyWelcome?: boolean }).__teachlyWelcome)) {
-      void import('./guide').then((m) => m.showWelcome(this.root, () => store.setSettings({ welcomeDone: true, newsSeen: NEWS.id })));
+      void import('./guide').then((m) =>
+        m.showWelcome(this.root, () => {
+          store.setSettings({ welcomeDone: true, newsSeen: NEWS.id });
+          void import('./sample').then((x) => x.addSampleNotebook());
+        }),
+      );
     } else if (!IS_PANE && store.settings.welcomeDone && store.settings.newsSeen !== NEWS.id && (!navigator.webdriver || (window as unknown as { __teachlyNews?: boolean }).__teachlyNews)) {
       // after an update: once, what changed and where it is
       window.setTimeout(() => showNews(this.root, () => store.setSettings({ newsSeen: NEWS.id })), 900);
@@ -1198,6 +1211,12 @@ export class App {
   /** When the menu opened: the click a phone sends right after the finger lifts must not press what now lies under it. */
   private popOpenedAt = 0;
 
+  /** Zoom writing (made when first used). */
+  private zoomWrite: import('./zoomwrite').ZoomWrite | null = null;
+
+  /** The button the open popover belongs to (to place it again when its content arrives later). */
+  private popAnchor: HTMLElement | null = null;
+
   private togglePopover(kind: string, anchor: HTMLElement): void {
     if (this.popFor === kind) return this.closePopover();
     this.popOpenedAt = performance.now();
@@ -1220,6 +1239,8 @@ export class App {
       pop.classList.add('pt-open');
       setTimeout(() => pop.classList.remove('pt-open'), 900);
     }
+    this.popAnchor = anchor;
+    this.hideBack(true);
     this.fillPopover();
     pop.querySelectorAll('.pm-list').forEach((l) => l.setAttribute('role', 'menu'));
     nameControls(pop);
@@ -1421,10 +1442,26 @@ export class App {
             ${this.menuItem('pptx', 'slides', 'PowerPoint')}
             ${this.menuItem('table', 'table', 'Table')}
             ${this.menuItem('graph', 'graph', 'Graph y = f(x)')}
+            ${this.menuItem('elements', 'star', 'My elements')}
             ${this.menuItem('page', 'pages', 'New page')}
             ${hasClipboard() ? this.menuItem('paste', 'paste', 'Paste copied items') : ''}
           </div>`;
         break;
+      case 'elements': {
+        // My elements: the drawings the teacher kept (Select ▸ Keep), tap one to put it on this page
+        pop.className = 'popover pop-list pop-elements';
+        pop.innerHTML = `<div class="pm-title">My elements</div><div class="el-grid" aria-live="polite"></div>`;
+        void import('./elements').then(async ({ listElements }) => {
+          const list = await listElements();
+          const grid = pop.querySelector('.el-grid');
+          if (!grid || this.popFor !== 'elements') return;
+          grid.innerHTML = list.length
+            ? list.map((x) => `<div class="el-item"><button class="el-put" data-elput="${x.id}" aria-label="Put ${esc(x.name)} on this page"><img src="${x.thumb}" alt=""><span>${esc(x.name)}</span></button><button class="el-del" data-eldel="${x.id}" aria-label="Remove ${esc(x.name)} from My elements">${icon('close', 14)}</button></div>`).join('')
+            : `<p class="el-empty">Nothing kept yet. Draw something (a circuit, a diagram), select it and tap <b>Keep</b>: it waits here for any page of any notebook.</p>`;
+          if (this.popAnchor) this.positionPopover(this.popAnchor);
+        });
+        break;
+      }
       case 'table':
         // Word-style picker: slide over the grid to choose rows × columns.
         pop.innerHTML = `<div class="pop-title">Table <span data-tsize>3 × 3</span></div>
@@ -1455,6 +1492,7 @@ export class App {
           ${this.menuItem('spotlight', 'spotlight', 'Spotlight')}
           ${this.menuItem('curtain', 'curtain', 'Screen cover')}
           ${this.menuItem('magnifier', 'magnifier', 'Magnifier')}
+          ${this.menuItem('zoomwrite', 'text', 'Zoom writing', !!this.zoomWrite?.isOpen)}
           ${this.menuItem('graph', 'graph', 'Graph y = f(x)')}
           ${this.menuItem('calc', 'calc', 'Calculator')}
           ${this.menuItem('picker', 'dice', 'Random picker')}
@@ -1738,7 +1776,35 @@ export class App {
   }
 
   /** Marks the quick size that matches the size now in use (none when the slider sits between them). */
+  /** The sample line's look for the pen as it is now (colour, size, kind). */
+  private previewLook(): Record<string, string> {
+    const t = store.tool, hl = t.penStyle === 'highlighter';
+    return {
+      stroke: hl ? t.hlColor : t.color,
+      'stroke-width': String(Math.max(1, Math.min(24, (hl ? t.hlSize : t.size) * 0.8))),
+      'stroke-opacity': String(hl ? 0.45 : t.penStyle === 'marker' ? 0.8 : 1),
+      'stroke-linecap': hl ? 'butt' : 'round',
+      'stroke-dasharray': t.penStyle === 'pencil' ? '0.6 1.4' : 'none',
+    };
+  }
+
+  /** A sample line in the pen's colour, size and kind, on the page's own colour: how the pen will write. */
+  private penPreview(): string {
+    const look = Object.entries(this.previewLook()).map(([k, v]) => `${k}="${v}"`).join(' ');
+    return `<svg class="pt-prev" viewBox="0 0 220 40" aria-hidden="true"><rect width="220" height="40" rx="10" fill="${store.page.bg}"/><path d="M14 28 C44 6 70 6 96 20 S150 36 206 12" fill="none" ${look}/></svg>`;
+  }
+
+  /** Show the pen as it is now in the sample line (live while the size slider moves or a colour is picked). */
+  private updatePenPreview(): void {
+    const svg = this.popover?.querySelector('.pt-prev');
+    if (!svg) return;
+    svg.querySelector('rect')!.setAttribute('fill', store.page.bg);
+    const path = svg.querySelector('path')!;
+    for (const [k, v] of Object.entries(this.previewLook())) path.setAttribute(k, v);
+  }
+
   private markSizes(v: number): void {
+    this.updatePenPreview();
     const p = this.sizePresets();
     this.popover?.querySelectorAll<HTMLElement>('.pt-sz').forEach((b, i) => b.classList.toggle('on', Math.abs(p[i] - v) < 0.05));
   }
@@ -1802,9 +1868,10 @@ export class App {
     return `${this.penWheel ? `<div class="pt-wheelbox${this.wheelCalm ? ' calm' : ''}">
               <div class="pt-chosen" aria-live="polite"><i style="--c:${color}"></i><b>${color.toUpperCase()}</b><span>Chosen</span></div>
               ${colorWheelSvg(color)}
-              <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}</div>
+              <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-drop" data-dropper title="Pick a colour from the page" aria-label="Pick a colour from the page">${DROPPER}</button></div>
               <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
             <div class="pt-cpanel">
+              ${this.penPreview()}
               <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
               <div class="pt-sizes" role="group" aria-label="Quick sizes">${this.sizePresets().map((s, i) => `<button class="pt-sz${Math.abs(s - size) < 0.05 ? ' on' : ''}" data-psz="${i}" aria-label="Size ${s}" title="Tap for this size · hold to keep the size you have now"><i style="--d:${sizeDot(s, hl ? 60 : 40)}px"></i></button>`).join('')}</div>
               <div class="pt-opts n3-size">
@@ -2020,6 +2087,26 @@ export class App {
     const d = b.dataset;
     const t = store.tool;
     if (d.wheel !== undefined) return void this.togglePenWheel();
+    if (d.elput || d.eldel) {
+      void import('./elements').then(async (m) => {
+        const list = await m.listElements();
+        const x = list.find((e) => e.id === (d.elput ?? d.eldel));
+        if (!x) return;
+        if (d.elput) {
+          this.closePopover();
+          m.placeElement(x, this.board);
+        } else {
+          await m.removeElement(x.id);
+          toast(`${x.name} removed from My elements`);
+          this.fillPopover();
+        }
+      });
+      return;
+    }
+    if (d.dropper !== undefined) {
+      this.closePopover();
+      return this.startDropper();
+    }
     if (d.penmore !== undefined) {
       this.togglePenMore();
       return;
@@ -2276,6 +2363,8 @@ export class App {
         return;
       case 'table':
         return this.togglePopover('table', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
+      case 'elements':
+        return this.togglePopover('elements', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
       case 'ruler':
       case 'protractor':
         b.instruments.toggle(act);
@@ -2294,6 +2383,10 @@ export class App {
         return toggleCurtain(this.root.querySelector('#board') as HTMLElement);
       case 'magnifier':
         return toggleMagnifier(this.root, b);
+      case 'zoomwrite':
+        this.closePopover();
+        void import('./zoomwrite').then(({ ZoomWrite }) => (this.zoomWrite ??= new ZoomWrite(this.root, b)).toggle());
+        return;
       case 'graph':
         return openGraph(this.root, b);
       case 'calc':
@@ -2523,6 +2616,11 @@ export class App {
       if (fillable) panel += part('Fill', this.swatches(FILLS, fill, 'pfill', `<button class="swatch none ${!fill ? 'on' : ''}" data-pfill="none" aria-label="No fill"></button>`));
     }
     if (sec === 'table' && table) panel = this.tableStylePanel(table);
+    if (sec === 'link' && els.length === 1) {
+      // Link to a page: tap a page number (this page is greyed); "No link" takes it off.
+      const cur = els[0].link;
+      panel = `<div class="pv-part"><div class="pv-title">Link to page</div><div class="mp-grid pl-grid">${store.doc.pages.map((p, i) => `<button data-plink="${p.id}" class="${cur === p.id ? 'on' : ''}" ${i === store.index ? 'disabled' : ''} aria-label="Link to page ${i + 1}">${i + 1}</button>`).join('')}</div>${cur ? '<button class="pl-none" data-plink="none">No link</button>' : ''}</div>`;
+    }
 
     // A slim vertical bar of icons beside the selection; its options open
     // to the side.
@@ -2540,6 +2638,8 @@ export class App {
         ${!pinned && this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${!pinned && els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
         ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
+        ${els.length === 1 && store.doc.pages.length > 1 ? `<button class="pv-btn has-cap ${sec === 'link' ? 'on' : ''}" data-sec="link" title="Link to a page" aria-label="Link to a page">${icon('link', 22)}<span class="pv-cap">Link</span></button>` : ''}
+        ${capt('data-pact="keep"', 'star', 'Keep', 'Keep in My elements: put it on any page of any notebook later (Insert ▸ My elements)')}
         ${capt('data-pact="copy"', 'copyTo', 'Copy', 'Copy: then paste it on any page')}
         ${capt('data-pact="dup"', 'clone', 'Clone', 'Clone: the same thing again, right beside it')}
         ${capt('data-pact="forward"', 'layerUp', 'Front', 'Bring forward: one step in front of what is over it')}
@@ -2606,6 +2706,12 @@ export class App {
       const c = d.pcolor;
       store.mapEls(store.selection, (el) => (el.type === 'path' || el.type === 'text' || el.type === 'table' || el.type === 'tape' ? ({ ...el, color: c } as El) : el));
       if (store.selectedEls().some((x) => x.type === 'path' && x.style === 'shape')) store.setTool({ shapeColor: c });
+    } else if (d.plink) {
+      const to = d.plink === 'none' ? undefined : d.plink;
+      store.mapEls(store.selection, (el) => ({ ...el, link: to }) as El);
+      this.propSection = null;
+      this.renderProps();
+      toast(to ? `Linked to page ${store.doc.pages.findIndex((p) => p.id === to) + 1}: tap its button to go there` : 'Link removed');
     } else if (d.pw) this.setWidth(Number(d.pw) * inkScale(), true);
     else if (d.pfill) {
       const f = d.pfill === 'none' ? null : d.pfill;
@@ -2649,6 +2755,13 @@ export class App {
       const ids = new Set(store.selection);
       store.mapEls(ids, (e) => ({ ...e, group: undefined }) as El);
       store.clearSelection();
+    } else if (d.pact === 'keep') {
+      const els = store.selectedEls();
+      void import('./library').then(({ askName }) => askName(this.root, 'Keep in My elements', '', 'Name, e.g. Circuit')).then(async (name) => {
+        if (!name) return;
+        await (await import('./elements')).keepElements(els, name);
+        toast(`${name} kept. Insert ▸ My elements puts it on any page.`, 3500);
+      });
     } else if (d.pact === 'copy') {
       const n = copySelection();
       toast(`${n} copied. Go to any page and tap the Paste button.`, 3500);
@@ -2987,6 +3100,111 @@ export class App {
    * Writing still works with the tool that was chosen. A small dot in the toolbar's corner (or Esc) brings it all back.
    * The board keeps its size, so nothing on the page moves.
    */
+  /**
+   * Colour picker: the next touch on the board takes the colour under it (ink, PDF page or the page) for the pen in use
+   * (or the highlighter), instead of writing. A ring follows the finger with the colour under it.
+   */
+  private startDropper(): void {
+    const host = this.board.el;
+    const ring = document.createElement('div');
+    ring.className = 'drop-ring';
+    ring.hidden = true;
+    document.body.appendChild(ring);
+    toast('Tap the page to take a colour from it');
+    const at = (e: PointerEvent): [string, number, number] => {
+      const r = host.getBoundingClientRect();
+      return [this.board.colorAt(e.clientX - r.left, e.clientY - r.top), e.clientX, e.clientY];
+    };
+    const show = (e: PointerEvent) => {
+      const [c, x, y] = at(e);
+      ring.hidden = false;
+      ring.style.left = `${x}px`;
+      ring.style.top = `${y}px`;
+      ring.style.setProperty('--c', c);
+    };
+    const stop = (e: Event) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const end = () => {
+      for (const [k, f] of handlers) window.removeEventListener(k, f as EventListener, true);
+      fadeOut(ring, 150);
+    };
+    const handlers: [string, (e: PointerEvent) => void][] = [
+      ['pointerdown', (e) => {
+        if (!host.contains(e.target as Node)) return end();
+        stop(e);
+        show(e);
+      }],
+      ['pointermove', (e) => {
+        if (!ring.hidden && e.buttons) {
+          stop(e);
+          show(e);
+        }
+      }],
+      ['pointerup', (e) => {
+        if (ring.hidden) return;
+        stop(e);
+        const [c] = at(e);
+        addRecentColor(c);
+        store.setTool(store.tool.penStyle === 'highlighter' ? { hlColor: c } : { color: c, ...(store.tool.tool === 'pen' ? {} : { tool: 'pen' }) });
+        toast(`Colour ${c.toUpperCase()} taken`);
+        end();
+      }],
+    ];
+    for (const [k, f] of handlers) window.addEventListener(k, f as EventListener, true);
+  }
+
+  /** Where the last page change started (same notebook only), for the "back" pill. */
+  private jumpFrom: { doc: string; id: string; i: number; n: number } | null = null;
+  private backPill: HTMLElement | null = null;
+  private backT = 0;
+
+  /**
+   * After a jump of more than one page (Outline, Search, the scrubber, a page link), a small pill above the page
+   * number offers the way back ("‹ Page 3"). Tapping it jumps back, and the pill then offers the page you came from:
+   * two pages (a question and its solution) are one tap apart. It fades after a while.
+   */
+  private noteJump(): void {
+    const doc = store.doc.id ?? '', n = store.doc.pages.length, i = store.index;
+    const from = this.jumpFrom;
+    this.jumpFrom = { doc, id: store.page.id, i, n };
+    if (this.backPill && this.backPill.dataset.id === store.page.id) this.hideBack();
+    if (!from || from.doc !== doc || from.n !== n || Math.abs(from.i - i) < 2 || IS_PANE) return;
+    const idx = store.doc.pages.findIndex((p) => p.id === from.id);
+    if (idx < 0) return;
+    this.hideBack(true);
+    const label = this.root.querySelector('.page-label') as HTMLElement | null;
+    const r = label?.getBoundingClientRect();
+    if (!r || !r.width) return;
+    const top = tbEdge() === 'top';
+    const b = document.createElement('button');
+    b.className = 'back-pill';
+    b.dataset.id = from.id;
+    b.innerHTML = `${icon(idx < i ? 'prev' : 'next', 16)}<span>Page ${idx + 1}</span>`;
+    b.setAttribute('aria-label', `Back to page ${idx + 1}`);
+    b.style.left = `${r.left + r.width / 2}px`;
+    b.style.top = top ? `${r.bottom + 14}px` : `${r.top - 52}px`;
+    b.addEventListener('click', () => {
+      const to = store.doc.pages.findIndex((p) => p.id === from.id);
+      this.hideBack(true);
+      if (to >= 0 && to !== store.index) this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to));
+    });
+    this.root.appendChild(b);
+    this.backPill = b;
+    clearTimeout(this.backT);
+    this.backT = window.setTimeout(() => this.hideBack(), 12000);
+  }
+
+  private hideBack(now = false): void {
+    const b = this.backPill;
+    if (!b) return;
+    this.backPill = null;
+    clearTimeout(this.backT);
+    if (now) b.remove();
+    else fadeOut(b, 200);
+  }
+
   private cleanScreen(on: boolean): void {
     if (on === this.root.classList.contains('clean')) return;
     this.root.classList.toggle('clean', on);

@@ -7572,7 +7572,7 @@ button,
   z-index: 60;
   left: 50%;
   bottom: calc(66px * var(--ui, 1) + 14px);
-  translate: -50% 0;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -7964,7 +7964,7 @@ button,
   z-index: 70;
   left: 50%;
   top: calc(14px + env(safe-area-inset-top, 0px));
-  translate: -50% 0;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -8272,7 +8272,7 @@ button,
   z-index: 62;
   left: 50%;
   bottom: calc(80px * var(--ui, 1));
-  translate: -50% 0;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -9568,7 +9568,7 @@ button,
   position: fixed;
   left: 50%;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  translate: -50% 0;
+  transform: translateX(-50%);
   display: flex;
   gap: 10px;
   padding: 8px;
@@ -11138,7 +11138,7 @@ button,
   position: fixed;
   left: 50%;
   top: 76px; /* near the top: the board stays free to write on while it measures */
-  translate: -50% 0;
+  transform: translateX(-50%);
   z-index: 7000;
   display: flex;
   flex-direction: column;
@@ -12684,3 +12684,120 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .mt-temp:active i { transform: scale(0.92); }
 .mt-temp.on { opacity: 1; background: rgba(127, 127, 127, 0.12); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .mt-temp.on i { background: var(--c); color: #0b1220; }
+
+/* "Back to page N" pill: above the page number after a jump */
+#app .back-pill {
+  position: fixed;
+  z-index: 60;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 19px;
+  background: #0d9488;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  animation: soft-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 0.2s ease, scale 0.12s ease;
+  cursor: pointer;
+}
+#app .back-pill:active { scale: 0.94; }
+#app .back-pill.leaving { opacity: 0; }
+#app.clean .back-pill { display: none; }
+@media (prefers-reduced-motion: reduce) { #app .back-pill { animation: none; } }
+
+/* Colour picker: button beside the extra colours, and the ring that shows the colour under the finger */
+.pop-tray .pt-drop { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; transition: transform 0.12s ease; }
+.pop-tray .pt-drop:active { transform: scale(0.88); }
+.drop-ring { position: fixed; z-index: 9999; width: 64px; height: 64px; margin: -96px 0 0 -32px; border-radius: 50%; background: var(--c, #888); border: 4px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 8px 22px rgba(0, 0, 0, 0.35); pointer-events: none; animation: box-in 0.14s ease-out; transition: opacity 0.15s ease; }
+.drop-ring.leaving { opacity: 0; }
+
+/* Pen tray: a sample line showing how the pen writes now */
+.pop-tray .pt-prev { display: block; width: 100%; height: 40px; margin-bottom: 8px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.pop-tray .pt-prev path { transition: stroke 0.15s ease, stroke-width 0.08s linear; }
+
+/* Library: "Continue where you left off" card and the order button */
+.library .lib-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(560px, 100%);
+  margin: 4px 0 8px;
+  padding: 12px 16px 12px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #0d9488, #2563eb);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  box-shadow: 0 10px 26px rgba(13, 148, 136, 0.28);
+  cursor: pointer;
+  animation: soft-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: scale 0.12s ease;
+}
+.library .lib-hero:active { scale: 0.98; }
+.library .lh-cover { flex: none; width: 96px; height: 64px; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, 0.2); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.library .lh-cover[data-o='p'] { width: 54px; height: 72px; }
+.library .lh-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.library .lh-cover.has-cv > * { width: 100%; height: 100%; }
+.library .lh-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.library .lh-text small { font-size: 12px; opacity: 0.85; letter-spacing: 0.02em; }
+.library .lh-text b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library .lh-text span { font-size: 13px; opacity: 0.9; }
+.library .lh-go { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); }
+.library .lib-sort { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: rgba(127, 127, 127, 0.14); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: scale 0.12s ease; white-space: nowrap; }
+.library .lib-sort:active { scale: 0.94; }
+@media (max-width: 600px) { .library .lib-sort span { display: none; } .library .lib-sort { padding: 0 9px; } }
+@media (prefers-reduced-motion: reduce) { .library .lib-hero { animation: none; } }
+
+/* Page links: a small "→ Page n" button on the top-right corner of a linked item */
+#app .link-chips { position: fixed; inset: 0; pointer-events: none; z-index: 25; }
+#app .link-chip { position: fixed; transform: translate(-60%, -60%); pointer-events: auto; display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 10px 0 6px; border: 0; border-radius: 15px; background: #2563eb; color: #fff; font: inherit; font-size: 13px; font-weight: 700; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); cursor: pointer; animation: fade-in 0.2s ease-out; transition: scale 0.12s ease; }
+#app .link-chip:active { scale: 0.92; }
+.props-panel .pl-grid { max-height: 220px; overflow: auto; }
+.props-panel .pl-grid button.on { background: #2563eb; color: #fff; }
+.props-panel .pl-none { margin-top: 8px; width: 100%; height: 36px; border: 0; border-radius: 10px; background: rgba(127, 127, 127, 0.16); color: inherit; font: inherit; cursor: pointer; }
+
+/* My elements: kept drawings, as small pictures with their names */
+.pop-elements { width: min(360px, calc(100vw - 32px)); }
+.pop-elements .el-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; max-height: 360px; overflow: auto; padding: 4px; }
+.pop-elements .el-item { position: relative; }
+.pop-elements .el-put { display: grid; gap: 4px; width: 100%; padding: 6px; border: 0; border-radius: 12px; background: rgba(127, 127, 127, 0.12); color: inherit; font: inherit; font-size: 12px; cursor: pointer; animation: box-in 0.2s ease-out both; transition: scale 0.12s ease; }
+.pop-elements .el-put:active { scale: 0.95; }
+.pop-elements .el-put img { width: 100%; height: 70px; object-fit: contain; border-radius: 8px; }
+.pop-elements .el-put span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop-elements .el-del { position: absolute; top: -4px; right: -4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: #334155; color: #fff; cursor: pointer; }
+.pop-elements .el-empty { margin: 4px 6px 8px; font-size: 13px; line-height: 1.45; opacity: 0.8; grid-column: 1 / -1; }
+
+/* Zoom writing: the strip at the bottom and the frame on the page */
+#app .zw-strip {
+  position: fixed;
+  z-index: 55;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  height: min(32vh, 240px);
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(24, 24, 27, 0.94);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(45, 212, 191, 0.45);
+  animation: soft-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 0.18s ease;
+}
+#app .zw-strip.leaving { opacity: 0; }
+#app .zw-canvas { flex: 1; min-width: 0; height: 100%; border-radius: 12px; cursor: crosshair; }
+#app .zw-side { display: grid; grid-template-columns: repeat(2, 40px); grid-auto-rows: 1fr; gap: 6px; }
+#app .zw-side button { border: 0; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); color: #fff; font: 700 18px system-ui, sans-serif; cursor: pointer; transition: scale 0.12s ease, background-color 0.15s ease; }
+#app .zw-side button:active { scale: 0.9; }
+#app .zw-side [data-zw='close'] { background: rgba(244, 63, 94, 0.25); }
+#app .zw-frame { position: fixed; z-index: 24; pointer-events: none; border: 2px solid #2dd4bf; border-radius: 6px; background: rgba(45, 212, 191, 0.08); transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease, opacity 0.18s ease; }
+#app .zw-frame.leaving { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #app .zw-strip { animation: none; } #app .zw-frame { transition: none; } }
+@media (max-width: 600px) { #app .zw-side { grid-template-columns: 36px; } #app .zw-side [data-zw='in'], #app .zw-side [data-zw='out'] { display: none; } }

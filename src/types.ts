@@ -9,6 +9,8 @@ export type PathStyle = PenKind | 'shape';
 export interface PathEl {
   id: string;
   type: 'path';
+  /** A link to another page of the notebook (its page id): a small "→ Page n" button sits on it. */
+  link?: string;
   /** Flat list of x, y, pressure triples in world coordinates. */
   pts: number[];
   style: PathStyle;
@@ -54,6 +56,8 @@ export interface PathEl {
 
 export interface BoxBase {
   id: string;
+  /** A link to another page of the notebook (its page id): a small "→ Page n" button sits on it. */
+  link?: string;
   x: number;
   y: number;
   w: number;
