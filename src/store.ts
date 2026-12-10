@@ -29,6 +29,8 @@ export interface Settings {
   penSlots?: string[];
   /** The three pens shown in the pen bar, chosen by the teacher (starred); the other pens open with the arrow. */
   favPens?: string[];
+  /** The three quick sizes in the pen tray (tap: that size; hold: keep the current size there), pens and highlighter apart. */
+  sizePresets?: { pen?: number[]; hl?: number[] };
   /** Draw the line a little ahead of the pen using the browser's predicted points (less trailing on slow boards). Off unless chosen. */
   inkPredict?: boolean;
   /** Android app: Android draws the line being written ahead of the page (src/io/fastink.ts). On unless switched off. */
