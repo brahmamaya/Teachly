@@ -235,6 +235,7 @@ export async function importPdf(board: Board, file?: File, onProgress?: (done: n
       onProgress?.(nums[nums.length - 1], n);
       await new Promise((r) => setTimeout(r, 0));
     }
+    void import('./pdfpages').then((m) => m.warmSmalls(source, Math.min(n, 40)));
     return addPdfPages(board, pages, at);
   }
   // No space to keep the file: every page becomes a picture now (as before).

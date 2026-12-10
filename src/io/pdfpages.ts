@@ -108,6 +108,15 @@ async function draw(key: string, page: number): Promise<Blob> {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await p.render({ canvasContext: ctx, viewport: vp, canvas } as Parameters<typeof p.render>[0]).promise;
+    // the page's small picture (Pages panel, quick preview) comes free from the big one: no second drawing of the file
+    const src = pageSrc(key, page);
+    if (!smalls.has(src)) {
+      const c = document.createElement('canvas');
+      c.width = SMALL;
+      c.height = Math.round((SMALL * canvas.height) / canvas.width);
+      c.getContext('2d')!.drawImage(canvas, 0, 0, c.width, c.height);
+      keepSmall(src, c);
+    }
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.92));
     canvas.width = canvas.height = 1;
     if (!blob) throw new Error('could not draw the page');
@@ -169,10 +178,42 @@ async function prepare(src: string): Promise<void> {
 }
 
 const smalls = new Map<string, string>();
+/** Width of a page's small picture. */
+const SMALL = 480;
+const thumbKey = (src: string) => {
+  const at = parse(src)!;
+  return `pimg:${at.key}:t${at.page}`;
+};
 
-/** A small picture of a book page (for the page grid): drawn directly at thumbnail size, quick even for scanned books. */
-export async function smallPageURL(src: string, width = 360): Promise<string | null> {
+/** Remember a small picture (memory now, the device for next time: reopening a book shows its pages at once). */
+function keepSmall(src: string, c: HTMLCanvasElement): string {
+  const url = c.toDataURL('image/jpeg', 0.8);
+  smalls.set(src, url);
+  if (smalls.size > 400) smalls.delete(smalls.keys().next().value as string);
+  c.toBlob((b) => b && void putPagePicture(thumbKey(src), b).catch(() => {}), 'image/jpeg', 0.8);
+  return url;
+}
+
+/** A small picture already made (memory or device), without drawing anything; null if there is none yet. */
+async function keptSmall(src: string): Promise<string | null> {
   const kept = smalls.get(src);
+  if (kept) return kept;
+  if (!parse(src)) return null;
+  const b = await getPagePicture(thumbKey(src));
+  if (!b) return null;
+  const url = await new Promise<string | null>((ok) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => ok(null);
+    r.readAsDataURL(b);
+  });
+  if (url) smalls.set(src, url);
+  return url;
+}
+
+/** A small picture of a book page (for the page grid): kept, or drawn directly at small size (quick even for scans). */
+export async function smallPageURL(src: string): Promise<string | null> {
+  const kept = await keptSmall(src);
   if (kept) return kept;
   const at = parse(src);
   if (!at) return null;
@@ -181,7 +222,7 @@ export async function smallPageURL(src: string, width = 360): Promise<string | n
     const p = await doc.getPage(at.page + 1);
     try {
       const base = p.getViewport({ scale: 1 });
-      const vp = p.getViewport({ scale: width / base.width });
+      const vp = p.getViewport({ scale: SMALL / base.width });
       const c = document.createElement('canvas');
       c.width = Math.round(vp.width);
       c.height = Math.round(vp.height);
@@ -189,10 +230,8 @@ export async function smallPageURL(src: string, width = 360): Promise<string | n
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, c.width, c.height);
       await p.render({ canvasContext: ctx, viewport: vp, canvas: c } as Parameters<typeof p.render>[0]).promise;
-      const url = c.toDataURL('image/jpeg', 0.8);
+      const url = smalls.get(src) ?? keepSmall(src, c);
       c.width = c.height = 1;
-      smalls.set(src, url);
-      if (smalls.size > 400) smalls.delete(smalls.keys().next().value as string);
       return url;
     } finally {
       p.cleanup();
@@ -202,8 +241,22 @@ export async function smallPageURL(src: string, width = 360): Promise<string | n
   }
 }
 
+/**
+ * Just after a book is opened: make the small pictures of its first pages while the teacher is not writing, so the
+ * Pages panel shows them at once and every page has a quick preview.
+ */
+export async function warmSmalls(key: string, count: number): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    while (inputIdleFor() < 1200) await new Promise((ok) => setTimeout(ok, 300));
+    await smallPageURL(pageSrc(key, i));
+    await new Promise((ok) => setTimeout(ok, 30));
+  }
+}
+
 /** For the board: a picture address for a PDF page, or null. */
-export async function pageURL(src: string): Promise<string | null> {
+export async function pageURL(src: string, early?: (url: string) => void): Promise<string | null> {
+  // Not drawn yet: show the small picture first (blurred for a moment, never a blank page), the sharp one follows.
+  if (early) void smallPageURL(src).then((u) => u && early(u));
   const b = await pagePicture(src);
   return b ? URL.createObjectURL(b) : null;
 }
