@@ -1,5 +1,5 @@
-// Maths pieces: Menu ▸ Physics & Maths shapes lists the Maths classes too; every Maths chapter opens and every
-// piece goes onto the board without errors.
+// Subject shapes for Classes 8 to 12 (Physics, Chemistry, Maths): the list shows all fifteen classes; every piece of
+// every chapter draws on both board colours; and in one class of each subject every piece goes onto the board.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
 (async () => {
@@ -25,16 +25,36 @@ const { check, finish } = require('./lib.cjs');
   };
   await openList();
   const classes = await page.$$eval('.spk-item[data-c]', (a) => a.map((x) => x.dataset.c));
-  check('the list has Physics 11, 12 and Maths 9–10, 11–12', ['11', '12', '9-10', '11-12'].every((c) => classes.includes(c)), classes.join());
+  const want = ['8', '9', '10', '11', '12', ...['chem', 'math'].flatMap((s) => ['8', '9', '10', '11', '12'].map((n) => `${s}-${n}`))];
+  check('the list has Physics, Chemistry and Maths, Classes 8 to 12', want.every((c) => classes.includes(c)) && classes.length === 15, classes.join());
+  const drawn = await page.evaluate(async () => {
+    const { SUBJECTS } = await import('/src/subjects/catalog.ts');
+    let n = 0, chapters = 0;
+    const bad = [];
+    for (const s of SUBJECTS) for (const c of s.classes) for (const ch of c.chapters) {
+      if (!ch.comps?.length) bad.push(`${ch.id}: no pieces`);
+      chapters++;
+      for (const comp of ch.comps ?? []) for (const ink of ['#ffffff', '#0f172a']) {
+        try {
+          const els = comp.make(ink);
+          if (!els.length) bad.push(`${ch.id}/${comp.id}: empty`);
+          for (const e of els) if ((e.type === 'path' && e.pts.some((v) => !Number.isFinite(v))) || (e.type === 'text' && ![e.x, e.y, e.w, e.h].every(Number.isFinite))) bad.push(`${ch.id}/${comp.id}: not a number`);
+          n++;
+        } catch (err) { bad.push(`${ch.id}/${comp.id}: ${err.message}`); }
+      }
+    }
+    return { n, chapters, bad };
+  });
+  check('every chapter of every class has pieces, and every piece draws on dark and light boards', drawn.bad.length === 0 && drawn.chapters >= 70 && drawn.n >= 600, `${drawn.n / 2} pieces in ${drawn.chapters} chapters ${drawn.bad.slice(0, 5).join(' | ')}`);
   await shot('list');
   let total = 0, tilesSeen = 0;
-  for (const cls of ['9-10', '11-12']) {
+  for (const cls of ['math-10', 'chem-11', '10']) {
     await openList();
     await page.click(`.spk-item[data-c="${cls}"]`);
     await page.waitForTimeout(200);
     const chs = await page.$$eval('.spk-item[data-ch]', (a) => a.map((x) => x.dataset.ch));
-    check(`Maths ${cls}: chapters are ready`, chs.length >= 5, chs.join());
-    if (cls === '9-10') await shot('chapters');
+    check(`${cls}: chapters are ready`, chs.length >= 4, chs.join());
+    if (cls === 'chem-11') await shot('chapters');
     for (const ch of chs) {
       await openList();
       if (await page.$(`.spk-item[data-c="${cls}"]`)) {
@@ -47,7 +67,7 @@ const { check, finish } = require('./lib.cjs');
       await page.waitForTimeout(400);
       const count = (await page.$$('.subj-panel .sp-tile')).length;
       tilesSeen += count;
-      if (['math-10-2', 'math-10-4', 'math-10-5', 'math-12-1', 'math-12-3'].includes(ch)) await shot(`sheet-${ch}`);
+      if (['math-c10-3', 'chem-11-4', 'phy-10-3'].includes(ch)) await shot(`sheet-${ch}`);
       for (let i = 0; i < count; i++) {
         if (!(await page.$('.subj-panel:not(.leaving)'))) {
           await page.waitForTimeout(250);
@@ -66,7 +86,7 @@ const { check, finish } = require('./lib.cjs');
       await page.waitForTimeout(200);
     }
   }
-  check('every maths piece goes onto the board', total === tilesSeen && total >= 50, `${total}/${tilesSeen}`);
+  check('every piece of these classes goes onto the board', total === tilesSeen && total >= 100, `${total}/${tilesSeen}`);
   check('no page errors', errs.length === 0, errs.join(' | '));
   await b.close();
   finish();

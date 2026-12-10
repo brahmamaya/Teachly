@@ -1636,7 +1636,7 @@ export class App {
             ${tile('share-app', 'share', 'Share')}
             ${isInstalled() ? tile('tbedit', 'settings', 'Toolbar') : tile('install', 'download', 'Install')}
           </div>
-          <button class="mt-wide ${store.settings.subject ? 'on' : ''}" data-act="subject" aria-pressed="${!!store.settings.subject}">${icon('atom', 18)} Physics &amp; Maths shapes</button>
+          <button class="mt-wide ${store.settings.subject ? 'on' : ''}" data-act="subject" aria-pressed="${!!store.settings.subject}">${icon('atom', 18)} Subject shapes</button>
           ${isInstalled() ? '' : `<button class="mt-wide" data-act="tbedit">${icon('settings', 18)} Edit toolbar</button>`}
           <details class="mt-settings" data-resize>
             <summary>${icon('settings', 18)} Settings</summary>

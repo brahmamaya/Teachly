@@ -13029,3 +13029,9 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .dl-pdf > .dl-go { animation-delay: 0.16s; }
 .lite .dl-pdf > *, .lite .dl-stack .dl-card { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .dl-pdf > *, .dl-stack .dl-card { animation: none !important; } }
+/* Subject shapes: three subjects, Classes 8 to 12 each in one row */
+.spk-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.subj-picker .spk-cls { align-items: center; padding: 12px 4px 10px; border-radius: 14px; }
+.subj-picker .spk-cls .spk-big { font-size: 24px; }
+.subj-picker .spk-cls small { font-size: 11px; }
+.subj-picker .spk-cls:active { transform: scale(0.94); }

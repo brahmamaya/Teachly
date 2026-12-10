@@ -13,10 +13,10 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   check('no subject button on the toolbar at first (optional)', !(await page.$('.tb-subject')) && !(await page.$('.subj-dock')));
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
-  check('the menu button is "Physics & Maths shapes", white (off) at first', (await page.$eval('[data-act=subject]', (e) => [e.textContent.trim(), e.classList.contains('on'), getComputedStyle(e).backgroundColor].join('|'))) === 'Physics & Maths shapes|false|rgb(255, 255, 255)');
+  check('the menu button is "Subject shapes", white (off) at first', (await page.$eval('[data-act=subject]', (e) => [e.textContent.trim(), e.classList.contains('on'), getComputedStyle(e).backgroundColor].join('|'))) === 'Subject shapes|false|rgb(255, 255, 255)');
   await page.click('[data-act=subject]');
   await page.waitForTimeout(400);
-  check('tapping it opens the classes of Physics straight away (no subject step, no "No subject")', !!(await page.$('.spk-item[data-c="11"]')) && !!(await page.$('.spk-item[data-c="12"]')) && !(await page.$('.spk-item[data-s]')));
+  check('tapping it opens the classes straight away (no subject step, no "No subject")', !!(await page.$('.spk-item[data-c="11"]')) && !!(await page.$('.spk-item[data-c="12"]')) && !(await page.$('.spk-item[data-s]')));
   await page.click('.spk-item[data-c="11"]');
   await page.waitForTimeout(200);
   check('chapters: every Class 11 chapter is ready (none says Soon)', !!(await page.$('.spk-item.ready[data-ch="phy-11-nlm"]')) && (await page.$$('.spk-item.ready')).length === 14 && (await page.$$('.spk-item[disabled]')).length === 0);

@@ -626,14 +626,15 @@ export class SubjectPanel {
       let html = '';
       if (step.k === 'class') {
         // each subject is a group with its own colour; each class is a big tile saying how many chapters are ready
-        const COL: Record<string, string> = { physics: '#6366f1', maths: '#0d9488' };
-        html = `<div class="spk-title"><span class="spk-tt">Subject shapes<small>Diagrams for your class, ready to place on the board</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
+        const COL: Record<string, string> = { physics: '#6366f1', chemistry: '#ea580c', maths: '#0d9488' };
+        html = `<div class="spk-title"><span class="spk-tt">Subject shapes<small>Ready-made diagrams for the board. Pick a subject and class.</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
           ${SUBJECTS.map((s) => {
             const col = COL[s.id] ?? '#6366f1';
             return `<section class="spk-group" style="--c:${col}"><h4>${esc(s.name)}</h4><div class="spk-grid">${s.classes
               .map((c) => {
                 const ready = c.chapters.filter((ch) => ch.comps).length;
-                return `<button class="spk-item spk-cls" data-c="${c.id}"><span class="spk-big">${esc(c.id.replace('-', '–'))}</span><span class="spk-cn">${esc(c.name)}</span><small>${ready ? `${ready} chapters` : 'Soon'}</small></button>`;
+                const n = c.name.replace('Class ', '');
+                return `<button class="spk-item spk-cls" data-c="${c.id}" aria-label="${esc(s.name)} ${esc(c.name)}"><span class="spk-big">${esc(n)}</span><small>${ready ? `${ready} ch.` : 'Soon'}</small></button>`;
               })
               .join('')}</div></section>`;
           }).join('')}`;
