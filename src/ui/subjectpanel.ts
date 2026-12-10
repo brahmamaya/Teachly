@@ -625,16 +625,17 @@ export class SubjectPanel {
     const draw = () => {
       let html = '';
       if (step.k === 'class') {
-        // each subject is a group with its own colour; each class is a big tile saying how many chapters are ready
-        const COL: Record<string, string> = { physics: '#6366f1', chemistry: '#ea580c', maths: '#0d9488' };
-        html = `<div class="spk-title"><span class="spk-tt">Subject shapes<small>Ready-made diagrams for the board. Pick a subject and class.</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
-          ${SUBJECTS.map((s) => {
+        // a plain list: each subject is a row (its colour only as a small dot), each class a quiet button with the
+        // number of chapters ready
+        const COL: Record<string, string> = { physics: '#818cf8', chemistry: '#fb923c', maths: '#2dd4bf' };
+        html = `<div class="spk-title"><span class="spk-tt">Subject shapes</span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
+          ${SUBJECTS.map((s, si) => {
             const col = COL[s.id] ?? '#6366f1';
             return `<section class="spk-group" style="--c:${col}"><h4>${esc(s.name)}</h4><div class="spk-grid">${s.classes
-              .map((c) => {
+              .map((c, ci) => {
                 const ready = c.chapters.filter((ch) => ch.comps).length;
                 const n = c.name.replace('Class ', '');
-                return `<button class="spk-item spk-cls" data-c="${c.id}" aria-label="${esc(s.name)} ${esc(c.name)}"><span class="spk-big">${esc(n)}</span><small>${ready ? `${ready} ch.` : 'Soon'}</small></button>`;
+                return `<button class="spk-item spk-cls" data-c="${c.id}" style="--i:${si * 3 + ci}" aria-label="${esc(s.name)} ${esc(c.name)}"><span class="spk-big">${esc(n)}</span><small>${ready ? `${ready} chapters` : 'Soon'}</small></button>`;
               })
               .join('')}</div></section>`;
           }).join('')}`;
@@ -642,7 +643,7 @@ export class SubjectPanel {
         const st = step;
         const s = SUBJECTS.find((x) => x.id === st.s)!;
         const c = s.classes.find((x) => x.id === st.c)!;
-        html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">${icon('prev', 18)}</button><span class="spk-tt">${esc(c.name)}<small>${esc(s.name)} · tap a chapter</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
+        html = `<div class="spk-title"><button class="spk-back" data-back="1" aria-label="Back">${icon('prev', 18)}</button><span class="spk-tt">${esc(c.name)}<small>${esc(s.name)}</small></span><button class="spk-x" data-close="1" aria-label="Close">${icon('close', 18)}</button></div>
           <div class="spk-list">${c.chapters
             .map((ch, i) => `<button class="spk-item spk-ch ${ch.comps ? 'ready' : ''} ${current === ch.id ? 'on' : ''}" data-ch="${ch.id}" ${ch.comps ? '' : 'disabled'}><b class="spk-n">${i + 1}</b><span>${esc(ch.name)}</span>${ch.comps ? '' : '<i>Soon</i>'}</button>`)
             .join('')}</div>`;
