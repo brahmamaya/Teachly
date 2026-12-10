@@ -12541,3 +12541,22 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .library .lib-grid:not(.as-list) .nb-card.has-cv[data-o='p'] .nb-star { left: calc(12.5% + 10px); }
 .library .nb-card.current::after { left: auto; right: 10px; }
 .library .nb-card.has-cv[data-o='p'].current::after { left: auto; right: calc(12.5% + 10px); }
+
+/* Pages panel: Pages / Outline tabs. The Outline lists only the pages the teacher named (chapters, topics). */
+#app .pages-panel .pg-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 10px; background: rgba(127, 127, 127, 0.14); flex: none; }
+#app .pages-panel .pg-tabs button { position: relative; z-index: 1; border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 0; border-radius: 8px; opacity: 0.65; transition: opacity 0.2s ease; }
+#app .pages-panel .pg-tabs button[aria-selected='true'] { opacity: 1; }
+#app .pages-panel .pg-tabs i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#app .pages-panel .pg-tabs:has([data-pg='voutline'][aria-selected='true']) i { translate: 100% 0; }
+#app[data-board='dark'] .pages-panel .pg-tabs i { background: #3a3a40; }
+#app .pages-panel .pg-swap { animation: pg-swap 0.22s ease-out; }
+@keyframes pg-swap { from { opacity: 0; translate: 0 6px; } }
+#app .pages-panel .pg-outline { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+#app .pages-panel .ol-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 10px; padding: 11px 12px; background: rgba(127, 127, 127, 0.08); color: inherit; font: inherit; transition: background 0.15s ease, scale 0.12s ease; }
+#app .pages-panel .ol-row b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#app .pages-panel .ol-row span { font-size: 12.5px; opacity: 0.6; flex: none; }
+#app .pages-panel .ol-row.on { background: rgba(20, 184, 166, 0.16); box-shadow: inset 3px 0 0 #14b8a6; }
+#app .pages-panel .ol-row:active { scale: 0.98; }
+#app .pages-panel .ol-empty { margin: 18px 8px; font-size: 13.5px; line-height: 1.5; opacity: 0.65; text-align: center; }
+#app .pages-panel .page-thumb .pt-tag { position: absolute; left: 6px; top: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: rgba(13, 148, 136, 0.92); color: #fff; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #app .pages-panel .pg-swap { animation: none; } #app .pages-panel .pg-tabs i { transition: none; } }

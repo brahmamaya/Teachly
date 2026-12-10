@@ -4,7 +4,8 @@ import { store } from '../store';
 import type { Page } from '../types';
 import { icon } from './icons';
 import { lazyThumbs } from './pagegrid';
-import { calmMotion, fadeOut, toast } from './panel';
+import { askName } from './library';
+import { calmMotion, esc, fadeOut, toast } from './panel';
 
 // Pages (side panel): every page as a thumbnail in a vertical list.
 // Tap a page to open it; the buttons below act on the open page. The
@@ -34,6 +35,8 @@ export class PagesPanel {
   ) {}
   /** The page just added: its picture in the list grows in once. */
   private fresh = '';
+  /** Which tab of the panel is shown: every page, or the Outline (only the pages the teacher named, like chapters). */
+  private view: 'pages' | 'outline' = 'pages';
 
   /** The new page's picture grows into the list (drawn again once more so the class lands on it). */
   private markFresh(): void {
@@ -108,9 +111,24 @@ export class PagesPanel {
     // A big notebook (hundreds or thousands of pages): only the pages near the view are made (see fillWindow).
     const big = pages.length > PAGES_WINDOW_FROM;
     const thumb = (k: number) => `<button class="page-thumb ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}" aria-label="Page ${k + 1}">
-            <img alt="" draggable="false"><span>${k + 1}</span></button>`;
+            <img alt="" draggable="false"><span>${k + 1}</span>${pages[k].tag ? `<em class="pt-tag">${esc(pages[k].tag!)}</em>` : ''}</button>`;
+    const head = `<header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>`;
+    const tabs = `<div class="pg-tabs" role="tablist"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><i></i></div>`;
+    if (this.view === 'outline') {
+      const named = pages.map((p, k) => [p, k] as const).filter(([p]) => p.tag);
+      const rows = named.map(([p, k]) => `<button class="ol-row ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}"><b>${esc(p.tag!)}</b><span>p. ${k + 1}</span></button>`).join('');
+      el.innerHTML = `
+      ${head}
+      ${tabs}
+      <div class="pg-outline">${rows || '<p class="ol-empty">Give a page a name (like a chapter or topic) and it shows here. Tap a name to jump to that page.</p>'}</div>
+      <div class="pages-cur" aria-live="polite">Page <b>${i + 1}</b> of ${pages.length}</div>
+      <button class="btn wide" data-pg="name">${icon('tag', 20)} ${store.page.tag ? 'Rename this page' : 'Name this page'}</button>`;
+      el.querySelector('.ol-row.on')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     el.innerHTML = `
-      <header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>
+      ${head}
+      ${tabs}
       <div class="pages-list ${big ? 'windowed' : ''}">${big ? '<i class="pv-pad top"></i><div class="pv-items"></div><i class="pv-pad bottom"></i>' : pages.map((_p, k) => thumb(k)).join('')}</div>
       <div class="pages-cur" aria-live="polite">Page <b>${i + 1}</b> of ${pages.length}</div>
       <div class="pages-actions">
@@ -442,6 +460,23 @@ export class PagesPanel {
     switch (b.dataset.pg) {
       case 'close':
         return this.close();
+      case 'vpages':
+      case 'voutline': {
+        const v = b.dataset.pg === 'vpages' ? 'pages' : 'outline';
+        if (v === this.view) return;
+        this.view = v;
+        this.render();
+        this.el?.querySelector('.pages-list, .pg-outline')?.classList.add('pg-swap');
+        return;
+      }
+      case 'name':
+        return void askName(this.host, store.page.tag ? 'Rename this page' : 'Name this page', store.page.tag ?? '', 'For example: Chapter 2, Newton\'s laws').then((name) => {
+          if (name === null) return;
+          const all = store.doc.pages.slice();
+          const { tag: _old, ...rest } = all[i];
+          all[i] = name.trim() ? { ...rest, tag: name.trim().slice(0, 40) } : rest;
+          store.commit(all);
+        });
       case 'expand':
         this.close();
         return this.onExpand();
