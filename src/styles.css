@@ -10561,6 +10561,19 @@ button,
 }
 .tour-card button:focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
 
+/* The pen tray opens in steps (only when it opens, not on each redraw): the strip rises from the toolbar, the pens
+   slide in from the left one after another, the colour panel follows. Opacity and small moves only. */
+.popover.pop-tray { animation: none; }
+.pop-tray.pt-open .pt-pens { animation: pt-strip-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: 50% 100%; }
+.pop-tray.pt-open .pt-slot, .pop-tray.pt-open .pt-more { animation: pt-pen-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(70ms + var(--i, 10) * 24ms); }
+.pop-tray.pt-open .pt-side { animation: pt-side-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both; }
+@keyframes pt-strip-in { from { opacity: 0; translate: 0 14px; scale: 0.97; } }
+@keyframes pt-pen-in { from { opacity: 0; translate: -18px 0; } }
+@keyframes pt-side-in { from { opacity: 0; translate: 0 10px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pop-tray.pt-open .pt-pens, .pop-tray.pt-open .pt-slot, .pop-tray.pt-open .pt-more, .pop-tray.pt-open .pt-side { animation: none; }
+}
+
 /* ---------- Menus and the Pages panel open softly out of their button (and close the same way) ---------- */
 .popover {
   animation: pop-soft 0.42s cubic-bezier(0.22, 1, 0.36, 1);
