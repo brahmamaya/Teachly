@@ -428,7 +428,12 @@ export class App {
     this.startClock();
     // First open: a short welcome (not during automated browser tests, which set navigator.webdriver).
     if (!IS_PANE && !store.settings.welcomeDone && (!navigator.webdriver || (window as unknown as { __teachlyWelcome?: boolean }).__teachlyWelcome)) {
-      void import('./guide').then((m) => m.showWelcome(this.root, () => store.setSettings({ welcomeDone: true, newsSeen: NEWS.id })));
+      void import('./guide').then((m) =>
+        m.showWelcome(this.root, () => {
+          store.setSettings({ welcomeDone: true, newsSeen: NEWS.id });
+          void import('./sample').then((x) => x.addSampleNotebook());
+        }),
+      );
     } else if (!IS_PANE && store.settings.welcomeDone && store.settings.newsSeen !== NEWS.id && (!navigator.webdriver || (window as unknown as { __teachlyNews?: boolean }).__teachlyNews)) {
       // after an update: once, what changed and where it is
       window.setTimeout(() => showNews(this.root, () => store.setSettings({ newsSeen: NEWS.id })), 900);
