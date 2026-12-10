@@ -12620,3 +12620,12 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .scrub-bubble b { font-size: 14px; margin-top: 4px; }
 .scrub-bubble i { font-style: normal; font-size: 12px; opacity: 0.65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scrub-bubble.leaving { opacity: 0; transition: opacity 0.15s ease; }
+
+/* Clean screen: only the page shows; a small button in the toolbar's corner brings the rest back */
+#app .toolbars, #app .corner, #app .nb-tabs, #app .zoom-pill, #app .quickbar { transition: opacity 0.25s ease; }
+#app.clean .toolbars, #app.clean .corner, #app.clean .nb-tabs, #app.clean .zoom-pill, #app.clean .quickbar, #app.clean .pages-panel { opacity: 0 !important; pointer-events: none !important; }
+#app .clean-exit { position: absolute; z-index: 70; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(127, 127, 127, 0.22); color: inherit; opacity: 0.55; animation: fade-in 0.3s ease-out; transition: opacity 0.2s ease, scale 0.12s ease; }
+#app .clean-exit:hover { opacity: 1; }
+#app .clean-exit:active { scale: 0.9; }
+#app[data-board='dark'] .clean-exit { color: #e5e7eb; }
+#app[data-tb='top'] .clean-exit { bottom: auto; top: max(10px, env(safe-area-inset-top)); }

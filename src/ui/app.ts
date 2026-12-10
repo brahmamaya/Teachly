@@ -1539,7 +1539,7 @@ export class App {
         // Compact: board colour + pattern sketches, actions as icon tiles,
         // switches tucked under Settings, legal links small at the bottom.
         // each action in its own colour: the icon sits in a soft tile of that colour (clear at a glance, no clutter)
-        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
+        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', clean: '#e879f9', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
         const tile = (act: string, ic: string, label: string, extra = '') => `<button class="mt-tile" data-act="${act}" title="${label}" style="--c:${TILE_C[act] ?? '#94a3b8'}"><i class="mt-ic">${icon(ic, 22)}</i><span>${label}</span>${extra}</button>`;
         const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
         pop.className = 'popover pop-menu';
@@ -1564,6 +1564,7 @@ export class App {
             ${tile('delete-page', 'trash', 'Delete page')}
             ${tile('split', 'sidebar', IS_PANE || this.split?.isOpen ? 'Close split' : 'Split screen')}
             ${tile('fullscreen', 'fullscreen', 'Full screen')}
+            ${tile('clean', 'hide', 'Clean screen')}
             ${tile('share-app', 'share', 'Share')}
             ${isInstalled() ? tile('tbedit', 'settings', 'Toolbar') : tile('install', 'download', 'Install')}
           </div>
@@ -2373,6 +2374,9 @@ export class App {
       case 'install':
         void installApp(this.root);
         return;
+      case 'clean':
+        this.closePopover();
+        return this.cleanScreen(true);
       case 'fullscreen':
         if (document.fullscreenElement) void document.exitFullscreen();
         else void document.documentElement.requestFullscreen?.().catch(() => toast('Full screen is not available here'));
@@ -2962,6 +2966,26 @@ export class App {
   /** Size the toolbar and panels for this screen (phone → 86" panel). */
   /** Room the open Pages panel takes at the side (only on wide screens and not on classroom boards: there the panel
    *  floats over the page as before). The page moves aside so nothing on it is hidden, like a book pushed over. */
+  /**
+   * Clean screen (for the projector): the toolbar and everything around the board fade away; only the page shows.
+   * Writing still works with the tool that was chosen. A small dot in the toolbar's corner (or Esc) brings it all back.
+   * The board keeps its size, so nothing on the page moves.
+   */
+  private cleanScreen(on: boolean): void {
+    if (on === this.root.classList.contains('clean')) return;
+    this.root.classList.toggle('clean', on);
+    this.root.querySelector('.clean-exit')?.remove();
+    if (!on) return;
+    const b = document.createElement('button');
+    b.className = 'clean-exit';
+    b.title = 'Show the toolbar';
+    b.setAttribute('aria-label', 'Show the toolbar');
+    b.innerHTML = icon('menu', 20);
+    b.addEventListener('click', () => this.cleanScreen(false));
+    this.root.appendChild(b);
+    toast('Clean screen. Tap the small button in the corner to bring the toolbar back');
+  }
+
   /** The tool the toolbar showed as chosen last time (a newly chosen one lifts). */
   private toolShown = '';
   private sideOpen = false;
@@ -3166,6 +3190,7 @@ export class App {
       else if (e.key === 'Escape') {
         // One layer at a time: an open menu, then the Pages panel (when nothing is selected), then the selection.
         if (this.popover) this.closePopover();
+        else if (this.root.classList.contains('clean')) this.cleanScreen(false);
         else if (this.pages.open && !store.selection.size) this.pages.close();
         else store.clearSelection();
       } else if (e.key === 'PageDown') this.action('next');
