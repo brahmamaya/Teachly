@@ -4,6 +4,7 @@ import type { Snapper } from '../instruments';
 import { freehandPath, isMarker, lineLook, markerPath, styleAlpha } from '../renderer';
 import { recognize } from '../shapes';
 import { readableInk, store } from '../store';
+import { calmMotion } from '../ui/panel';
 import { inkScale } from '../ui/scale';
 import { tapeAt, toggleTape } from './tape';
 import { fastInkEnd, fastInkStart } from '../io/fastink';
@@ -20,6 +21,8 @@ interface Live {
   snapper: Snapper | null;
   /** When set, the stroke was converted to a clean shape by holding still. */
   snapped: PathEl | null;
+  /** When the shape appeared: for a moment the hand-drawn line fades out under it (0 = no fade). */
+  snapAt?: number;
   holdTimer: number;
   lastX: number;
   lastY: number;
@@ -107,6 +110,7 @@ export class PenTool implements Tool {
       const shape = this.toShape(l);
       if (shape) {
         l.snapped = shape;
+        l.snapAt = calmMotion() || document.documentElement.classList.contains('lite') ? 0 : performance.now();
         if (l.fast) fastInkEnd(l.fast[0], l.fast[1], true);
         l.fast = undefined;
         if (l.marker) this.board.renderWet();
@@ -455,10 +459,19 @@ export class PenTool implements Tool {
     this.board.invalidate('overlay');
   }
 
-  drawOverlay(ctx: CanvasRenderingContext2D): void {
+  drawOverlay(ctx: CanvasRenderingContext2D): boolean {
+    let more = false;
     for (const l of this.live.values()) {
       if (l.snapped) {
-        ctx.globalAlpha = l.snapped.opacity;
+        // the shape appears: for 200 ms the hand-drawn line fades out while the clean shape fades in
+        const k = l.snapAt ? Math.min(1, (performance.now() - l.snapAt) / 200) : 1;
+        if (k < 1) {
+          more = true;
+          ctx.globalAlpha = styleAlpha(l.style) * (1 - k);
+          ctx.fillStyle = l.color;
+          ctx.fill(freehandPath(l.pts, { style: l.marker ? 'pen' : l.style, size: l.size, sim: l.sim }, true));
+        } else l.snapAt = 0;
+        ctx.globalAlpha = l.snapped.opacity * (k < 1 ? 1 - (1 - k) ** 2 : 1);
         ctx.strokeStyle = l.color;
         ctx.lineWidth = l.snapped.size;
         ctx.lineJoin = 'round';
@@ -486,5 +499,6 @@ export class PenTool implements Tool {
       ctx.fill(freehandPath(pts, { style: l.snapper ? 'highlighter' : l.style, size: l.size, sim: l.sim }, false));
       ctx.globalAlpha = 1;
     }
+    return more;
   }
 }

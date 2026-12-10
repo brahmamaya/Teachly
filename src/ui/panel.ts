@@ -139,8 +139,16 @@ export function makeDraggable(el: HTMLElement, handle: HTMLElement): void {
  * Close something smoothly: a short fade, then it is removed. It stops
  * taking taps at once, so the next thing can open straight away.
  */
+/**
+ * Animations are off: the device asks for reduced motion, or the teacher turned Animations off in Settings (on a
+ * projector movement distracts the class). Every animation in the app asks this one place.
+ */
+export function calmMotion(): boolean {
+  return document.documentElement.classList.contains('no-anim') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function fadeOut(el: Element, ms = 150): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return el.remove();
+  if (calmMotion()) return el.remove();
   el.classList.add('leaving');
   window.setTimeout(() => el.remove(), ms);
 }

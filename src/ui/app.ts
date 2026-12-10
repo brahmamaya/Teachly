@@ -59,7 +59,7 @@ import { newNotebookFlow } from './newnotebook';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
-import { fadeOut, toast } from './panel';
+import { calmMotion, fadeOut, toast } from './panel';
 import { showLegal } from './legal';
 import { Split } from './split';
 import { IS_PANE, splitHost } from '../pane';
@@ -293,6 +293,11 @@ function sizeDot(v: number, max: number): number {
   return Math.round(3 + 15 * Math.sqrt(Math.max(0, v - 1) / (max - 1)));
 }
 
+/** Settings ▸ Animations off: one class on the page stops every CSS animation and transition (see calmMotion). */
+function applyMotion(): void {
+  document.documentElement.classList.toggle('no-anim', store.settings.motion === false);
+}
+
 /** How far along its track a slider value sits, as a CSS percentage (the filled part of the pen-size slider). */
 function sliderPct(v: number, min: number, max: number): string {
   return `${(((v - min) / (max - min)) * 100).toFixed(1)}%`;
@@ -324,6 +329,7 @@ export class App {
 
   constructor(root: HTMLElement) {
     this.root = root;
+    applyMotion();
     // The whole teaching surface is one landmark (the canvas has no text for a screen reader; see docs/redesign/DESIGN-SPEC.md).
     root.setAttribute('role', 'main');
     root.setAttribute('aria-label', 'Physica Notes whiteboard');
@@ -687,7 +693,7 @@ export class App {
       this.root.classList.toggle('ro-compact', on);
       this.applyScale(true);
     };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return swap();
+    if (calmMotion()) return swap();
     // One bar in the middle: it squeezes smoothly into the small Read only bar (and opens out again).
     // Wherever the toolbar is, it glides into the small Read only bar at the top (and back).
     if (!this.root.classList.contains('tb-morphing')) return this.morphReadOnly(on);
@@ -1554,6 +1560,7 @@ export class App {
             ${sw('palmErase', 'Erase with palm', s.palmErase)}
             ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
             ${sw('holdShapes', 'Hold pen to make a shape', s.holdShapes)}
+            ${sw('motion', 'Animations (turn off for a projector)', s.motion !== false)}
             ${hasFastInk() ? sw('fastInk', 'Fast ink (Android draws the line at once)', s.fastInk !== false) : ''}
             ${sw('inkPredict', 'Ink ahead of the pen (try on slow boards)', !!s.inkPredict)}
             ${sw('bigControls', 'Large buttons (classroom boards, fingers)', !!s.bigControls)}
@@ -1568,6 +1575,7 @@ export class App {
           const el = e.target as HTMLInputElement;
           if (el.dataset.set) store.setSettings({ [el.dataset.set]: el.checked });
           if (el.dataset.set === 'fastInk') fastInkOn(el.checked);
+          if (el.dataset.set === 'motion') applyMotion();
           if (el.dataset.bgpick !== undefined) {
             this.setBoard({ bg: el.value });
             this.fillPopover();
@@ -1597,7 +1605,7 @@ export class App {
     const chosen = box.querySelector('.pt-chosen i') as HTMLElement;
     const chosenHex = box.querySelector('.pt-chosen b') as HTMLElement;
     const before = chosen.style.getPropertyValue('--c'), beforeHex = chosenHex.textContent;
-    const calm = document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = document.documentElement.classList.contains('lite') || calmMotion();
     let hov: SVGElement | null = null, down = false, raf = 0, lx = 0, ly = 0;
     const show = (on: boolean) => loupe.classList.toggle('show', on);
     // the bubble moves once per frame, however many pointer events arrive
@@ -1714,7 +1722,7 @@ export class App {
       el.value = String(v);
       el.style.setProperty('--p', sliderPct(v, Number(el.min), Number(el.max)));
     };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return set(to);
+    if (calmMotion()) return set(to);
     const t0 = performance.now();
     const step = (now: number) => {
       const k = Math.min(1, (now - t0) / 220);
@@ -1833,7 +1841,7 @@ export class App {
       if (this.penWheel) this.wireFlower(side.querySelector('.pt-wheelbox') as HTMLElement);
       this.placePenPop();
     };
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = calmMotion();
     const box = side?.querySelector('.pt-wheelbox') as HTMLElement | null;
     const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
     if (this.penWheel) {
@@ -1860,7 +1868,7 @@ export class App {
   private togglePenMore(): void {
     if (this.penMoreBusy) return;
     const strip = this.popover?.querySelector('.pt-pens') as HTMLElement | null;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = calmMotion();
     const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
     const kinds = (el: Element) => [...el.querySelectorAll<HTMLElement>('.pt-pen')].map((b) => b.dataset.style!);
     const clipAt = (el: HTMLElement, top: number) => `inset(${top - 10}px -44px -10px 0 round ${getComputedStyle(el).borderTopLeftRadius})`;

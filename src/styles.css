@@ -12504,3 +12504,15 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .lite #app[data-board='dark'][data-tbjoin] .toolbar.tb-left::before { --bar: #2e2e32; }
 #app[data-board='dark'] .toolbar .tb-sep,
 #app[data-board='dark'] .toolbar .tb-divider { background: rgba(255, 255, 255, 0.14); }
+
+/* Settings ▸ Animations off (projector): nothing moves or fades; things appear and go at once (applyMotion) */
+.no-anim *,
+.no-anim *::before,
+.no-anim *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+}
+.no-anim .erase-dust { display: none; }

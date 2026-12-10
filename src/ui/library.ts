@@ -28,7 +28,7 @@ import { newNotebookFlow } from './newnotebook';
 import { askPdfRange } from './pdfrange';
 import { store } from '../store';
 import { icon } from './icons';
-import { fadeOut, toast } from './panel';
+import { calmMotion, fadeOut, toast } from './panel';
 
 // "My notebooks": every lesson saved on this device, as cover cards, sorted
 // into folders the teacher makes. Unlimited notebooks and folders, all free.
@@ -238,7 +238,7 @@ export class Library {
       store.setSettings({ libTheme: store.settings.libTheme === 'light' ? 'dark' : 'light' });
       this.applyTheme(el);
     };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return flip();
+    if (calmMotion()) return flip();
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     if (doc.startViewTransition) {
       document.documentElement.classList.add('vt-theme');
@@ -443,7 +443,7 @@ export class Library {
 
   /** Cards shrink and fade away one after another before the list changes. */
   private animateOut(ids: string[]): Promise<void> {
-    if (!this.el || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    if (!this.el || calmMotion()) return Promise.resolve();
     let i = 0;
     for (const id of ids) {
       const card = this.el.querySelector(`.nb-card[data-id="${id}"]`) as HTMLElement | null;
