@@ -1146,6 +1146,11 @@ export class App {
     pop.addEventListener('click', (e) => this.onPopoverClick(e));
     pop.addEventListener('input', (e) => this.onPopoverInput(e));
     pop.addEventListener('change', (e) => this.onCustomColor(e));
+    if (kind === 'pen') {
+      // the pen tray opens in steps: the strip rises, the pens slide in one after another, the colours follow
+      pop.classList.add('pt-open');
+      setTimeout(() => pop.classList.remove('pt-open'), 900);
+    }
     this.fillPopover();
     pop.querySelectorAll('.pm-list').forEach((l) => l.setAttribute('role', 'menu'));
     nameControls(pop);
@@ -1255,7 +1260,7 @@ export class App {
         // Pen tray (owner, 2026-12-10): a grey strip of pens lying tip right (the pen in use slides out), and beside it
         // a grey panel with ten colour circles and the size slider; the colour flower opens above that panel.
         const keepScroll = (pop.querySelector('.pt-pens') as HTMLElement | null)?.scrollTop ?? null;
-        pop.className = `popover pop-n3 pop-tray${this.penWheel ? ' wheel' : ''}`;
+        pop.className = `popover pop-n3 pop-tray${this.penWheel ? ' wheel' : ''}${pop.classList.contains('pt-open') ? ' pt-open' : ''}`;
         pop.innerHTML = `
           <div class="pt-pens" role="listbox" aria-label="Pen type">${PEN_DEFS}${this.trayPens()}</div>
           <div class="pt-side">${this.penSide()}</div>`;
@@ -1705,15 +1710,15 @@ export class App {
     const t = store.tool;
     const fav = this.favPens();
     const list = this.penMore ? PEN_TYPES : PEN_TYPES.filter(([k]) => fav.includes(k) || k === t.penStyle);
-    const pens = list.map(([k, n]) => {
+    const pens = list.map(([k, n], i) => {
       const on = t.penStyle === k;
       const f = fav.includes(k);
       const col = k === 'highlighter' ? t.hlColor : on ? t.color : (t.penColors[k as PenKind] ?? '#f2f2f0');
       // the star button stays for keyboards and screen readers (it shows only when focused); fingers press and hold
-      return `<span class="pt-slot"><button class="pt-pen${on ? ' on' : ''}${this.penLift === k ? ' rise' : ''}" data-style="${k}" title="${n}" aria-label="${n}" role="option" aria-selected="${on}">${penSvg(k as PenKind, col, f)}</button><button class="pt-fav${f ? ' on' : ''}" data-fav="${k}" aria-pressed="${f}" aria-label="${f ? `Take ${n} out of my three pens` : `Make ${n} one of my three pens`}">${f ? '★' : '☆'}</button></span>`;
+      return `<span class="pt-slot" style="--i:${i}"><button class="pt-pen${on ? ' on' : ''}${this.penLift === k ? ' rise' : ''}" data-style="${k}" title="${n}" aria-label="${n}" role="option" aria-selected="${on}">${penSvg(k as PenKind, col, f)}</button><button class="pt-fav${f ? ' on' : ''}" data-fav="${k}" aria-pressed="${f}" aria-label="${f ? `Take ${n} out of my three pens` : `Make ${n} one of my three pens`}">${f ? '★' : '☆'}</button></span>`;
     }).join('');
     const more = PEN_TYPES.length - list.length;
-    return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
+    return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" style="--i:${list.length}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
   }
 
   /** Add a pen to the teacher's three, or take it out (three at most, one at least). */
