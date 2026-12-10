@@ -7,7 +7,7 @@ import { showUpdatePill } from './ui/updatepill';
 import * as library from './io/library';
 import * as page from './page';
 import { store } from './store';
-import { toast } from './ui/panel';
+import { calmMotion, toast } from './ui/panel';
 import { liteDevice } from './board';
 import { imageCacheSize } from './renderer';
 import './ui/install';
@@ -34,6 +34,16 @@ const root = document.getElementById('app')!;
 if (IS_CLASS_SCREEN) void import('./ui/classscreen').then((m) => m.runClassScreen(root));
 else startApp();
 
+/** After the opening screen: the toolbar glides in from its edge of the screen (once, transform and opacity only). */
+function arriveToolbar(): void {
+  const bars = root.querySelector<HTMLElement>('.toolbars');
+  const r = bars?.querySelector('.tb-left')?.getBoundingClientRect();
+  root.classList.remove('tb-wait');
+  if (!bars?.animate || !r) return;
+  const dy = r.top + r.height / 2 < innerHeight / 2 ? -14 : 14;
+  bars.animate([{ opacity: 0, translate: `0 ${dy}px` }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' });
+}
+
 /** Starts the app itself (everything except the class screen window). */
 function startApp(): void {
   if (document.getElementById('splash')) root.classList.add('starting');
@@ -57,13 +67,17 @@ function startApp(): void {
     window.setTimeout(
       () => {
         // Start the fade on a fresh frame (never in the middle of the app's own start-up work), then remove it.
-        requestAnimationFrame(() => requestAnimationFrame(() => splash.classList.add('hide')));
+        // A round window opening from the middle where the device is quick and motion is on; a plain fade elsewhere.
+        const reveal = !quick && !liteDevice() && !calmMotion() && 'registerProperty' in CSS;
+        if (reveal) root.classList.add('tb-wait'); // the toolbar comes in once, after the board shows
+        requestAnimationFrame(() => requestAnimationFrame(() => splash.classList.add(reveal ? 'reveal' : 'hide')));
         window.setTimeout(() => {
           splash.remove();
           // The small "Physica Notes" in the corner appears only now, so the
           // name never seems to jump from the middle to the corner.
           root.classList.remove('starting');
-        }, 650);
+          if (reveal) arriveToolbar();
+        }, reveal ? 620 : 650);
       },
       quick ? 0 : Math.max(0, 1500 - performance.now()),
     );

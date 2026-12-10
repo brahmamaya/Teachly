@@ -74,6 +74,21 @@
             transform: none;
           }
         }
+        /* Going away (normal devices): a round window opens from the middle and shows the board, with no grey
+           half-white moment; the name fades and grows a little. Classroom boards keep the plain fade (.hide). */
+        @property --sp-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+        #splash.reveal {
+          -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--sp-r), #000 calc(var(--sp-r) + 1.5px));
+          mask: radial-gradient(circle at 50% 50%, transparent var(--sp-r), #000 calc(var(--sp-r) + 1.5px));
+          animation: sp-reveal 0.66s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+          pointer-events: none;
+        }
+        #splash.reveal .sp-in {
+          opacity: 0;
+          transform: scale(1.08);
+          transition: opacity 0.28s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        @keyframes sp-reveal { to { --sp-r: 75vmax; } }
         #splash .sp-logo {
           display: block;
           width: clamp(72px, 12vmin, 160px);

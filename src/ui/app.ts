@@ -1613,7 +1613,8 @@ export class App {
         let tileN = 0; // each row's place, so they come in one after another
         const tile = (act: string, ic: string, label: string, extra = '') => `<button class="mt-tile" data-act="${act}" title="${label}" style="--c:${TILE_C[act] ?? '#94a3b8'};--i:${tileN++}"><i class="mt-ic">${icon(ic, 22)}</i><span>${label}</span>${extra}</button>`;
         const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
-        pop.className = 'popover pop-menu';
+        // the rows come in one after another only when the menu opens, not each time it is redrawn (a colour picked)
+        pop.className = `popover pop-menu${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}`;
         pop.innerHTML = `
           <div class="mt-row">
             <button class="mt-info" data-act="guide" title="Guide: how to use Physica Notes" aria-label="Guide: how to use Physica Notes">${icon('info', 22)}</button>
