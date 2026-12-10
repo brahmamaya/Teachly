@@ -12543,10 +12543,10 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .library .nb-card.has-cv[data-o='p'].current::after { left: auto; right: calc(12.5% + 10px); }
 
 /* Pages panel: Pages / Outline tabs. The Outline lists only the pages the teacher named (chapters, topics). */
-#app .pages-panel .pg-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 10px; background: rgba(127, 127, 127, 0.14); flex: none; }
+#app .pages-panel .pg-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 3px; border-radius: 10px; background: rgba(127, 127, 127, 0.14); flex: none; }
 #app .pages-panel .pg-tabs button { position: relative; z-index: 1; border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 0; border-radius: 8px; opacity: 0.65; transition: opacity 0.2s ease; }
 #app .pages-panel .pg-tabs button[aria-selected='true'] { opacity: 1; }
-#app .pages-panel .pg-tabs i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#app .pages-panel .pg-tabs i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 #app .pages-panel .pg-tabs:has([data-pg='voutline'][aria-selected='true']) i { translate: 100% 0; }
 #app[data-board='dark'] .pages-panel .pg-tabs i { background: #3a3a40; }
 #app .pages-panel .pg-swap { animation: pg-swap 0.22s ease-out; }
@@ -12596,3 +12596,17 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app[data-tb='top'] .tb-btn.tb-rise .icon { animation-name: tb-rise-down; }
 @keyframes tb-rise-down { 0% { translate: 0 0; } 45% { translate: 0 4px; scale: 1.12; } 100% { translate: 0 0; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { #app .tb-btn.tb-rise .icon { animation: none; } }
+
+#app .pages-panel .pg-tabs:has([data-pg='vsearch'][aria-selected='true']) i { translate: 200% 0; }
+/* Search tab: a field, then one row per page with the words around the match */
+#app .pages-panel .ps-box { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 12px; border-radius: 10px; background: rgba(127, 127, 127, 0.12); }
+#app .pages-panel .ps-box .icon { opacity: 0.6; flex: none; }
+#app .pages-panel .ps-q { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; padding: 10px 0; outline: none; }
+#app .pages-panel .ps-row { align-items: flex-start; }
+#app .pages-panel .ps-row .ps-p { flex: none; font-size: 12.5px; font-weight: 700; opacity: 0.75; padding-top: 1px; min-width: 3.2em; }
+#app .pages-panel .ps-row .ps-s { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; opacity: 0.9; overflow-wrap: anywhere; }
+#app .pages-panel .ps-row em { font-style: normal; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.55; margin-right: 4px; }
+#app .pages-panel .ps-row mark { background: rgba(20, 184, 166, 0.35); color: inherit; border-radius: 3px; padding: 0 1px; }
+#app .pages-panel .ps-note { margin: 8px; font-size: 12.5px; opacity: 0.6; text-align: center; }
+#app .pages-panel .ps-q:focus, #app .pages-panel .ps-q:focus-visible { outline: none; box-shadow: none; }
+#app .pages-panel .ps-box:focus-within { box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.7); }
