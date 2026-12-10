@@ -1,0 +1,27 @@
+import{n as e}from"./rolldown-runtime-Dd_uD5pT.js";import{a as t,p as n}from"./panel-C7XPPqnz.js";var r=e({askPdfPlace:()=>s,askPdfRange:()=>o}),i=`teachly.pdfSmall`;function a(e,t,n,r){e.innerHTML=Array.from({length:t},(e,t)=>`<button type="button" class="wh-i" data-v="${t+1}" tabindex="-1">${t+1}</button>`).join(``);let i=[...e.children],a=-1,o=0,s=0,c=0,l=()=>{var e;return((e=i[0])==null?void 0:e.offsetHeight)||46},u=e=>{for(let e=Math.max(0,a-4);e<=Math.min(t-1,a+4);e++)i[e].removeAttribute(`data-d`);a=e;for(let n=Math.max(0,e-4);n<=Math.min(t-1,e+4);n++)i[n].dataset.d=String(Math.abs(n-e))},d=()=>{o=0;let n=Math.max(0,Math.min(t-1,Math.round(e.scrollTop/l())));n!==a&&(u(n),s?n+1===s&&(s=0):r(n+1))};e.addEventListener(`scroll`,()=>{o||(o=requestAnimationFrame(d))}),e.addEventListener(`click`,t=>{let n=t.target.closest(`.wh-i`);n&&e.scrollTo({top:(Number(n.dataset.v)-1)*l(),behavior:`smooth`})});let f=(n,r=!0)=>{let i=Math.max(1,Math.min(t,n)),o=(i-1)*l();r?i-1!==a&&(Math.abs(i-1-a)>10?(u(i-1),e.scrollTop=o):(s=i,clearTimeout(c),c=window.setTimeout(()=>s=0,900),e.scrollTo({top:o,behavior:`smooth`}))):(u(i-1),e.scrollTop=o)};return requestAnimationFrame(()=>f(n,!1)),{set:f}}function o(e,r){return new Promise(o=>{let s=document.createElement(`div`);s.className=`sv-back dl-back`;let c=[...r.current?[[`cur`,`Current page`]]:[],[`all`,`All pages`],[`range`,``]];s.innerHTML=`
+      <div class="dl-box" role="dialog" aria-label="Download as PDF">
+        <header class="dl-head">
+          <button type="button" class="dl-back-btn" data-d="cancel" aria-label="Back">${n(`prev`,22)}</button>
+          <h3>Download PDF</h3>
+          <span class="dl-sp"></span>
+        </header>
+        <p class="dl-note"></p>
+        <div class="dl-rows">${c.map(([e,t])=>`<button type="button" class="dl-row" data-m="${e}"><span data-l>${t}</span><i>${n(`check`,20)}</i></button>`).join(``)}</div>
+        <div class="dl-pick" aria-label="Choose the pages">
+          <div class="wh-col"><div class="wh" data-w="from" role="listbox" aria-label="From page"></div></div>
+          <span class="dl-to">To</span>
+          <div class="wh-col"><div class="wh" data-w="to" role="listbox" aria-label="To page"></div></div>
+        </div>
+        <label class="mt-switch dl-small"><span><b>Small file</b><small>For WhatsApp and Telegram: pictures and scanned pages are made lighter</small></span><input type="checkbox" data-small><i aria-hidden="true"></i></label>
+        <button type="button" class="dl-go" data-d="go">${n(`download`,20)}<span>Download</span></button>
+      </div>`,e.appendChild(s);let l=s.querySelector(`.dl-box`),u=l.querySelector(`.dl-note`),d=l.querySelector(`[data-small]`);try{d.checked=localStorage.getItem(i)===`1`}catch{}let f=1,p=r.total,m=`all`,h=()=>f===p?`Page ${f}`:`Pages ${f} - ${p}`,g=()=>{l.querySelectorAll(`.dl-row`).forEach(e=>e.classList.toggle(`on`,e.dataset.m===m)),l.querySelector(`[data-m=range] [data-l]`).textContent=h(),u.textContent=`${r.title} · ${p-f+1} of ${r.total} page${r.total===1?``:`s`} as one PDF`},_=e=>{t(s,180),o(e)},v=a(l.querySelector(`[data-w=from]`),r.total,f,e=>{f=e,p<f&&(p=f,y.set(p)),m=`range`,g()}),y=a(l.querySelector(`[data-w=to]`),r.total,p,e=>{p=e,f>p&&(f=p,v.set(f)),m=`range`,g()});g(),l.addEventListener(`click`,e=>{var t;let n=e.target,a=n.closest(`.dl-row`);if(a){var o;return m=(o=a.dataset.m)==null?`all`:o,m===`all`?[f,p]=[1,r.total]:m===`cur`&&([f,p]=[r.current,r.current]),m!==`range`&&(v.set(f),y.set(p)),g()}let s=(t=n.closest(`[data-d]`))==null?void 0:t.dataset.d;if(s===`cancel`)_(null);else if(s===`go`){try{localStorage.setItem(i,d.checked?`1`:`0`)}catch{}_({from:f,to:p,small:d.checked})}}),s.addEventListener(`pointerdown`,e=>{e.target===s&&_(null)}),l.addEventListener(`keydown`,e=>{e.key===`Escape`&&_(null)})})}function s(e,r){return new Promise(i=>{let a=document.createElement(`div`);a.className=`sv-back dl-back`;let o=[[`own`,`As its own notebook · pages exactly like the PDF`,-1],[`end`,`At the end · after page ${r.total}`,r.total],...r.current<r.total?[[`after`,`After this page · page ${r.current}`,r.current]]:[],[`start`,`At the start · before page 1`,0]];a.innerHTML=`
+      <div class="dl-box" role="dialog" aria-label="Where to add the PDF">
+        <header class="dl-head">
+          <button type="button" class="dl-back-btn" data-d="cancel" aria-label="Back">${n(`prev`,22)}</button>
+          <h3>Add PDF</h3>
+          <span class="dl-sp"></span>
+        </header>
+        <p class="dl-note"></p>
+        <div class="dl-rows">${o.map(([e,t])=>`<button type="button" class="dl-row" data-m="${e}"><span>${t}</span><i>${n(`check`,20)}</i></button>`).join(``)}</div>
+        <button type="button" class="dl-go" data-d="go">${n(`plus`,20)}<span>Add pages</span></button>
+      </div>`,a.querySelector(`.dl-note`).textContent=`${r.name} · where should its pages go?`,e.appendChild(a);let s=a.querySelector(`.dl-box`),c=r.ownFirst?`own`:`end`,l=()=>s.querySelectorAll(`.dl-row`).forEach(e=>e.classList.toggle(`on`,e.dataset.m===c)),u=e=>{t(a,180),i(e)};l(),s.addEventListener(`click`,e=>{var t;let n=e.target,r=n.closest(`.dl-row`);if(r){var i;return c=(i=r.dataset.m)==null?`end`:i,l()}let a=(t=n.closest(`[data-d]`))==null?void 0:t.dataset.d;a===`cancel`?u(null):a===`go`&&u(o.find(e=>e[0]===c)[2])}),a.addEventListener(`pointerdown`,e=>{e.target===a&&u(null)}),s.addEventListener(`keydown`,e=>{e.key===`Escape`&&u(null)}),s.querySelector(`.dl-go`).focus()})}export{o as n,r,s as t};
