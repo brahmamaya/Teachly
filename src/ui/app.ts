@@ -1217,6 +1217,7 @@ export class App {
     arrow.style.left = `${ax - s / 2}px`;
     arrow.style.top = `${edge === 'bottom' ? top + ph - s / 2 - 1 : top - s / 2 + 1}px`;
     arrow.dataset.dir = edge === 'bottom' ? 'down' : 'up';
+    arrow.style.display = pop.classList.contains('pop-tray') ? 'none' : ''; // the pen tray is two panels, no arrow
     // It opens out of its button, sliding in from the toolbar's side. (Its transform origin stays at 0 0: the menu is
     // scaled for the screen from its top-left corner; moving the origin pushed it off the screen on phones.)
     pop.style.setProperty('--pop-dy', edge === 'bottom' ? '10px' : edge === 'top' ? '-10px' : '0px');
@@ -1254,31 +1255,30 @@ export class App {
         const hl = t.penStyle === 'highlighter';
         const color = hl ? t.hlColor : t.color;
         const size = hl ? t.hlSize : t.size;
-        // iPad-style pen bar: pens standing in a row (tops only), six colour circles on the right.
-        // The size and colour sliders sit below the bar.
-        const keepScroll = (pop.querySelector('.pt-pens') as HTMLElement | null)?.scrollLeft ?? null;
+        // Pen tray (owner, 2026-12-10): a grey strip of pens lying tip right (the pen in use slides out), and beside it
+        // a grey panel with ten colour circles and the size slider; the colour flower opens above that panel.
+        const keepScroll = (pop.querySelector('.pt-pens') as HTMLElement | null)?.scrollTop ?? null;
         const cols = hl ? HL_COLORS : BAR_COLORS;
-        pop.className = `popover pop-n3 pop-tray${this.penOpts ? ' opts' : ''}${this.penWheel ? ' wheel' : ''}`;
+        pop.className = `popover pop-n3 pop-tray${this.penWheel ? ' wheel' : ''}`;
         pop.innerHTML = `
-          <i class="pt-grab" aria-hidden="true"></i>
-          <div class="pt-bar">
-            <div class="pt-pens" role="listbox" aria-label="Pen type">${PEN_DEFS}${this.trayPens()}</div>
-            <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
-          </div>
-          ${this.penWheel ? `<div class="pt-wheelbox${this.wheelCalm ? ' calm' : ''}">
-            <div class="pt-chosen" aria-live="polite"><i style="--c:${color}"></i><b>${color.toUpperCase()}</b><span>Chosen</span></div>
-            ${colorWheelSvg(color)}
-            <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}</div>
-            <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
-          ${this.penOpts ? `<div class="pt-opts">
-            <div class="n3-size">
-              <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
-              <span class="pen-prev"><i data-penprev style="width:${Math.min(26, size + 2)}px;height:${Math.min(26, size + 2)}px;background:${color};opacity:${hl ? 0.45 : 1}"></i></span>
+          <div class="pt-pens" role="listbox" aria-label="Pen type">${PEN_DEFS}${this.trayPens()}</div>
+          <div class="pt-side">
+            ${this.penWheel ? `<div class="pt-wheelbox${this.wheelCalm ? ' calm' : ''}">
+              <div class="pt-chosen" aria-live="polite"><i style="--c:${color}"></i><b>${color.toUpperCase()}</b><span>Chosen</span></div>
+              ${colorWheelSvg(color)}
+              <div class="pt-xcols" role="group" aria-label="More colours">${EXTRA_COLORS.map((c) => `<button class="pt-xc${c === color.toLowerCase() ? ' on' : ''}" style="--c:${c}" data-wc="${c}" aria-label="${c}"></button>`).join('')}</div>
+              <div class="pt-loupe"><i></i><b></b></div></div>` : ''}
+            <div class="pt-cpanel">
+              <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
+              <div class="pt-opts n3-size">
+                <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
+              </div>
             </div>
-          </div>` : ''}`;
+          </div>`;
         const pens = pop.querySelector('.pt-pens') as HTMLElement;
-        if (keepScroll !== null) pens.scrollLeft = keepScroll;
-        else (pens.querySelector('.pt-pen.on') as HTMLElement | null)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+        if (keepScroll !== null) pens.scrollTop = keepScroll;
+        this.wirePenHold(pop);
+        pens.classList.toggle('scroll', pens.scrollHeight > pens.clientHeight + 1); // too tall: it scrolls, so it clips
         this.penLift = '';
         if (this.penWheel) this.wireFlower(pop.querySelector('.pt-wheelbox') as HTMLElement);
         break;
@@ -1657,7 +1657,6 @@ export class App {
   }
 
   /** Tray state: sliders open; the pen just picked (it rises with a short animation, only on that render). */
-  private penOpts = true; // size and colour sliders always show under the pens (owner, 2026-11-20)
   private penLift = '';
   private penWheel = false;
   /** The flower was drawn again after a pick: no bloom this time (it opened already). */
@@ -1672,23 +1671,67 @@ export class App {
     return f.length ? f : ['pen', 'fineliner', 'highlighter'];
   }
 
-  /** All pens stand in a row, tip up; only the top part shows. The pen in use stands higher and shows its size. */
+  /**
+   * The pens lie in a column, tip right; the pen in use slides out. A short teal clip marks the teacher's three pens
+   * (press and hold a pen to add or remove it); the arrow at the bottom shows all ten or only those three.
+   */
   private trayPens(): string {
     const t = store.tool;
     const fav = this.favPens();
     const list = this.penMore ? PEN_TYPES : PEN_TYPES.filter(([k]) => fav.includes(k) || k === t.penStyle);
     const pens = list.map(([k, n]) => {
       const on = t.penStyle === k;
-      const col = k === 'highlighter' ? t.hlColor : on ? t.color : readableInk(t.penColors[k as PenKind] ?? '#f2f2f0', store.page.bg);
-      const num = on ? String(k === 'highlighter' ? t.hlSize : t.size) : '';
-      const pen = `<button class="pt-pen${on ? ' on' : ''}${this.penLift === k ? ' rise' : ''}" data-style="${k}" title="${n}" aria-label="${n}" role="option" aria-selected="${on}">${penSvg(k as PenKind, col, num)}</button>`;
-      if (!this.penMore) return pen;
-      // with all pens open, a star under each: the starred three stay in the bar
       const f = fav.includes(k);
-      return `<span class="pt-slot">${pen}<button class="pt-fav${f ? ' on' : ''}" data-fav="${k}" aria-pressed="${f}" title="${f ? 'In the bar (tap to take it out)' : 'Keep in the bar'}" aria-label="${f ? `Take ${n} out of the bar` : `Keep ${n} in the bar`}">${f ? '★' : '☆'}</button></span>`;
+      const col = k === 'highlighter' ? t.hlColor : on ? t.color : (t.penColors[k as PenKind] ?? '#f2f2f0');
+      // the star button stays for keyboards and screen readers (it shows only when focused); fingers press and hold
+      return `<span class="pt-slot"><button class="pt-pen${on ? ' on' : ''}${this.penLift === k ? ' rise' : ''}" data-style="${k}" title="${n}" aria-label="${n}" role="option" aria-selected="${on}">${penSvg(k as PenKind, col, f)}</button><button class="pt-fav${f ? ' on' : ''}" data-fav="${k}" aria-pressed="${f}" aria-label="${f ? `Take ${n} out of my three pens` : `Make ${n} one of my three pens`}">${f ? '★' : '☆'}</button></span>`;
     }).join('');
     const more = PEN_TYPES.length - list.length;
-    return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
+    return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
+  }
+
+  /** Add a pen to the teacher's three, or take it out (three at most, one at least). */
+  private toggleFavPen(k: string): void {
+    const cur = this.favPens();
+    let f = cur.filter((x) => x !== k);
+    const name = PEN_TYPES.find(([x]) => x === k)?.[1] ?? k;
+    if (f.length === cur.length) {
+      if (cur.length >= 3) return void toast('You already have three pens. Press and hold one of them to take it out first.', 3000);
+      f = [...cur, k];
+      toast(`${name}: now one of your three pens`, 1800);
+    } else {
+      if (!f.length) return void toast('Keep at least one pen.', 2200);
+      toast(`${name}: taken out of your three pens`, 1800);
+    }
+    const order = PEN_TYPES.map(([x]) => x as string);
+    store.setSettings({ favPens: f.sort((a, b) => order.indexOf(a) - order.indexOf(b)) });
+    this.fillPopover();
+    this.placePenPop();
+  }
+
+  /** Press and hold a pen in the tray (half a second, finger still) to add it to the three or take it out. */
+  private penHoldAt = 0;
+  private wirePenHold(pop: HTMLElement): void {
+    if (pop.dataset.hold) return;
+    pop.dataset.hold = '1';
+    let timer = 0, x = 0, y = 0;
+    const stop = () => { clearTimeout(timer); timer = 0; };
+    pop.addEventListener('pointerdown', (e) => {
+      const pen = (e.target as Element).closest('.pt-pen') as HTMLElement | null;
+      stop();
+      if (!pen || !pop.classList.contains('pop-tray')) return;
+      x = e.clientX; y = e.clientY;
+      timer = window.setTimeout(() => {
+        timer = 0;
+        this.penHoldAt = performance.now();
+        navigator.vibrate?.(12);
+        this.toggleFavPen(pen.dataset.style!);
+      }, 500);
+    });
+    pop.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 8) stop(); });
+    pop.addEventListener('pointerup', stop);
+    pop.addEventListener('pointercancel', stop);
+    pop.addEventListener('contextmenu', (e) => { if ((e.target as Element).closest('.pt-pen')) e.preventDefault(); });
   }
 
   private onPopoverClick(e: MouseEvent): void {
@@ -1721,22 +1764,9 @@ export class App {
       this.placePenPop();
       return;
     }
-    if (d.fav) {
-      // star / unstar a pen: three stay in the bar (take one out to put another in), at least one
-      const cur = this.favPens();
-      let f = cur.filter((k) => k !== d.fav);
-      if (f.length === cur.length) {
-        if (cur.length >= 3) return void toast('Three pens are in the bar. Tap a ★ to take one out first.', 2800);
-        f = [...cur, d.fav];
-      }
-      if (!f.length) return void toast('Keep at least one pen in the bar.', 2200);
-      const order = PEN_TYPES.map(([k]) => k as string);
-      store.setSettings({ favPens: f.sort((a, b) => order.indexOf(a) - order.indexOf(b)) });
-      this.fillPopover();
-      this.placePenPop();
-      return;
-    }
+    if (d.fav) return void this.toggleFavPen(d.fav);
     if (d.style) {
+      if (performance.now() - this.penHoldAt < 700) return; // the click that ends a press-and-hold
       if (d.style === t.penStyle) return;
       else {
         this.penLift = d.style;

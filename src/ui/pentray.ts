@@ -1,71 +1,46 @@
 import type { PenKind } from '../types';
 
-// The pen tray: white 3D pens standing tip up (only the top part shows, the bar's edge cuts them), each with its tip or
-// band in the pen's own colour. Pure SVG: sharp at every zoom and screen, nothing downloaded.
+// The pen tray: dark round pens lying in a grey strip, tip to the right (only the front part shows, cut square at the
+// back), each with its tip or band in the pen's own colour. Pure SVG: sharp at every zoom and screen, nothing downloaded.
 
 /** Shared gradients for the round, lit look (one hidden svg at the top of the tray). */
 export const PEN_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <linearGradient id="pb-body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9bac0"/><stop offset=".16" stop-color="#ececef"/><stop offset=".42" stop-color="#ffffff"/><stop offset=".72" stop-color="#f0f0f3"/><stop offset="1" stop-color="#aeafb5"/></linearGradient>
-  <linearGradient id="pb-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f727a"/><stop offset=".28" stop-color="#d9dbe0"/><stop offset=".5" stop-color="#ffffff"/><stop offset=".76" stop-color="#a9abb2"/><stop offset="1" stop-color="#62656d"/></linearGradient>
-  <linearGradient id="pb-shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".38"/><stop offset=".3" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+  <linearGradient id="pb-bar" x1="0" x2="1"><stop offset="0" stop-color="#050506"/><stop offset=".18" stop-color="#2b2c30"/><stop offset=".34" stop-color="#5c5e65"/><stop offset=".44" stop-color="#2a2b2f"/><stop offset=".8" stop-color="#121214"/><stop offset="1" stop-color="#000"/></linearGradient>
+  <linearGradient id="pb-chrome" x1="0" x2="1"><stop offset="0" stop-color="#4b4e55"/><stop offset=".25" stop-color="#c9ccd2"/><stop offset=".42" stop-color="#fff"/><stop offset=".62" stop-color="#9da0a8"/><stop offset="1" stop-color="#3d4046"/></linearGradient>
+  <linearGradient id="pb-gold" x1="0" x2="1"><stop offset="0" stop-color="#7a5a1c"/><stop offset=".3" stop-color="#e8c675"/><stop offset=".45" stop-color="#fff4cf"/><stop offset=".7" stop-color="#c79a3c"/><stop offset="1" stop-color="#6b4c14"/></linearGradient>
+  <linearGradient id="pb-wood" x1="0" x2="1"><stop offset="0" stop-color="#9c6b3c"/><stop offset=".35" stop-color="#f1cf9e"/><stop offset=".6" stop-color="#e0b47a"/><stop offset="1" stop-color="#8a5a2e"/></linearGradient>
+  <linearGradient id="pb-shine" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".3" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
 </defs></svg>`;
 
-/** A shape filled in the pen colour with the round shine over it. */
-const tint = (d: string, col: string, op = 1) => `<path d="${d}" fill="${col}" fill-opacity="${op}"/><path d="${d}" fill="url(#pb-shade)"/>`;
-/** The white body from height y down (the bar's edge hides the end). */
-const body = (y: number) => `<rect x="4" y="${y}" width="24" height="${140 - y}" fill="url(#pb-body)"/>`;
-/** A colour ring round the body. */
-const band = (y: number, h: number, col: string) => tint(`M4 ${y}h24v${h}h-24z`, col);
-/** White neck that narrows from the body to the tip. */
-const neck = (y: number, top: number, w: number) => `<path d="M4 ${y} C4 ${y - 5} ${16 - w / 2 - 2} ${top + 3} ${16 - w / 2} ${top} H${16 + w / 2} C${16 + w / 2 + 2} ${top + 3} 28 ${y - 5} 28 ${y}Z" fill="url(#pb-body)"/>`;
+// Each pen is drawn standing tip up in a 22 x 100 box, then turned to lie tip right.
+/** The dark barrel from height y down. */
+const bar = (y: number) => `<rect x="3" y="${y}" width="16" height="${100 - y}" fill="url(#pb-bar)"/>`;
+/** A ring round the barrel (a colour or a metal), with the round shine. */
+const ring = (y: number, h: number, c: string) => `<rect x="3" y="${y}" width="16" height="${h}" fill="${c}" stroke="#fff" stroke-opacity=".22" stroke-width=".4"/><rect x="3" y="${y}" width="16" height="${h}" fill="url(#pb-shine)"/>`;
+/** A shape in the pen colour with a faint light edge, so black ink still shows on the dark strip. */
+const tint = (d: string, c: string, o = 1) => `<path d="${d}" fill="${c}" fill-opacity="${o}" stroke="#fff" stroke-opacity=".28" stroke-width=".5"/><path d="${d}" fill="url(#pb-shine)"/>`;
+
+const PENS: Record<PenKind, (c: string) => string> = {
+  pen: (c) => `${bar(34)}${ring(34, 2, 'url(#pb-chrome)')}<path d="M4 34 L9.6 9 Q11 5 12.4 9 L18 34Z" fill="url(#pb-bar)"/><path d="M8.4 14 L9.6 9 Q11 5 12.4 9 L13.6 14Z" fill="url(#pb-chrome)"/><circle cx="11" cy="5.4" r="1.5" fill="${c}"/>${ring(50, 3, c)}`,
+  fineliner: (c) => `${bar(36)}<path d="M3 36 C3 31 8 26 8.5 24 H13.5 C14 26 19 31 19 36Z" fill="url(#pb-bar)"/><rect x="9" y="14" width="4" height="10.5" fill="url(#pb-chrome)"/><rect x="10.2" y="6" width="1.6" height="8.5" rx=".6" fill="${c}" stroke="#fff" stroke-opacity=".35" stroke-width=".4"/>${ring(52, 4, c)}`,
+  pencil: (c) => `${tint('M3 36 V100 H19 V36Z', c)}<path d="M3 36 L11 8 L19 36Z" fill="url(#pb-wood)"/>${tint('M8.6 16.4 L11 8 L13.4 16.4Z', c)}<path d="M3 36 l2.7-2 2.6 2 2.7-2 2.6 2 2.7-2 2.7 2Z" fill="${c}"/>`,
+  crayon: (c) => `${tint('M4 38 L7.5 14 Q11 6 14.5 14 L18 38Z', c)}${bar(38)}${ring(40, 2, c)}${ring(60, 2, c)}<rect x="3" y="44" width="16" height="14" fill="${c}" fill-opacity=".9"/><rect x="3" y="44" width="16" height="14" fill="url(#pb-shine)"/>`,
+  marker: (c) => `${bar(36)}<path d="M3 36 C3 31 6 27 6.5 25 H15.5 C16 27 19 31 19 36Z" fill="url(#pb-bar)"/>${tint('M7.2 25 V13 L14.8 8 V25Z', c)}${ring(52, 6, c)}`,
+  fountain: (c) => `${bar(38)}${ring(38, 2, 'url(#pb-gold)')}<path d="M4.5 38 C5 27 8.5 16 11 4 C13.5 16 17 27 17.5 38Z" fill="url(#pb-gold)"/><path d="M11 7 V24" stroke="#3b2a0c" stroke-width=".6"/><circle cx="11" cy="25.4" r="1.2" fill="#3b2a0c"/><path d="M10 5.5 L11 4 L12 5.5Z" fill="${c}"/>${ring(54, 2, 'url(#pb-gold)')}`,
+  watercolor: (c) => `${bar(40)}<path d="M3 40 C3 34 7 28 7.5 26 H14.5 C15 28 19 34 19 40Z" fill="url(#pb-bar)"/><rect x="7.2" y="22" width="7.6" height="5" fill="url(#pb-chrome)"/>${tint('M7.8 22.5 C7.8 15 10 9 11 4 C12 9 14.2 15 14.2 22.5Z', c)}${ring(56, 3, c)}`,
+  brush: (c) => `${bar(42)}<rect x="6" y="26" width="10" height="17" rx="1" fill="url(#pb-chrome)"/><path d="M6 31h10M6 35h10" stroke="#000" stroke-opacity=".25" stroke-width=".7"/>${tint('M6.5 26.5 C6 17 9 9 11 4.5 C13 9 16 17 15.5 26.5Z', c)}`,
+  calligraphy: (c) => `${bar(38)}<path d="M4.5 38 L6.6 15 L17 9 L17.6 38Z" fill="url(#pb-chrome)"/><path d="M6.6 15 L17 9" stroke="#fff" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/><path d="M6.6 15 L17 9" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/><path d="M11.5 13 V27" stroke="#2c2e33" stroke-width=".6"/><circle cx="11.5" cy="28" r="1.1" fill="#2c2e33"/>${ring(54, 3, c)}`,
+  highlighter: (c) => `<rect x="2" y="34" width="18" height="66" fill="url(#pb-bar)"/><path d="M2 34 C2 29 4 25 4.5 23 H17.5 C18 25 20 29 20 34Z" fill="url(#pb-bar)"/>${tint('M5.4 23 V12 L16.6 6 V23Z', c, 0.92)}${ring(50, 9, c)}`,
+};
 
 /**
- * One pen standing tip up (viewBox 32 x 140). The colour the teacher chose for this pen tints its tip and band,
- * as on the iPad pen set; `num` is printed small on the pen in use (its size).
+ * One pen lying tip right (the front 64 of its 100 length shows, cut square at the back). The colour the teacher chose
+ * for this pen tints its tip and band. `fav`: a short teal clip on top marks one of the teacher's three pens.
  */
-export function penSvg(kind: PenKind, color: string, num = ''): string {
-  const c = color;
-  let g = '';
-  switch (kind) {
-    case 'pencil': {
-      // hatched cone, coloured lead
-      const id = `pb-hatch-${c.replace(/[^0-9a-z]/gi, '')}`;
-      g = `<defs><pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)"><rect width="1.6" height="4" fill="${c}" fill-opacity=".5"/></pattern></defs>${body(44)}<path d="M4 44 L16 6 L28 44Z" fill="url(#pb-body)"/><path d="M4 44 L16 6 L28 44Z" fill="url(#${id})"/><path d="M12.7 16.5 L16 6 L19.3 16.5Z" fill="${c}"/>`;
-      break;
-    }
-    case 'fineliner':
-      g = `${body(48)}${neck(48, 34, 9)}<rect x="11.5" y="30" width="9" height="5" rx="1" fill="url(#pb-metal)"/><rect x="14.6" y="12" width="2.8" height="19" fill="url(#pb-metal)"/><rect x="15.2" y="6" width="1.6" height="7" rx=".6" fill="${c}"/>${band(64, 5, c)}`;
-      break;
-    case 'pen':
-      // ball pen: silver cone, coloured ball
-      g = `${body(42)}<path d="M4 42 L12.6 10 Q16 3 19.4 10 L28 42Z" fill="url(#pb-metal)"/><circle cx="16" cy="6.2" r="2" fill="${c}"/>${band(58, 3, c)}`;
-      break;
-    case 'crayon':
-      g = `${body(40)}${tint('M6.5 40 L11.5 13 Q16 4 20.5 13 L25.5 40Z', c)}${band(40, 4, c)}${band(56, 7, c)}`;
-      break;
-    case 'fountain':
-      g = `${body(46)}<path d="M5.5 46 C6 32 11.5 18 16 4 C20.5 18 26 32 26.5 46Z" fill="url(#pb-metal)"/><path d="M16 7 V28" stroke="#3a3c42" stroke-width=".7"/><circle cx="16" cy="29.5" r="1.7" fill="#3a3c42"/><path d="M14.6 5.6 L16 4 L17.4 5.6Z" fill="${c}"/>${band(60, 4.5, c)}`;
-      break;
-    case 'marker':
-      g = `${body(44)}<path d="M4 44 C4 38 8 34 8.5 32 H23.5 C24 34 28 38 28 44Z" fill="url(#pb-body)"/>${tint('M9.5 32 V15 L22.5 7 V32Z', c)}${band(60, 8, c)}`;
-      break;
-    case 'watercolor':
-      g = `${body(46)}${neck(46, 30, 10)}${tint('M11 30.5 C11 20 14 11 16 4 C18 11 21 20 21 30.5Z', c)}${band(58, 3, c)}`;
-      break;
-    case 'brush':
-      g = `${body(50)}${neck(50, 42, 14)}<rect x="9" y="31" width="14" height="12" rx="1" fill="url(#pb-metal)"/><path d="M9 34.5 h14 M9 38.5 h14" stroke="#000" stroke-opacity=".18" stroke-width=".8"/>${tint('M9.6 31.5 C9 20 13 9 16 4.5 C19 9 23 20 22.4 31.5Z', c)}`;
-      break;
-    case 'calligraphy':
-      g = `${body(46)}<path d="M5.5 46 L8.5 17 L24.5 8 L26.5 46Z" fill="url(#pb-metal)"/><path d="M8.5 17 L24.5 8" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><path d="M16.5 14 V32" stroke="#3a3c42" stroke-width=".7"/><circle cx="16.5" cy="33" r="1.5" fill="#3a3c42"/>${band(60, 4.5, c)}`;
-      break;
-    case 'highlighter':
-      g = `${body(42)}<path d="M4 42 C4 36 6 31 6.5 28 H25.5 C26 31 28 36 28 42Z" fill="url(#pb-body)"/>${tint('M7.5 28 V13 L24.5 5 V28Z', c, 0.9)}${band(56, 9, c)}`;
-      break;
-    default:
-      g = body(10);
-  }
-  const label = num ? `<text x="16" y="86" text-anchor="middle" font-size="7.5" font-weight="600" font-family="system-ui,sans-serif" fill="#8e8e93">${num}</text>` : '';
-  return `<svg class="pt-svg" viewBox="0 0 32 140" width="32" height="140" aria-hidden="true">${g}${label}</svg>`;
+export function penSvg(kind: PenKind, color: string, fav = false): string {
+  const g = (PENS[kind] ?? PENS.pen)(color);
+  const clip = fav ? '<rect class="pt-clipm" x="47" y="3.2" width="11" height="2.8" rx="1.4" fill="#2dd4bf"/>' : '';
+  return `<svg class="pt-svg" viewBox="40 0 60 22" width="40" height="14.7" aria-hidden="true"><g transform="translate(100 0) rotate(90)">${g}</g>${clip}</svg>`;
 }
 
 /** #rrggbb from hue (0-360), saturation and lightness (0-100). */
