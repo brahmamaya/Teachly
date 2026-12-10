@@ -12578,3 +12578,12 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 @keyframes nbt-in { from { opacity: 0; translate: 0 -4px; } }
 @media (prefers-reduced-motion: reduce) { #app .nb-tabs, #app .nb-tabs .nbt-in { animation: none; } }
 @media (max-width: 700px) { #app .nb-tabs { left: 8px; translate: none; max-width: calc(100% - 112px); } #app .nb-tabs .nbt-go { max-width: 110px; } }
+
+/* Pages panel: two pages per row (the default; the list icon in the header goes back to one per row). */
+#app .pages-panel:has(.pages-list.cols2) { width: calc(340px * var(--ui)); }
+#app .pages-panel .pages-list.cols2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; align-content: start; gap: 0.75em 0.6em; }
+#app .pages-panel .pages-list.cols2 .pv-pad { grid-column: 1 / -1; }
+#app .pages-panel .pages-list.cols2 .page-thumb { min-width: 0; }
+#app .pages-panel .pages-list.cols2 .page-thumb span { font-size: 0.7em; bottom: 0.35em; left: 0.35em; }
+#app .pages-panel .pages-list.cols2 .pt-tag { font-size: 10px; left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 1px 5px; }
+#app .pages-panel .pages-head .pg-cols { border-radius: 50%; width: 2.1em; height: 2.1em; display: grid; place-items: center; }

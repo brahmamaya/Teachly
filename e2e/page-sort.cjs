@@ -6,6 +6,7 @@ const SHOT = process.env.SHOT;
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  await ctx.addInitScript(() => { try { const k = 'teachly.settings'; const s = JSON.parse(localStorage.getItem(k) || '{}'); if (!('pagesGrid' in s)) localStorage.setItem(k, JSON.stringify({ ...s, pagesGrid: false })); } catch {} }); // these checks are for one page per row
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
@@ -36,7 +37,7 @@ const SHOT = process.env.SHOT;
   const target = y0 - step * 2;
   for (let i = 1; i <= 12; i++) await tp('touchMove', x, y0 + ((target - y0) * i) / 12);
   await page.waitForTimeout(250);
-  const shifted = await page.evaluate(() => [...document.querySelectorAll('.pages-list .page-thumb')].filter((t) => t.style.transform.includes('translateY')).length);
+  const shifted = await page.evaluate(() => [...document.querySelectorAll('.pages-list .page-thumb')].filter((t) => /translate\(0px, -?[1-9]/.test(t.style.transform)).length);
   check('the other pages slide aside to make room', shifted === 2, String(shifted));
   if (SHOT) await page.screenshot({ path: SHOT + '/page-sort.png' });
   await tp('touchEnd');
@@ -106,6 +107,25 @@ const SHOT = process.env.SHOT;
   await page.waitForTimeout(2500);
   const st2 = await page.evaluate(() => { const { store } = window.__teachly; return { n: store.doc.pages.length, at: store.index, firstNew: !!store.doc.pages[12]?.els[0]?.pdf, last: store.doc.pages[11].id }; });
   check('"At the end": its 3 pages come after the last page and the first of them opens', st2.n === 15 && st2.at === 12 && st2.firstNew && st2.last === 'p12', JSON.stringify(st2));
+
+  // two pages per row (the default): hold page 6 and drag it onto the place of page 3; the pages between move along
+  await page.evaluate(() => { const { store } = window.__teachly; store.setSettings({ pagesGrid: true }); store.commit(Array.from({ length: 8 }, (_, i) => ({ ...store.doc.pages[0], id: 'g' + (i + 1), els: [] })), 0); });
+  await page.waitForTimeout(500);
+  if (!(await page.$('.pages-list.cols2'))) { await page.click('[data-act=pages]'); await page.waitForTimeout(800); }
+  check('pages panel shows two pages per row', await page.evaluate(() => { const t = [...document.querySelectorAll('.pages-list .page-thumb')].map((x) => x.getBoundingClientRect()); return !!document.querySelector('.pages-list.cols2') && Math.abs(t[0].top - t[1].top) < 2 && t[1].left > t[0].right; }));
+  const gOrder = () => page.evaluate(() => window.__teachly.store.doc.pages.map((p) => p.id.slice(1)).join(','));
+  const g6 = await thumb(5), g3 = await thumb(2);
+  const gx0 = g6.x + g6.width / 2, gy0 = g6.y + g6.height / 2, gx1 = g3.x + g3.width / 2, gy1 = g3.y + g3.height / 2;
+  await tp('touchStart', gx0, gy0);
+  await page.waitForTimeout(600);
+  for (let i = 1; i <= 12; i++) await tp('touchMove', gx0 + ((gx1 - gx0) * i) / 12, gy0 + ((gy1 - gy0) * i) / 12);
+  await page.waitForTimeout(250);
+  const gShift = await page.evaluate(() => [...document.querySelectorAll('.pages-list .page-thumb')].filter((t) => t.style.transform && t.style.transform !== 'none').length);
+  check('grid: the 3 pages between move along to make room', gShift === 3, String(gShift));
+  if (SHOT) await page.screenshot({ path: SHOT + '/page-sort-grid.png' });
+  await tp('touchEnd');
+  await page.waitForTimeout(500);
+  check('grid: page 6 is now page 3', (await gOrder()) === '1,2,6,3,4,5,7,8', await gOrder());
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();
