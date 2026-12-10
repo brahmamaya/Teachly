@@ -1278,7 +1278,9 @@ export class App {
         const pens = pop.querySelector('.pt-pens') as HTMLElement;
         if (keepScroll !== null) pens.scrollTop = keepScroll;
         this.wirePenHold(pop);
-        pens.classList.toggle('scroll', pens.scrollHeight > pens.clientHeight + 1); // too tall: it scrolls, so it clips
+        // too tall for the screen (phones): a smaller strip first; still too tall: it scrolls (and so clips the pen in use)
+        pens.classList.toggle('compact', pens.scrollHeight > pens.clientHeight + 1);
+        pens.classList.toggle('scroll', pens.scrollHeight > pens.clientHeight + 1);
         this.penLift = '';
         if (this.penWheel) this.wireFlower(pop.querySelector('.pt-wheelbox') as HTMLElement);
         break;
@@ -1687,7 +1689,7 @@ export class App {
       return `<span class="pt-slot"><button class="pt-pen${on ? ' on' : ''}${this.penLift === k ? ' rise' : ''}" data-style="${k}" title="${n}" aria-label="${n}" role="option" aria-selected="${on}">${penSvg(k as PenKind, col, f)}</button><button class="pt-fav${f ? ' on' : ''}" data-fav="${k}" aria-pressed="${f}" aria-label="${f ? `Take ${n} out of my three pens` : `Make ${n} one of my three pens`}">${f ? '★' : '☆'}</button></span>`;
     }).join('');
     const more = PEN_TYPES.length - list.length;
-    return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
+    return `${pens}<button class="pt-more${this.penMore ? ' open' : ''}" data-penmore aria-expanded="${this.penMore}" title="${this.penMore ? 'Show only my three pens' : 'More pens'}" aria-label="${this.penMore ? 'Show only my three pens' : `${more} more pens`}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="${this.penMore ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>${this.penMore ? '' : `<b>+${more}</b>`}</button>`;
   }
 
   /** Add a pen to the teacher's three, or take it out (three at most, one at least). */
