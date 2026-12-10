@@ -285,6 +285,11 @@ function hexAlpha(): number {
   return typeof a === 'number' && a >= 0.2 && a <= 1 ? a : 1;
 }
 
+/** How far along its track a slider value sits, as a CSS percentage (the filled part of the pen-size slider). */
+function sliderPct(v: number, min: number, max: number): string {
+  return `${(((v - min) / (max - min)) * 100).toFixed(1)}%`;
+}
+
 export class App {
   board: Board;
   editor: TextEditor;
@@ -346,7 +351,7 @@ export class App {
 
     this.toolbar = root.querySelector('.toolbars') as HTMLElement;
     this.grid = new PagesGrid(root, () => this.renderToolbar());
-    this.pages = new PagesPanel(root, () => { this.renderToolbar(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y));
+    this.pages = new PagesPanel(root, () => { this.renderToolbar(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     new QuickBar(root);
@@ -548,6 +553,21 @@ export class App {
     this.placeMiddle(); // the "Middle" bar is placed for the row's real width
   }
 
+  /** The pen colour changed: its dot in the toolbar gives a small bounce, so the teacher sees the new colour land. */
+  private lastInk = '';
+  private popInk(): void {
+    const t = store.tool;
+    const ink = t.penStyle === 'highlighter' ? t.hlColor : t.color;
+    const was = this.lastInk;
+    this.lastInk = ink;
+    if (!was || was === ink) return;
+    this.toolbar.querySelectorAll<HTMLElement>('.tb-left .pr-dot.cur, .tb-left [data-tool=pen] .swatch-dot').forEach((d) => {
+      d.classList.remove('ink-pop');
+      void d.offsetWidth; // restart the bounce when colours are picked quickly
+      d.classList.add('ink-pop');
+    });
+  }
+
   private markActive(): void {
     const t = store.tool;
     // which menu / panel is open: only a class changes (the whole toolbar used to be rebuilt each time a menu opened)
@@ -571,6 +591,7 @@ export class App {
       sl.setAttribute('aria-pressed', String(!!t.slide));
     }
     this.moveIndicator(left);
+    this.popInk();
     this.toolbar.querySelectorAll('.hexdock .hx').forEach((h) => h.classList.remove('active'));
     this.renderHex();
     this.syncA11y();
@@ -628,6 +649,7 @@ export class App {
     this.markReadOnly();
     this.placeMiddle();
     this.moveIndicator(left);
+    this.popInk();
     this.syncA11y();
     if (this.popover) {
       const anchor = this.toolbar.querySelector(`${this.popFromHex ? '.hexdock ' : ''}[data-tool="${this.popFor}"],${this.popFromHex ? '.hexdock ' : ''}[data-pop="${this.popFor}"]`) as HTMLElement | null;
@@ -1680,7 +1702,7 @@ export class App {
             <div class="pt-cpanel">
               <div class="swatches pt-cols">${cols.map((c) => `<button class="pt-col ${c === color ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}<button class="pt-col pt-wheel${cols.includes(color) || this.penWheel ? '' : ' on'}${this.penWheel ? ' open' : ''}" data-wheel aria-expanded="${this.penWheel}" aria-label="More colours"></button></div>
               <div class="pt-opts n3-size">
-                <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" value="${size}" data-pensize aria-label="Size">
+                <input type="range" id="pen-size" min="1" max="${hl ? 60 : 40}" step="0.1" value="${size}" style="--p:${sliderPct(size, 1, hl ? 60 : 40)}" data-pensize aria-label="Size">
               </div>
             </div>`;
   }
@@ -1971,6 +1993,7 @@ export class App {
     // Write straight into the tool state: no toolbar rebuild on every tick.
     if (el.dataset.pensize !== undefined) {
       Object.assign(store.tool, store.tool.penStyle === 'highlighter' ? { hlSize: v } : { size: v });
+      el.style.setProperty('--p', sliderPct(v, Number(el.min), Number(el.max)));
       const prev = this.popover?.querySelector('[data-penprev]') as HTMLElement | null;
       if (prev) prev.style.width = prev.style.height = `${Math.min(26, v + 2)}px`;
     } else if (el.dataset.hexsize !== undefined) {
@@ -2033,9 +2056,9 @@ export class App {
     const b = this.board;
     switch (act) {
       case 'undo':
-        return store.undo();
+        return b.turn('fade', () => store.undo());
       case 'redo':
-        return store.redo();
+        return b.turn('fade', () => store.redo());
       case 'pages':
         this.closePopover();
         this.pages.toggle();
@@ -2057,17 +2080,17 @@ export class App {
         );
       }
       case 'zoom-reset':
-        return b.fitPage();
+        return b.fitPage(true);
       case 'prev':
-        return store.goTo(store.index - 1);
+        return b.turn('prev', () => store.goTo(store.index - 1));
       case 'next':
         if (store.index === store.doc.pages.length - 1) {
-          store.addPage();
+          b.turn('new', () => store.addPage());
           toast(`Page ${store.index + 1}`);
-        } else store.goTo(store.index + 1);
+        } else b.turn('next', () => store.goTo(store.index + 1));
         return;
       case 'page':
-        store.addPage();
+        b.turn('new', () => store.addPage());
         return toast(`Page ${store.index + 1}`);
       case 'clear':
         if (store.page.els.some((e) => !e.locked)) {
@@ -3010,8 +3033,8 @@ export class App {
       if (e.key === ' ' && !this.board.spaceDown) {
         this.board.spaceDown = true;
         this.board.updateCursor();
-      } else if (ctrl && k === 'z' && !e.shiftKey) store.undo();
-      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) store.redo();
+      } else if (ctrl && k === 'z' && !e.shiftKey) this.board.turn('fade', () => store.undo());
+      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) this.board.turn('fade', () => store.redo());
       else if (ctrl && k === 's') void saveNotebookDialog(this.root);
       else if (ctrl && k === 'c') copySelection();
       else if (ctrl && k === 'v') return; // handled by the paste event
