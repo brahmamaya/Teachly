@@ -40,7 +40,7 @@ const PENS: Record<PenKind, (c: string) => string> = {
 export function penSvg(kind: PenKind, color: string, fav = false): string {
   const g = (PENS[kind] ?? PENS.pen)(color);
   const clip = fav ? '<rect class="pt-clipm" x="47" y="3.2" width="11" height="2.8" rx="1.4" fill="#2dd4bf"/>' : '';
-  return `<svg class="pt-svg" viewBox="40 0 60 22" width="40" height="14.7" aria-hidden="true"><g transform="translate(100 0) rotate(90)">${g}</g>${clip}</svg>`;
+  return `<svg class="pt-svg" viewBox="14 0 86 22" width="77.4" height="19.8" aria-hidden="true"><g transform="translate(100 0) rotate(90)">${g}</g>${clip}</svg>`;
 }
 
 /** #rrggbb from hue (0-360), saturation and lightness (0-100). */
