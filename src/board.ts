@@ -484,7 +484,7 @@ export class Board {
   /**
    * Rubber band at the zoom limits: pinching past the largest or smallest zoom lets the board give a little (with
    * growing resistance) and it springs back when the fingers lift. `over` is asked zoom / allowed zoom (1 = within).
-   * Only a CSS transform on the layers (cheap); not on classroom boards or with calm motion.
+   * Only a CSS transform on the layers (cheap, so also on classroom boards); none with calm motion.
    */
   private stretchK = 1;
   /** Behind the moving layers the page colour shows (not the white of the window) while they slide or shrink. */
@@ -492,7 +492,7 @@ export class Board {
     if (this.el.style.backgroundColor !== store.page.bg) this.el.style.backgroundColor = store.page.bg;
   }
   private stretch(over: number, x: number, y: number): void {
-    if (this.fxOff() || this.fxLite()) return;
+    if (this.fxOff()) return;
     const k = over >= 1 ? 1 + Math.min(0.12, (over - 1) * 0.35) : 1 - Math.min(0.1, (1 - over) * 0.35);
     if (Math.abs(k - this.stretchK) < 1e-3) return;
     this.stretchK = k;
@@ -513,9 +513,66 @@ export class Board {
       if (l.animate) l.animate([{ transformOrigin: o, transform: `scale(${k})` }, { transformOrigin: o, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
     }
   }
+  /**
+   * Fixed board, finger swept up or down: the page follows the finger (half its way), and at the first / last page it
+   * gives with growing resistance and stretches a little from that edge, like iOS / Android overscroll. On release
+   * it turns from where it is (turn() starts from `turnFrom`) or springs back. Only a transform on the three layers
+   * (cheap, also on classroom boards); none with calm motion.
+   */
+  private pullY = 0;
+  /** A finger tried to write with "stylus only" on: the hint waits for the lift (a page swipe is not a mistake). */
+  private penOnlyHint = false;
+  private sayPenOnly(swiped: boolean): void {
+    if (!this.penOnlyHint) return;
+    this.penOnlyHint = false;
+    if (swiped) return;
+    this.penOnlyHintAt = performance.now();
+    toast('"Stylus only" is on: fingers do not draw, erase or point. Turn it off in Menu ▸ Settings ▸ Stylus only', 4500);
+  }
+  private turnFrom = 0;
+  private pull(dx: number, dy: number): void {
+    if (this.fxOff()) return;
+    if (Math.abs(dy) < Math.abs(dx) * 1.2) dy = 0;
+    const H = this.h || 1, a = Math.abs(dy), sg = Math.sign(dy);
+    const to = store.index + (dy < 0 ? 1 : -1);
+    const can = this.pageScroll && dy !== 0 && to >= 0 && to < store.doc.pages.length;
+    // rubber band: (1 - 1 / (x c / d + 1)) d, the curve iOS uses (c = 0.55)
+    const d = H * (can ? 0.45 : 0.22);
+    const y = sg * d * (1 - 1 / ((a * 0.55) / d + 1));
+    this.pullY = y;
+    this.backFill();
+    const s = can || !y ? 1 : 1 + Math.min(0.035, (Math.abs(y) / H) * 0.3);
+    for (const l of [this.bg, this.ink, this.overlay]) {
+      l.style.transformOrigin = y > 0 ? '50% 0' : '50% 100%';
+      l.style.transform = y ? `translateY(${y.toFixed(1)}px)${s !== 1 ? ` scaleY(${s.toFixed(4)})` : ''}` : '';
+    }
+  }
+  /** The finger lifted after a pull: the page turns (`dir`) from where it is, or springs back softly. */
+  private endPull(dir: 1 | -1 | 0): void {
+    const y = this.pullY;
+    if (!y) return void (dir && this.onPageScroll?.(dir));
+    this.pullY = 0;
+    const was = [this.bg, this.ink, this.overlay].map((l) => [l, l.style.transformOrigin, l.style.transform] as const);
+    for (const [l] of was) l.style.transform = '';
+    const to = store.index + dir;
+    if (dir && to >= 0 && to < store.doc.pages.length) {
+      this.turnFrom = y;
+      this.onPageScroll?.(dir);
+      this.turnFrom = 0;
+      return;
+    }
+    for (const [l, o, t] of was) l.animate([{ transformOrigin: o, transform: t }, { transformOrigin: o, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }
+  /** A pull that ends without a release (touch lost, cancel): the page goes straight back. */
+  private dropPull(): void {
+    this.penOnlyHint = false;
+    if (!this.pullY) return;
+    this.pullY = 0;
+    for (const l of [this.bg, this.ink, this.overlay]) l.style.transform = '';
+  }
   /** "No page before this one": the board gives a small bump to the side and settles (Prev on the first page). */
   bump(dir: 1 | -1): void {
-    if (this.fxOff() || this.fxLite()) return;
+    if (this.fxOff()) return;
     this.stopFx();
     // only the writing moves (the page background stays, so no empty edge shows at the side)
     const anims = [this.ink, this.overlay].map((l) =>
@@ -531,6 +588,27 @@ export class Board {
   }
 
   /**
+   * The picture of the old page for a page turn. Kept for a few seconds and used again, so flipping through pages
+   * does not make (and the GPU take in) a new full-screen canvas on every tap: that was a small hitch at the start.
+   */
+  private ghostCv: HTMLCanvasElement | null = null;
+  private ghostDrop = 0;
+  private ghostCanvas(): HTMLCanvasElement {
+    let c = this.ghostCv;
+    if (!c || c.width !== this.bg.width || c.height !== this.bg.height) {
+      c = this.ghostCv = document.createElement('canvas');
+      c.className = 'layer fx-ghost';
+      c.width = this.bg.width;
+      c.height = this.bg.height;
+    }
+    clearTimeout(this.ghostDrop);
+    this.ghostDrop = window.setTimeout(() => {
+      if (this.ghostCv && !this.ghostCv.isConnected) this.ghostCv = null;
+    }, 10000);
+    return c;
+  }
+
+  /**
    * Changes what the board shows with a short animation: 'next' / 'prev' turn the page sideways, 'new' brings a
    * fresh page, 'fade' melts the old picture into the new one (undo, redo). The old view is copied once into a
    * picture that slides and fades away above the new one; only that picture and the two layers move (cheap).
@@ -539,15 +617,13 @@ export class Board {
   turn(kind: 'next' | 'prev' | 'new' | 'fade' | 'up' | 'down', change: () => void): void {
     this.stopFx();
     if (this.fxOff() || (kind === 'fade' && this.fxLite())) return change();
-    const page = store.page.id, rev = store.doc.rev;
+    const page = store.page.id, rev = store.doc.rev, from = this.turnFrom;
     let ghost: HTMLCanvasElement | null = null;
     if (!this.fxLite()) {
       this.renderNow();
-      ghost = document.createElement('canvas');
-      ghost.className = 'layer fx-ghost';
-      ghost.width = this.bg.width;
-      ghost.height = this.bg.height;
+      ghost = this.ghostCanvas();
       const g = ghost.getContext('2d')!;
+      g.clearRect(0, 0, ghost.width, ghost.height);
       g.drawImage(this.bg, 0, 0);
       g.drawImage(this.ink, 0, 0);
     }
@@ -559,15 +635,18 @@ export class Board {
     const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
     if (ghost) {
       this.ink.after(ghost);
-      const out = kind === 'fade' ? 'none' : kind === 'up' || kind === 'down' ? `translateY(${kind === 'down' ? d : -d}px)` : `translateX(${kind === 'prev' ? d : -d}px)`;
-      const a = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: out }], { duration: kind === 'fade' ? 200 : 280, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+      // after a finger pull the old page goes on from where the finger left it (no jump back to the middle)
+      const vy = kind === 'down' ? d : -d;
+      const start = from ? `translateY(${from}px)` : 'none';
+      const out = kind === 'fade' ? 'none' : kind === 'up' || kind === 'down' ? `translateY(${from + vy}px)` : `translateX(${kind === 'prev' ? d : -d}px)`;
+      const a = ghost.animate([{ opacity: 1, transform: start }, { opacity: 0, transform: out }], { duration: kind === 'fade' ? 200 : 300, easing: 'cubic-bezier(0.33, 0, 0.2, 1)', fill: 'forwards' });
       a.onfinish = () => this.stopFx();
       anims.push(a);
     }
     if (kind !== 'fade') {
-      const from = this.fxLite() ? 'none' : kind === 'new' ? 'scale(0.97)' : kind === 'up' || kind === 'down' ? `translateY(${kind === 'down' ? -d : d}px)` : `translateX(${kind === 'prev' ? -d : d}px)`;
+      const inFrom = this.fxLite() ? 'none' : kind === 'new' ? 'scale(0.97)' : kind === 'up' || kind === 'down' ? `translateY(${kind === 'down' ? -d : d}px)` : `translateX(${kind === 'prev' ? -d : d}px)`;
       // only the ink moves: the paper stays put under the fading copy, so the middle of the turn never looks washed out
-      for (const l of [this.ink]) anims.push(l.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: this.fxLite() ? 200 : 320, easing: ease }));
+      for (const l of [this.ink]) anims.push(l.animate([{ opacity: 0, transform: inFrom }, { opacity: 1, transform: 'none' }], { duration: this.fxLite() ? 200 : 360, easing: ease }));
     }
     this.fx = { ghost, anims };
   }
@@ -1082,7 +1161,10 @@ export class Board {
           this.gesture = null;
           this.unstretch();
         }
-        if (r === 'pan') this.panStart = null;
+        if (r === 'pan') {
+          this.panStart = null;
+          this.dropPull();
+        }
         // Finish (keep) whatever that lost touch was writing.
         if ((r === 'tool' || r === 'override') && lost) {
           this.tool.up(lost);
@@ -1188,8 +1270,8 @@ export class Board {
     const slidePan = slide && (p.button === 2 || fingerRest || (!laser && !multi && p.type !== 'pen'));
     // A finger tries to write while "stylus only" is on: say why nothing appears, and where to change it.
     if (fingerRest && !slide && (store.tool.tool === 'pen' || store.tool.tool === 'eraser' || store.tool.tool === 'laser') && now - this.lastPenAt > 1200 && now - this.penOnlyHintAt > 15000) {
-      this.penOnlyHintAt = now;
-      toast('"Stylus only" is on: fingers do not draw, erase or point. Turn it off in Menu ▸ Settings ▸ Stylus only', 4500);
+      // said when the finger lifts, and only if it was not a page swipe (endPull)
+      this.penOnlyHint = true;
     }
     // Read only: every touch, pen or mouse only slides the board (double-tap zooms); nothing is written.
     const ro = store.readOnly;
@@ -1257,7 +1339,8 @@ export class Board {
         this.updateGesture();
         break;
       case 'pan':
-        if (this.panStart) {
+        if (this.panStart && !this.free && p.type === 'touch') this.pull(p.sx - this.panStart.sx, p.sy - this.panStart.sy);
+        else if (this.panStart) {
           const c = this.panStart.cam;
           this.setCam({ x: c.x - (p.sx - this.panStart.sx) / c.z, y: c.y - (p.sy - this.panStart.sy) / c.z, z: c.z });
           this.trackAt(p.sx, p.sy);
@@ -1291,10 +1374,12 @@ export class Board {
       case 'pan': {
         // "Stylus only" on the fixed board: a finger swept up or down turns the page, like scrolling a book
         const ps = this.panStart;
-        if (ps && p.type === 'touch' && this.pageScroll) {
+        if (ps && p.type === 'touch' && !this.free) {
           const dx = p.sx - ps.sx, dy = p.sy - ps.sy;
-          if (Math.abs(dy) > 90 && Math.abs(dy) > Math.abs(dx) * 1.6) this.onPageScroll?.(dy < 0 ? 1 : -1);
-        }
+          const vert = Math.abs(dy) > Math.abs(dx) * 1.6;
+          this.sayPenOnly(vert && Math.abs(dy) > 80);
+          this.endPull(this.pageScroll && Math.abs(dy) > 80 && vert ? (dy < 0 ? 1 : -1) : 0);
+        } else this.sayPenOnly(false);
         if (this.panStart) this.coast();
         this.panStart = null;
         this.el.classList.remove('panning');
@@ -1367,6 +1452,7 @@ export class Board {
     this.routed.clear();
     this.gesture = null;
     this.panStart = null;
+    this.dropPull();
   }
 
   updateCursor(): void {
