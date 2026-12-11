@@ -88,6 +88,8 @@ export class PenTool implements Tool {
       if (fastInkStart(cx, cy, l.size * (style === 'fineliner' ? 0.55 : 1) * this.board.cam.z, l.color)) l.fast = [cx, cy];
     }
     if (l.marker) {
+      const pad = this.pad(l);
+      this.board.wetFit(x - pad, y - pad, x + pad, y + pad);
       const ctx = this.wetStyle(l);
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -146,6 +148,17 @@ export class PenTool implements Tool {
     this.settle(l);
     const P = l.sm, n = P.length / 3;
     if (n - 1 <= l.drawnTo) return;
+    // classroom boards: the wet canvas is only a box around the writing; it grows (and draws it all again) if needed
+    let x1 = l.midX, y1 = l.midY, x2 = x1, y2 = y1;
+    for (let k = Math.max(0, l.drawnTo); k < n; k++) {
+      const x = P[k * 3], y = P[k * 3 + 1];
+      if (x < x1) x1 = x;
+      if (x > x2) x2 = x;
+      if (y < y1) y1 = y;
+      if (y > y2) y2 = y;
+    }
+    const pad = this.pad(l);
+    if (this.board.wetFit(x1 - pad, y1 - pad, x2 + pad, y2 + pad)) return;
     const ctx = this.wetStyle(l);
     ctx.beginPath();
     ctx.moveTo(l.midX, l.midY);
@@ -213,6 +226,28 @@ export class PenTool implements Tool {
       for (let i = 0; i < l.predicted.length; i += 3) ctx.lineTo(l.predicted[i], l.predicted[i + 1]);
       ctx.stroke();
     }
+  }
+
+  /** Half the widest a line of this pen can be drawn, and a little more (board units). */
+  private pad(l: Live): number {
+    return l.size * 0.9 + 3 * this.board.px;
+  }
+
+  /** Where the lines still drawn on the wet layer lie (for the wet canvas's box on classroom boards). */
+  wetBounds(): [number, number, number, number] | null {
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, pad = 0;
+    for (const l of this.live.values()) {
+      if (!l.marker || l.snapped) continue;
+      const P = l.pts;
+      for (let i = 0; i < P.length; i += 3) {
+        if (P[i] < x1) x1 = P[i];
+        if (P[i] > x2) x2 = P[i];
+        if (P[i + 1] < y1) y1 = P[i + 1];
+        if (P[i + 1] > y2) y2 = P[i + 1];
+      }
+      pad = Math.max(pad, this.pad(l));
+    }
+    return x1 <= x2 ? [x1 - pad, y1 - pad, x2 + pad, y2 + pad] : null;
   }
 
   /** The wet layer was cleared (a line finished, or the view moved): draw the lines still being written. */

@@ -44,6 +44,8 @@ export interface Tool {
   hidden?(): Set<string> | null;
   /** Redraw lines still being written on the wet-ink layer; true if any. */
   redrawWet?(ctx: CanvasRenderingContext2D): boolean;
+  /** Where the lines still being written lie (board coordinates, line width included), for the wet canvas's box. */
+  wetBounds?(): [number, number, number, number] | null;
   /** Once per frame, before drawing: add what was written since the last frame (wet ink). */
   frame?(): void;
   /** Where the pen tip of the line being written is (world units), or null: the tip canvas is placed there. */
@@ -714,6 +716,13 @@ export class Board {
       c.style.width = `${r.width}px`;
       c.style.height = `${r.height}px`;
     }
+    this.wetFull = !liteDevice();
+    if (!this.wetFull) this.placeWet(0, 0, 0, 0);
+    else {
+      this.wetBox = { x: 0, y: 0, w: cw, h: ch };
+      this.wet.style.transform = '';
+      this.wet.style.visibility = '';
+    }
     const ts = Math.round(TIP * this.dpr);
     this.tip.width = this.tip.height = ts;
     this.tip.style.width = this.tip.style.height = `${ts / this.dpr}px`;
@@ -772,11 +781,73 @@ export class Board {
     this.dirty.delete('overlay');
   }
 
+  /**
+   * Classroom boards: the wet-ink canvas covers only the lines being written (a box in the board's device pixels),
+   * not the whole screen. A board whose browser draws canvases without the GPU copies every changed canvas whole to
+   * the screen in every frame: a full-screen wet layer cost about 20 ms a frame there (writing lagged), a box around
+   * a word costs almost nothing. Elsewhere (GPU canvases) the full-screen layer stays.
+   */
+  private wetFull = true;
+  /** Where the wet canvas sits (device pixels of the board; w = 0: nothing being written). */
+  private wetBox = { x: 0, y: 0, w: 0, h: 0 };
+  private placeWet(x: number, y: number, w: number, h: number): void {
+    const b = this.wetBox, c = this.wet, d = this.dpr;
+    Object.assign(b, { x, y, w, h });
+    c.width = Math.max(1, w);
+    c.height = Math.max(1, h);
+    c.style.width = `${Math.max(1, w) / d}px`;
+    c.style.height = `${Math.max(1, h) / d}px`;
+    c.style.transform = `translate(${x / d}px, ${y / d}px)`;
+    c.style.visibility = w && h ? '' : 'hidden';
+  }
+  /** A box in board coordinates as a box of the board's device pixels, with room to grow, kept on the screen. */
+  private wetRect(x1: number, y1: number, x2: number, y2: number): [number, number, number, number] {
+    const c = this.cam, k = c.z * this.dpr, m = Math.round(160 * this.dpr);
+    const X1 = Math.max(0, Math.floor((x1 - c.x) * k) - m), Y1 = Math.max(0, Math.floor((y1 - c.y) * k) - m);
+    const X2 = Math.min(this.ink.width, Math.ceil((x2 - c.x) * k) + m), Y2 = Math.min(this.ink.height, Math.ceil((y2 - c.y) * k) + m);
+    return [X1, Y1, Math.max(0, X2 - X1), Math.max(0, Y2 - Y1)];
+  }
+  private wetTransform(ctx: CanvasRenderingContext2D): void {
+    const c = this.cam, d = this.dpr, b = this.wetBox;
+    ctx.setTransform(d * c.z, 0, 0, d * c.z, -c.x * c.z * d - b.x, -c.y * c.z * d - b.y);
+  }
+  /**
+   * The tool is about to add wet ink inside this box (board coordinates, line width included). On classroom boards
+   * the wet canvas grows to take it in; true when it grew (it was cleared and the tool drew its lines again).
+   */
+  wetFit(x1: number, y1: number, x2: number, y2: number): boolean {
+    if (this.wetFull) return false;
+    const c = this.cam, k = c.z * this.dpr, b = this.wetBox;
+    const X1 = Math.floor((x1 - c.x) * k), Y1 = Math.floor((y1 - c.y) * k), X2 = Math.ceil((x2 - c.x) * k), Y2 = Math.ceil((y2 - c.y) * k);
+    const W = this.ink.width, H = this.ink.height;
+    if (b.w && Math.max(0, X1) >= b.x && Math.max(0, Y1) >= b.y && Math.min(W, X2) <= b.x + b.w && Math.min(H, Y2) <= b.y + b.h) return false;
+    const r = this.wetRect(x1, y1, x2, y2);
+    if (b.w) {
+      const nx = Math.min(b.x, r[0]), ny = Math.min(b.y, r[1]);
+      r[2] = Math.max(b.x + b.w, r[0] + r[2]) - nx;
+      r[3] = Math.max(b.y + b.h, r[1] + r[3]) - ny;
+      r[0] = nx;
+      r[1] = ny;
+    }
+    if (r[0] === b.x && r[1] === b.y && r[2] === b.w && r[3] === b.h) return false;
+    this.placeWet(...r);
+    this.version++;
+    this.wetTransform(this.wetCtx);
+    this.wetDirty = !!this.tool.redrawWet?.(this.wetCtx);
+    return true;
+  }
+  /** The wet ink into a frame of a lesson video (`k`: video pixels per board CSS pixel). */
+  drawWetTo(ctx: CanvasRenderingContext2D, k: number): void {
+    if (this.wetFull) return void ctx.drawImage(this.wet, 0, 0, this.w * k, this.h * k);
+    const b = this.wetBox, d = this.dpr;
+    if (b.w && b.h) ctx.drawImage(this.wet, (b.x / d) * k, (b.y / d) * k, (b.w / d) * k, (b.h / d) * k);
+  }
+
   /** Set the wet-ink canvas up for drawing in board coordinates. */
   wetBegin(): CanvasRenderingContext2D {
     this.version++;
     const ctx = this.wetCtx;
-    this.worldTransform(ctx);
+    this.wetTransform(ctx);
     this.wetDirty = true;
     return ctx;
   }
@@ -784,11 +855,23 @@ export class Board {
   /** Clear the wet ink and let the tool redraw what is still being written. */
   renderWet(): void {
     const ctx = this.wetCtx;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, this.wet.width, this.wet.height);
+    if (this.wetFull) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.wet.width, this.wet.height);
+    } else {
+      // a new box around what is still being written (nothing: an empty, hidden canvas)
+      const r = this.tool.wetBounds?.() ?? null;
+      const box: [number, number, number, number] = r ? this.wetRect(...r) : [0, 0, 0, 0];
+      const b = this.wetBox;
+      if (box[2] !== b.w || box[3] !== b.h || box[0] !== b.x || box[1] !== b.y) this.placeWet(...box);
+      else if (b.w) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.wet.width, this.wet.height);
+      }
+    }
     this.wetDirty = false;
     this.wetLater = false;
-    this.worldTransform(ctx);
+    this.wetTransform(ctx);
     if (this.tool.redrawWet?.(ctx)) this.wetDirty = true;
   }
 

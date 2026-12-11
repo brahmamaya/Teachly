@@ -215,7 +215,7 @@ async function startOrStop(board: Board, host: HTMLElement): Promise<void> {
       bctx.drawImage(board.ink, 0, 0, out.width, out.height);
     }
     ctx.drawImage(base, 0, 0);
-    if (board.wetShown) ctx.drawImage(board.wet, 0, 0, out.width, out.height);
+    if (board.wetShown) board.drawWetTo(ctx, out.width / board.w);
     // the last bit of the line being written (the small canvas at the pen tip)
     const tp = board.tipPlace, kx = out.width / board.w;
     if (tp) ctx.drawImage(board.tip, tp.x * kx, tp.y * kx, tp.s * kx, tp.s * kx);
