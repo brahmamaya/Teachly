@@ -603,6 +603,11 @@ export class Board {
       c.width = this.bg.width;
       c.height = this.bg.height;
     }
+    // Shown at the board's size, like the other layers: without it a canvas shows at its own pixel size, so on a
+    // phone or iPad (2-3 device pixels a point) the old picture showed 2-3 times too big while it faded (undo dimmed
+    // the whole page and pieces of the writing flashed near the toolbar).
+    c.style.width = `${this.w}px`;
+    c.style.height = `${this.h}px`;
     clearTimeout(this.ghostDrop);
     this.ghostDrop = window.setTimeout(() => {
       if (this.ghostCv && !this.ghostCv.isConnected) this.ghostCv = null;
