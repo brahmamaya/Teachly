@@ -13,13 +13,15 @@ const { check, finish } = require('./lib.cjs');
   const tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
   // the yellow pixels of the given canvases, put together (only the board's own canvases)
   const ink = (which) => page.evaluate((which) => {
-    const cs = [...document.querySelectorAll('canvas')].filter((c) => which.some((w) => c.classList.contains(w)));
+    const cs = [...document.querySelectorAll('canvas')].filter((c) => which.some((w) => c.classList.contains(w)) && !c.classList.contains('wet'));
     const w = cs[0].width, h = cs[0].height, o = document.createElement('canvas');
     o.width = w; o.height = h;
     const g = o.getContext('2d');
     cs.forEach((c) => g.drawImage(c, 0, 0));
     // the small canvas at the pen tip (the last bit of the line), where it sits
     const b = window.teachly.board, k = w / b.w;
+    // the wet canvas (on classroom boards only a box around the writing), where it sits
+    if (which.includes('wet') && b.wetShown) b.drawWetTo(g, k);
     if (which.includes('overlay') && b.tipPlace) g.drawImage(b.tip, b.tipPlace.x * k, b.tipPlace.y * k);
     const d = g.getImageData(0, 0, w, h).data;
     let n = 0;
