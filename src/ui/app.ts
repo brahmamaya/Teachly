@@ -25,7 +25,6 @@ import { NotebookTabs } from './tabs';
 import { wireScrubber } from './scrubber';
 import { wireLinkChips } from './pagelinks';
 import { NEWS, showNews } from './whatsnew';
-import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { fastInkOn, hasFastInk } from '../io/fastink';
 import { SubjectPanel } from './subjectpanel';
@@ -62,7 +61,7 @@ import { Library, saveNotebookDialog } from './library';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
-import { calmMotion, esc, fadeOut, toast } from './panel';
+import { calmMotion, esc, fadeOut, toast, trackTaps } from './panel';
 import { showLegal } from './legal';
 import { Split } from './split';
 import { IS_PANE, splitHost } from '../pane';
@@ -340,6 +339,7 @@ export class App {
   constructor(root: HTMLElement) {
     this.root = root;
     applyMotion();
+    trackTaps(); // windows grow out of the button that opened them
     // The whole teaching surface is one landmark (the canvas has no text for a screen reader; see docs/redesign/DESIGN-SPEC.md).
     root.setAttribute('role', 'main');
     root.setAttribute('aria-label', 'Physica Notes whiteboard');
@@ -378,7 +378,6 @@ export class App {
     this.pages = new PagesPanel(root, () => { this.renderToolbar(); this.pushSide(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
-    new QuickBar(root);
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     wireLinkChips(root, this.board, (to) => to !== store.index && this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     // the mouse wheel, or a finger swept up / down with Stylus only: the next / previous page (no new page is made this way)
@@ -1522,23 +1521,29 @@ export class App {
         pop.innerHTML = `<div class="gn-head"><span class="gn-title">Edit toolbar</span></div>
           <section class="tbe-card">
           <div class="tbe-h">${icon('fit', 16)}<span>Position</span></div>
-          <div class="seg tbe-pos tbe-row"><span>Toolbar at</span>${(['bottom', 'top'] as const).map((k) => `<button class="${tbEdge() === k ? 'on' : ''}" data-tbpos="${k}">${k === 'bottom' ? 'Bottom' : 'Top'}</button>`).join('')}</div>
-          <div class="seg tbe-pos tbe-row"><span>Buttons</span>${(['middle', 'sides'] as const).map((k) => `<button class="${tbMiddle() === (k === 'middle') ? 'on' : ''}" data-tbalign="${k}">${k === 'middle' ? 'Middle' : 'Sides'}</button>`).join('')}</div>
-          <div class="slider-row">
+          <div class="tbe-line"><span>Toolbar</span><div class="seg tbe-mini">${(['bottom', 'top'] as const).map((k) => `<button class="${tbEdge() === k ? 'on' : ''}" data-tbpos="${k}">${k === 'bottom' ? 'Bottom' : 'Top'}</button>`).join('')}</div></div>
+          <div class="tbe-line"><span>Buttons</span><div class="seg tbe-mini">${(['middle', 'sides'] as const).map((k) => `<button class="${tbMiddle() === (k === 'middle') ? 'on' : ''}" data-tbalign="${k}">${k === 'middle' ? 'Middle' : 'Sides'}</button>`).join('')}</div></div>
+          <div class="tbe-line slider-row">
             <span class="slider-label">Height</span>
             <input type="range" min="0" max="100" step="1" value="${Math.round((store.settings.tbY ?? (tbEdge() === 'top' ? 0 : 1)) * 100)}" data-tby aria-label="Toolbar height: top to bottom">
           </div>
           <button class="btn wide" data-tbstick ${tbFree() ? '' : 'disabled'}>Stick to the ${tbEdge()} edge</button>
-          <label class="mt-switch tbe-qb"><span>Pen colour bar <small>colours and thickness next to the toolbar</small></span><input type="checkbox" data-quickbar ${store.settings.quickBar === true ? 'checked' : ''}><i aria-hidden="true"></i></label>
           </section>
           <section class="tbe-card">
-          <div class="tbe-h">${icon('grid', 16)}<span>Buttons on the toolbar</span></div>
-          <div class="tbe-grid">${group()}</div>
-          <div class="seg tbe-pos"><button data-tbsimple>Simple toolbar</button><button data-tbreset>Show all buttons</button></div>
-          </section>
-          <section class="tbe-card">
-          <div class="tbe-h">${icon('magic', 16)}<span>Floating hexagon</span></div>
-          <div class="muted small">Up to 6 buttons in a hexagon you can drag anywhere. None = no hexagon.</div>
+          <div class="tbe-h"><span>Buttons</span></div>
+          <div class="seg tbe-mode">${(['toolbar', 'hex'] as const).map((k) => `<button class="${this.tbeMode === k ? 'on' : ''}" data-tbemode="${k}">${k === 'toolbar' ? 'On the toolbar' : 'Floating'}</button>`).join('')}</div>
+          ${
+            this.tbeMode === 'toolbar'
+              ? `<div class="tbe-grid">${group()}</div>
+          <div class="seg tbe-pos"><button data-tbsimple>Simple toolbar</button><button data-tbreset>Show all buttons</button></div>`
+              : `<div class="muted small">Up to 6 buttons in a small hexagon you can drag anywhere on the board.</div>
+          <div class="tbe-grid">${Object.keys(HEX_BUTTONS)
+            .map((k) => {
+              const on = (store.settings.hexItems ?? []).includes(k);
+              const full = (store.settings.hexItems ?? []).length >= 6;
+              return chip(`data-hexitem="${k}"`, k, HEX_NAMES[k], on, !on && full);
+            })
+            .join('')}</div>
           <div class="slider-row">
             <span class="slider-label">Size</span>
             <input type="range" min="20" max="44" step="1" value="${store.settings.hexSize ?? 28}" data-hexsize aria-label="Hexagon size">
@@ -1547,14 +1552,8 @@ export class App {
             <span class="slider-label">Transparency</span>
             <input type="range" min="0" max="80" step="5" value="${Math.round((1 - hexAlpha()) * 100)}" data-hexop aria-label="Hexagon transparency in percent">
             <span class="slider-preview"><b data-hexopv>${Math.round((1 - hexAlpha()) * 100)}%</b></span>
-          </div>
-          <div class="tbe-grid">${Object.keys(HEX_BUTTONS)
-            .map((k) => {
-              const on = (store.settings.hexItems ?? []).includes(k);
-              const full = (store.settings.hexItems ?? []).length >= 6;
-              return chip(`data-hexitem="${k}"`, k, HEX_NAMES[k], on, !on && full);
-            })
-            .join('')}</div>
+          </div>`
+          }
           </section>`;
         pop.onchange = (e) => {
           const el = e.target as HTMLInputElement;
@@ -1562,10 +1561,6 @@ export class App {
           if (el.dataset.tby !== undefined) {
             this.applyScale(true);
             this.fillPopover();
-            return;
-          }
-          if (el.dataset.quickbar !== undefined) {
-            store.setSettings({ quickBar: el.checked });
             return;
           }
           if (el.dataset.hexitem) {
@@ -1787,6 +1782,8 @@ export class App {
   private penMore = false;
   /** The Menu shows its Settings page (back to the list with ‹ Menu); which way the page just turned. */
   private menuSettings = false;
+  /** Edit toolbar: which buttons the one list sets, the toolbar's or the floating hexagon's. */
+  private tbeMode: 'toolbar' | 'hex' = 'toolbar';
   private menuTurn: '' | 'fwd' | 'back' = '';
 
   /** The three quick sizes for the pen in use (the teacher's own, or the starting ones). */
@@ -2175,6 +2172,13 @@ export class App {
       store.setTool({ tool: 'select' });
       store.select([tbl.id]);
       this.tableEditor.open(tbl, 0, 0);
+      return;
+    } else if (d.tbemode) {
+      // Edit toolbar: the one list of buttons works for the toolbar or for the floating hexagon
+      this.tbeMode = d.tbemode as 'toolbar' | 'hex';
+      this.fillPopover();
+      const a = this.toolbar.querySelector('[data-pop=menu]') as HTMLElement | null;
+      if (a && this.popover) this.positionPopover(a);
       return;
     } else if (d.tbsimple !== undefined) {
       store.setSettings({ tbHidden: [...SIMPLE_HIDDEN], tbShown: [] });
