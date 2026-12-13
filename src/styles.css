@@ -13157,3 +13157,49 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 /* the cards keep their height when Settings opens (the menu scrolls instead of squeezing them) */
 #app .pop-menu.gn > *, #app .pop-list > * { flex-shrink: 0; }
 #app .pop-menu .mt-settings summary.gn-row { min-height: 46px; padding: 6px 14px; gap: 14px; font-size: 15px; font-weight: 500; }
+
+/* Edit toolbar in the same look as the Menu (owner, 13 Dec): grey panel, plain cards, the app's own font, quiet
+   labels, buttons as soft pills that turn teal when they are on the toolbar */
+#app .popover.pop-tbedit.gn {
+  width: 420px;
+  max-width: calc(100vw / var(--ui, 1) - 16px);
+  gap: 12px;
+  padding: 10px 12px 12px;
+  border-radius: 24px;
+  background: var(--gn-panel);
+  border: 1px solid var(--gn-line);
+}
+#app .pop-tbedit.gn > * { flex-shrink: 0; }
+#app .pop-tbedit.gn .tbe-card { gap: 10px; padding: 12px; border-radius: 14px; background: var(--gn-card); box-shadow: none; }
+#app .pop-tbedit.gn .tbe-h { gap: 0; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--gn-sub); opacity: 1; }
+#app .pop-tbedit.gn .tbe-h svg { display: none; }
+#app .pop-tbedit.gn .seg { padding: 3px; border-radius: 12px; background: var(--gn-panel); box-shadow: none; }
+#app .pop-tbedit.gn .seg button { padding: 9px 12px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 500; color: var(--text); }
+#app .pop-tbedit.gn .seg button.on { background: var(--gn-card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+#app .pop-tbedit.gn .seg.tbe-row > span { font-size: 14px; font-weight: 500; color: var(--gn-sub); }
+#app .pop-tbedit.gn .slider-label { font-size: 14px; font-weight: 500; color: var(--text); }
+#app .pop-tbedit.gn .btn.wide { min-height: 40px; border: 0; border-radius: 12px; background: var(--gn-panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; box-shadow: none; }
+#app .pop-tbedit.gn .btn.wide:disabled { opacity: 0.45; }
+#app .pop-tbedit.gn .mt-switch { padding: 2px 0; font-size: 14px; font-weight: 500; }
+#app .pop-tbedit.gn .mt-switch input:checked + i { background: #0d9488; }
+#app .pop-tbedit.gn .tbe-qb small, #app .pop-tbedit.gn .muted.small { font-size: 12.5px; color: var(--gn-sub); opacity: 1; }
+#app .pop-tbedit.gn .tbe-chip {
+  min-height: 34px;
+  padding: 0 12px 0 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--gn-sub);
+  background: var(--gn-panel);
+  box-shadow: none;
+  opacity: 1;
+}
+#app .pop-tbedit.gn .tbe-chip .tbe-ic { color: var(--gn-sub); }
+#app .pop-tbedit.gn .tbe-chip.on { color: var(--text); background: rgba(13, 148, 136, 0.16); box-shadow: inset 0 0 0 1px rgba(13, 148, 136, 0.55); }
+#app .pop-tbedit.gn .tbe-chip.on .tbe-ic { color: var(--gn-ic); }
+#app .pop-tbedit.gn .tbe-chip:has(input:disabled) { opacity: 0.4; }
+.pop-tbedit.mt-fresh > * { animation: mt-row-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.pop-tbedit.mt-fresh > :nth-child(2) { animation-delay: 30ms; }
+.pop-tbedit.mt-fresh > :nth-child(3) { animation-delay: 55ms; }
+.pop-tbedit.mt-fresh > :nth-child(n + 4) { animation-delay: 80ms; }
+.lite .pop-tbedit.mt-fresh > *, .no-anim .pop-tbedit.mt-fresh > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pop-tbedit.mt-fresh > * { animation: none; } }
