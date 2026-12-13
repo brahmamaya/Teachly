@@ -41,7 +41,7 @@ const { check, finish } = require('./lib.cjs');
   check('no notebook name is written on the board', !(await page.$('.doc-title')));
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
-  await page.click('.mt-tile[data-act=library]');
+  await page.click('.gn-row[data-act=library]');
   await page.waitForTimeout(700);
   check('My notebooks opens from the menu', !!(await page.$('.library')));
   await page.click('.library [data-lib=close]');
@@ -50,22 +50,17 @@ const { check, finish } = require('./lib.cjs');
   // (The "Move to page" picker button was removed on the owner's request, 29 Nov.)
   await page.evaluate(() => { const { store } = window.__teachly; store.addPage(); store.goTo(0); });
   await page.waitForTimeout(300);
-  // --- Delete page asks twice
+  // --- Delete page left the menu (owner, 13 Dec): pages are deleted from the pages panel
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
-  await page.click('.mt-tile[data-act=delete-page]');
-  await page.waitForTimeout(200);
-  check('Delete page: the first tap only asks', (await page.evaluate(() => window.__teachly.store.doc.pages.length)) === 2 && !!(await page.$('.mt-tile.armed')));
-  await page.click('.mt-tile[data-act=delete-page]');
+  check('the menu has no Delete page, New, Full screen or Class screen', !(await page.$('.pop-menu [data-act=delete-page], .pop-menu [data-act=new], .pop-menu [data-act=fullscreen], .pop-menu [data-act=class-screen]')));
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(250);
-  check('the second tap deletes (and it can be undone)', (await page.evaluate(() => window.__teachly.store.doc.pages.length)) === 1);
-  await page.evaluate(() => window.__teachly.store.undo());
-  check('undo brings the page back', (await page.evaluate(() => window.__teachly.store.doc.pages.length)) === 2);
 
   // --- Save picture (PNG) is reachable now
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), page.click('.mt-tile[data-act=export-png]')]);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), page.click('.gn-row[data-act=export-png]')]);
   check('Menu ▸ Save picture downloads a PNG of the page', !!dl && /\.png$/.test(dl.suggestedFilename()), dl ? dl.suggestedFilename() : 'no download');
   await page.keyboard.press('Escape');
 

@@ -65,7 +65,6 @@ const GUIDE: Section[] = [
     items: [
       { name: 'Scroll through pages', keys: 'scroll wheel mouse swipe up down next previous page', what: 'Go to the next or previous page without the buttons.', steps: ['Mouse: turn the wheel.', 'Touch with Stylus only on: sweep one finger up or down.', 'Turn it off in Settings.'], tip: 'Each page change is smooth; at the first or last page it gives a small bump.' },
       { name: 'Pages panel', keys: 'all pages reorder drag move copy', what: 'Every page of the notebook at the side.', steps: ['Tap the stacked-pages button.', 'Tap a page to open it.', 'Hold a page and move it to change the order.', 'The list icon at the top shows one page per row instead of two.'], tip: 'Drag a page out onto the board to copy everything on it into the page you are on.' },
-      { name: 'Templates', keys: 'template question solution formula sheet weekly test lesson plan page layout', what: 'Ready-made teacher pages: Question / Solution, Formula sheet, Weekly test and Lesson plan.', steps: ['Open the Menu (☰).', 'Tap a template under the board patterns.', 'New pages keep it; tap Plain to go back to an empty page.'], tip: 'Question / Solution: write the question on the left, solve it on the right, so the class sees both at once.' },
       { name: 'Outline', keys: 'chapter topic name bookmark index contents', what: 'Give pages names (a chapter, a topic) and jump to them by name.', steps: ['Open the Pages panel and tap Outline.', 'Tap Name this page.', 'Tap a name in the Outline to open that page.'], tip: 'Name the first page of each chapter: a 100-page notebook becomes easy to move around in class.' },
       { name: 'All pages (full screen)', keys: 'grid expand overview', what: 'All pages as a grid.', steps: ['Pages panel ▸ Expand.'], tip: 'Use it for a quick recap: the whole topic at a glance before an exam or at the end of a class.' },
       { name: 'New page and page arrows', keys: 'add next previous', what: 'Add pages and move between them.', steps: ['Tap + for a new page; use the arrows to go back and forth.'], tip: 'Keep one idea per page: revising later is much easier.' },
@@ -78,6 +77,7 @@ const GUIDE: Section[] = [
     items: [
       { name: 'PDF / Book', keys: 'pdf book chapter import add end', what: 'Open a PDF and write on its pages.', steps: ['Insert ▸ PDF / Book and choose the file.', 'Choose where its pages go: at the end, after this page or at the start.'], tip: 'Add the next chapter at the end of the same notebook, so the whole book and your notes stay in one place.' },
       { name: 'PowerPoint', keys: 'slides pptx presentation', what: 'Show your slides and write on them.', steps: ['Insert ▸ PowerPoint and choose the file.'], tip: 'Write notes or answers right on the slides.' },
+      { name: 'Open file', keys: 'open pdf powerpoint word docx file document book', what: 'Open a PDF, a PowerPoint or a Word file as a notebook of its own, and write on its pages.', steps: ['Open the Menu (☰).', 'Tap Open file and choose the file.'], tip: 'A Word file is laid out on A4 pages on your device; nothing is uploaded.' },
       { name: 'Picture and Crop', keys: 'image photo crop cut', what: 'Add a picture and keep only the part you need.', steps: ['Insert ▸ Picture.', 'Select the picture ▸ Crop, drag the corners, Done.'], tip: 'Crop a question from a photo of a book and solve it beside it.' },
     ],
   },
@@ -112,7 +112,6 @@ const GUIDE: Section[] = [
       { name: 'Read only', keys: 'lock view look protect safe', what: 'Look at the notes without changing them by mistake.', steps: ['Tap the page with the eye.', 'Slide, pinch and double tap to zoom; nothing is written or erased.', 'Tap Read only again to write.'], tip: 'Good for showing finished notes to the class.' },
       { name: 'Slide mode (hand)', keys: 'move pan zoom pinch', what: 'Move and zoom the board.', steps: ['Tap the hand.', 'Drag to move, pinch to zoom, double tap to zoom in or out.'], tip: 'Tap the frame button to see the whole page again.' },
       { name: 'Screenshot', keys: 'capture picture area', what: 'Saves a picture of part of the board.', steps: ['Tap the camera-frame button and drag over an area.'], tip: 'Save a key diagram to revise later or share with friends.' },
-      { name: 'Full screen', keys: 'big hide browser', what: 'Hides everything except Physica Notes.', steps: ['Menu ▸ Full screen.'], tip: 'Use it on boards and projectors for a clean view.' },
     ],
   },
   {
@@ -121,7 +120,6 @@ const GUIDE: Section[] = [
       { name: 'Import files', keys: 'pdf picture photo powerpoint open book notebook', what: 'Turn a PDF, a picture or slides into a notebook.', steps: ['My notebooks ▸ the round + at the bottom ▸ Import files.', 'Pick one or more files: each becomes its own notebook.'], tip: 'The pages take the file\'s shape, and even a book of thousands of pages opens in seconds.' },
       { name: 'List or covers', keys: 'my notebooks rows grid view', what: 'See your notebooks as covers or as a list.', steps: ['My notebooks ▸ tap the list button at the top.'], tip: 'The list shows long names in full.' },
       { name: 'Save PDF', keys: 'export download print whatsapp telegram small send', what: 'Your notes as a sharp PDF.', steps: ['Menu ▸ Save PDF.', 'Choose this page, all pages or a range.', 'Turn on Small file to send it on WhatsApp or Telegram.'], tip: 'Small file makes photos and scanned book pages light; writing stays sharp.' },
-      { name: 'Class screen', keys: 'projector tv second screen hdmi present audience students', what: 'A second window for the projector that shows only the page.', steps: ['Connect the projector to the laptop.', 'Menu ▸ Class screen. Move the new window to the projector and tap it for full screen.'], tip: 'You keep every tool on your laptop; the class sees only your writing, live.' },
       { name: 'Save picture', keys: 'png image export', what: 'The page as a picture.', steps: ['Menu ▸ Save picture.'], tip: 'Good for a single diagram or a homework question.' },
       { name: 'Share Physica Notes', keys: 'link friend teacher', what: 'Tell friends and teachers about Physica Notes.', steps: ['Menu ▸ Share.'], tip: 'Physica Notes is free for everyone.' },
     ],
@@ -142,10 +140,10 @@ const ICON: Record<string, string> = {
   'Perfect shapes by hand': 'magic', 'Group writing': 'pen', 'Stylus only': 'pk_pencil', Eraser: 'eraser', 'Undo and Redo': 'undo',
   Shapes: 'shapes', Text: 'text', 'Fill colour': 'bucket', Select: 'select', Table: 'table', 'Pages panel': 'pages',
   'All pages (full screen)': 'expand', 'New page and page arrows': 'plus', 'Board colour and paper': 'background', 'PDF / Book': 'pdf',
-  PowerPoint: 'slides', 'Picture and Crop': 'crop', 'Laser pointer': 'laser', 'Fading ink': 'pen', Equation: 'calc', 'Class screen': 'fullscreen', Tape: 'tape', 'Spotlight and Screen cover': 'spotlight',
+  PowerPoint: 'slides', 'Open file': 'open', 'Picture and Crop': 'crop', 'Laser pointer': 'laser', 'Fading ink': 'pen', Equation: 'calc', Tape: 'tape', 'Spotlight and Screen cover': 'spotlight',
   Magnifier: 'magnifier', 'Ruler, Protractor, Compass': 'ruler', Graph: 'graph', Calculator: 'calc', Timer: 'timer', 'Subject helpers': 'atom',
   'Poll A B C D': 'poll', 'Random picker': 'dice', Scoreboard: 'score', 'Record lesson': 'record', 'Slide mode (hand)': 'pan', 'Read only': 'readonly',
-  Screenshot: 'shot', 'Full screen': 'fullscreen', 'Import files': 'download', 'List or covers': 'list', 'Save PDF': 'download', 'Save picture': 'image', 'Share Physica Notes': 'share',
+  Screenshot: 'shot', 'Import files': 'download', 'List or covers': 'list', 'Save PDF': 'download', 'Save picture': 'image', 'Share Physica Notes': 'share',
   'Edit toolbar': 'settings', 'Large buttons': 'bigger', 'Your privacy': 'shield',
 };
 

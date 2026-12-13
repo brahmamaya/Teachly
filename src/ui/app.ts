@@ -59,7 +59,6 @@ import { closeMagnifier, toggleMagnifier } from '../widgets/magnifier';
 import { icon } from './icons';
 import { installApp, isAppleTouch, isInstalled, shareApp } from './install';
 import { Library, saveNotebookDialog } from './library';
-import { newNotebookFlow } from './newnotebook';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
@@ -71,7 +70,6 @@ import { computeUiScale, inkScale, scaleFloating, ui } from './scale';
 
 /** Class screen (a second window for the projector) where windows can be opened: browsers on laptops and desktops,
  *  not the Android app or the second side of a split screen. */
-const CLASS_SCREEN_OK = !('TeachlyAndroid' in window) && !IS_PANE && typeof BroadcastChannel !== 'undefined' && matchMedia('(any-pointer: fine)').matches;
 
 // The owner's pen colours, exactly as chosen (row by row: red, orange,
 // yellow / green, indigo, blue / teal, magenta, dark green / black, brown,
@@ -111,10 +109,6 @@ const PATTERN_ICONS: Record<BgPattern, string> = {
   graph: pat('<path d="M4 1v18M7 1v18M10 1v18M13 1v18M16 1v18M19 1v18M22 1v18M1 4h26M1 7h26M1 10h26M1 13h26M1 16h26" stroke-width=".6" opacity=".7"/>'),
   music: pat('<path d="M4 5h20M4 7h20M4 9h20M4 11h20M4 13h20" stroke-width=".8"/>'),
   cornell: pat('<path d="M9 1v14M1 15h26" opacity=".8"/>'),
-  qsol: pat('<path d="M12 1v18M1 6h26" opacity=".9"/><path d="M3 10h7M3 14h7M15 10h9M15 14h9" opacity=".5"/>'),
-  formula: pat('<path d="M4 4h20" opacity=".9"/><path d="M4 7h9v5H4zM15 7h9v5h-9zM4 13.5h9V17H4zM15 13.5h9V17h-9z" stroke-width=".9" opacity=".7"/>'),
-  test: pat('<path d="M4 4h9M17 4h7M1 7h26" opacity=".9"/><path d="M6 7v12M22 7v12M3 11h22M3 15h22" stroke-width=".8" opacity=".55"/>'),
-  lesson: pat('<path d="M4 4h12M1 7h26" opacity=".9"/><path d="M4 9h6v4H4zM11 9h6v4h-6zM18 9h6v4h-6zM4 14h6v4H4zM11 14h6v4h-6zM18 14h6v4h-6z" stroke-width=".8" opacity=".65"/>'),
 };
 const PATTERNS: [BgPattern, string][] = [
   ['none', 'Plain'],
@@ -126,13 +120,9 @@ const PATTERNS: [BgPattern, string][] = [
   ['music', 'Music'],
   ['cornell', 'Cornell'],
 ];
-/** Ready-made teacher pages (a pattern with labels): picked from their own row in the menu. */
-const TEMPLATES: [BgPattern, string, string][] = [
-  ['qsol', 'Question / Solution', '#60a5fa'],
-  ['formula', 'Formula sheet', '#a78bfa'],
-  ['test', 'Weekly test', '#f472b6'],
-  ['lesson', 'Lesson plan', '#2dd4bf'],
-];
+/** PowerPoint and Word files (opened as pages to write on), for the file picker and to tell a file's kind. */
+const OFFICE = '.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const OFFICE_RE = /\.(pptx?|docx?)$/i;
 
 const SHAPES: [ShapeKind, string, string][] = [
   ['line', 'Line', '<path d="M4 20L20 4"/>'],
@@ -338,7 +328,6 @@ export class App {
   /** Move or Copy chosen in the "to page" picker (remembered while the app is open). */
   private pickMode: 'move' | 'copy' = 'move';
   /** Delete page asks twice (this is when the first tap happened). */
-  private deleteArmedAt = 0;
   private selectTool: SelectTool;
   private pages: PagesPanel;
   private subject: SubjectPanel;
@@ -443,7 +432,6 @@ export class App {
       void import('./guide').then((m) =>
         m.showWelcome(this.root, () => {
           store.setSettings({ welcomeDone: true, newsSeen: NEWS.id });
-          void import('./sample').then((x) => x.addSampleNotebook());
         }),
       );
     } else if (!IS_PANE && store.settings.welcomeDone && store.settings.newsSeen !== NEWS.id && (!navigator.webdriver || (window as unknown as { __teachlyNews?: boolean }).__teachlyNews)) {
@@ -1606,46 +1594,43 @@ export class App {
       case 'menu': {
         const p = store.page;
         const s = store.settings;
-        // Compact: board colour + pattern sketches, actions as icon tiles,
-        // switches tucked under Settings, legal links small at the bottom.
-        // each action in its own colour: the icon sits in a soft tile of that colour (clear at a glance, no clutter)
-        const TILE_C: Record<string, string> = { library: '#2dd4bf', new: '#60a5fa', save: '#4ade80', open: '#fbbf24', 'open-pdf': '#f87171', 'open-pptx': '#fb923c', export: '#f472b6', 'export-png': '#c084fc', record: '#fb7185', 'delete-page': '#94a3b8', fullscreen: '#38bdf8', clean: '#e879f9', 'class-screen': '#facc15', 'share-app': '#818cf8', backup: '#34d399', tbedit: '#2dd4bf', install: '#2dd4bf', split: '#a78bfa' };
-        let tileN = 0; // each row's place, so they come in one after another
-        const tile = (act: string, ic: string, label: string, extra = '') => `<button class="mt-tile" data-act="${act}" title="${label}" style="--c:${TILE_C[act] ?? '#94a3b8'};--i:${tileN++}"><i class="mt-ic">${icon(ic, 22)}</i><span>${label}</span>${extra}</button>`;
+        // A list like a phone's settings: a title, then rounded cards of rows (icon + name), a thin line between rows
+        // and an arrow on rows that open something more. The board's colour and pattern sit in the first card.
+        let rowN = 0; // each row's place, so they come in one after another when the menu opens
+        const row = (act: string, ic: string, label: string, o: { sub?: string; more?: boolean } = {}) =>
+          `<button class="gn-row" data-act="${act}" style="--i:${rowN++}"><i>${icon(ic, 20)}</i><span>${label}${o.sub ? `<small>${o.sub}</small>` : ''}</span>${o.more ? `<b class="gn-more">${icon('next', 16)}</b>` : ''}</button>`;
         const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
         // the rows come in one after another only when the menu opens, not each time it is redrawn (a colour picked)
-        pop.className = `popover pop-menu${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}`;
+        pop.className = `popover pop-menu gn${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}`;
         pop.innerHTML = `
-          <div class="mt-row">
-            <button class="mt-info" data-act="guide" title="Guide: how to use Physica Notes" aria-label="Guide: how to use Physica Notes">${icon('info', 22)}</button>
+          <div class="gn-head"><span class="gn-title">Menu</span>
+            <button class="gn-help" data-act="guide" title="Guide: how to use Physica Notes" aria-label="Guide: how to use Physica Notes">${icon('info', 20)}</button></div>
+          <div class="gn-card gn-board">
             <div class="board-palette">${BOARDS.map((c) => `<button class="swatch ${p.bg === c ? 'on' : ''}" style="background:${c}" data-bg="${c}" aria-label="Board colour ${c}"></button>`).join('')}
               <label class="swatch custom" title="Any colour"><input type="color" id="board-color" value="${p.bg}" data-bgpick aria-label="Pick any board colour"></label></div>
+            <div class="mt-patterns">${PATTERNS.map(([k, n]) => `<button class="mt-pat ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n}" aria-label="${n}">${PATTERN_ICONS[k]}</button>`).join('')}</div>
           </div>
-          <div class="mt-patterns">${PATTERNS.map(([k, n]) => `<button class="mt-pat ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n}" aria-label="${n}">${PATTERN_ICONS[k]}</button>`).join('')}</div>
-          <div class="mt-temps" role="group" aria-label="Page templates">${TEMPLATES.map(([k, n, c]) => `<button class="mt-temp ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n} page" aria-label="${n} page" style="--c:${c}"><i>${PATTERN_ICONS[k]}</i><span>${n}</span></button>`).join('')}</div>
-          <div class="mt-grid">
-            ${tile('library', 'notebook', 'Notebooks')}
-            ${tile('new', 'new', 'New')}
-            ${tile('save', 'save', 'Save notebook')}
-            ${tile('open', 'open', 'Open file')}
-            ${tile('backup', 'download', 'Backup all')}
-            ${tile('open-pdf', 'pdf', 'PDF')}
-            ${tile('open-pptx', 'slides', 'PowerPoint')}
-            ${tile('export', 'download', 'Save PDF')}
-            ${tile('export-png', 'image', 'Save picture')}
-            ${RECORDING_ON ? tile('record', 'record', 'Record') : ''}
-            ${tile('delete-page', 'trash', 'Delete page')}
-            ${tile('split', 'sidebar', IS_PANE || this.split?.isOpen ? 'Close split' : 'Split screen')}
-            ${tile('fullscreen', 'fullscreen', 'Full screen')}
-            ${tile('clean', 'hide', 'Clean screen')}
-            ${CLASS_SCREEN_OK ? tile('class-screen', 'fullscreen', 'Class screen') : ''}
-            ${tile('share-app', 'share', 'Share')}
-            ${isInstalled() ? tile('tbedit', 'settings', 'Toolbar') : tile('install', 'download', 'Install')}
+          <div class="gn-card">
+            ${row('open', 'open', 'Open file', { sub: 'PDF, PowerPoint or Word' })}
+            ${row('library', 'notebook', 'Notebooks', { more: true })}
+            ${row('save', 'save', 'Save notebook')}
+            ${row('backup', 'download', 'Backup all')}
+          </div>
+          <div class="gn-card">
+            ${row('export', 'pdf', 'Save PDF')}
+            ${row('export-png', 'image', 'Save picture')}
+            ${RECORDING_ON ? row('record', 'record', 'Record') : ''}
+            ${row('share-app', 'share', 'Share')}
+          </div>
+          <div class="gn-card">
+            ${row('split', 'sidebar', IS_PANE || this.split?.isOpen ? 'Close split' : 'Split screen')}
+            ${row('clean', 'hide', 'Clean screen')}
+            ${isInstalled() ? row('tbedit', 'settings', 'Toolbar', { more: true }) : row('install', 'download', 'Install')}
+            ${isInstalled() ? '' : row('tbedit', 'settings', 'Edit toolbar', { more: true })}
           </div>
           <button class="mt-wide ${store.settings.subject ? 'on' : ''}" data-act="subject" aria-pressed="${!!store.settings.subject}">${icon('atom', 18)} Subject shapes</button>
-          ${isInstalled() ? '' : `<button class="mt-wide" data-act="tbedit">${icon('settings', 18)} Edit toolbar</button>`}
-          <details class="mt-settings" data-resize>
-            <summary>${icon('settings', 18)} Settings</summary>
+          <details class="mt-settings gn-card" data-resize>
+            <summary class="gn-row"><i>${icon('settings', 20)}</i><span>Settings</span><b class="gn-more">${icon('next', 16)}</b></summary>
             ${sw('penOnly', 'Stylus only (fingers do not draw)', s.penOnly)}
             ${sw('palmErase', 'Erase with palm', s.palmErase)}
             ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
@@ -2202,11 +2187,9 @@ export class App {
     } else if (d.bg) this.setBoard({ bg: d.bg });
     else if (d.pattern) this.setBoard({ pattern: d.pattern as BgPattern });
     else if (d.act) {
-      // The first tap on Delete page only asks: the menu stays open for the second tap.
-      const arming = d.act === 'delete-page' && performance.now() - this.deleteArmedAt > 4000;
       // Physics shapes off: the menu stays, so the teacher sees its button turn white
       const off = d.act === 'subject' && !!store.settings.subject;
-      if (!arming && !off) this.closePopover();
+      if (!off) this.closePopover();
       this.action(d.act);
       return;
     }
@@ -2327,28 +2310,6 @@ export class App {
           toast('Page cleared — tap Undo to bring it back');
         }
         return;
-      case 'delete-page': {
-        // Deleting a page sits next to everyday buttons, so it asks for a second tap (it can still be undone).
-        const now = performance.now();
-        const tile = this.root.querySelector<HTMLElement>('.mt-tile[data-act=delete-page]');
-        if (now - this.deleteArmedAt > 4000) {
-          this.deleteArmedAt = now;
-          if (tile) {
-            tile.classList.add('armed');
-            (tile.querySelector('span') as HTMLElement).textContent = 'Tap again to delete';
-            window.setTimeout(() => {
-              if (tile.isConnected && performance.now() - this.deleteArmedAt >= 3900) {
-                tile.classList.remove('armed');
-                (tile.querySelector('span') as HTMLElement).textContent = 'Delete page';
-              }
-            }, 4000);
-          }
-          return toast(`Tap "Delete page" again to delete page ${store.index + 1}`, 2500);
-        }
-        this.deleteArmedAt = 0;
-        store.deletePage();
-        return toast('Page deleted — tap Undo to bring it back');
-      }
       case 'subject':
         // Physics shapes, on / off (owner, 29 Nov): on opens the class list straight away; off takes the pieces away
         if (store.settings.subject) {
@@ -2436,15 +2397,6 @@ export class App {
         if (on && store.tool.tool !== 'pen') store.setTool({ tool: 'pen' });
         return toast(on ? 'Group writing on — many students can write at the same time (pinch zoom is off)' : 'Group writing off', 4000);
       }
-      case 'new':
-        // The current notebook stays in My notebooks, so nothing is lost.
-        void saveNow().then(async () => {
-          const doc = await newNotebookFlow(this.root, { name: 'Notebook', bg: store.page.bg });
-          if (!doc) return;
-          store.loadDoc(doc);
-          toast('New notebook — the old one is in My notebooks');
-        });
-        return;
       case 'open-pdf':
       case 'open-pptx': {
         const pdf = act === 'open-pdf';
@@ -2467,13 +2419,14 @@ export class App {
         if (RECORDING_ON || isRecording()) void toggleRecording(this.board, this.root);
         return;
       case 'open':
-        // iPads show every file here, so a PDF or a PowerPoint picked by mistake opens the way it should
-        void pickFiles(isAppleTouch() ? '' : '.teachly,.pnbackup,.json,application/json,application/octet-stream,.pdf,application/pdf,.pptx,.ppt').then(async (files) => {
+        // One button for a PDF, a PowerPoint or a Word file (a backup file opens here too). iPads show every file, so
+        // the kind is told from the file itself.
+        void pickFiles(isAppleTouch() ? '' : `.pdf,application/pdf,${OFFICE},.teachly,.pnbackup,.json,application/json,application/octet-stream`).then(async (files) => {
           const f = files[0];
           if (!f) return;
           const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
           const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || String.fromCharCode(...head) === '%PDF';
-          if (isPdf || /\.pptx?$/i.test(f.name)) return this.openAsNotebook(f, isPdf);
+          if (isPdf || OFFICE_RE.test(f.name)) return this.openAsNotebook(f, isPdf);
           return openFile(f);
         });
         return;
@@ -2489,10 +2442,6 @@ export class App {
       case 'save':
         // Name it (and pick a folder): kept in My notebooks on this device.
         void saveNotebookDialog(this.root);
-        return;
-      case 'class-screen':
-        this.closePopover();
-        void import('./classscreen').then((m) => m.toggleClassScreen(b));
         return;
       case 'export':
         this.closePopover();
@@ -2530,10 +2479,6 @@ export class App {
       case 'clean':
         this.closePopover();
         return this.cleanScreen(true);
-      case 'fullscreen':
-        if (document.fullscreenElement) void document.exitFullscreen();
-        else void document.documentElement.requestFullscreen?.().catch(() => toast('Full screen is not available here'));
-        return;
     }
   }
 
@@ -2546,9 +2491,9 @@ export class App {
     let opened = false;
     for (const f of files) {
       const name = f.name.replace(/\.\w+$/, '') || 'Notebook';
-      const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : /\.pptx?$/i.test(f.name) ? 'pptx' : /\.(teachly|json|pnbackup)$/i.test(f.name) ? 'nb' : '';
+      const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : OFFICE_RE.test(f.name) ? 'pptx' : /\.(teachly|json|pnbackup)$/i.test(f.name) ? 'nb' : '';
       if (!kind) {
-        toast(`"${f.name}" cannot be opened here (PDF, pictures, PowerPoint and Physica Notes files can)`, 4500);
+        toast(`"${f.name}" cannot be opened here (PDF, pictures, PowerPoint, Word and Physica Notes files can)`, 4500);
         continue;
       }
       await saveNow();
@@ -2565,11 +2510,13 @@ export class App {
     return opened;
   }
 
+  /** A PowerPoint (.pptx) or Word (.docx) file: its slides or pages become pages to write on. */
   private openSlides(f: File): Promise<void> {
-    if (/\.ppt$/i.test(f.name)) {
-      toast('Old .ppt files are not supported — save it as .pptx or PDF in PowerPoint', 5000);
+    if (/\.(ppt|doc)$/i.test(f.name)) {
+      toast(`Old .${f.name.split('.').pop()} files cannot be opened: save it as ${/doc$/i.test(f.name) ? '.docx' : '.pptx'} or PDF first`, 5000);
       return Promise.resolve();
     }
+    if (/\.docx$/i.test(f.name)) return this.withProgress('Opening Word file', (p) => import('../io/word').then((m) => m.importDocx(this.board, f, p)));
     return this.withProgress('Opening slides', (p) => importPptx(this.board, f, p));
   }
 
@@ -3555,7 +3502,7 @@ export class App {
         if (f.type === 'application/pdf') {
           await this.addPdf(f);
         }
-        else if (/\.pptx?$/i.test(f.name)) await this.openSlides(f);
+        else if (OFFICE_RE.test(f.name)) await this.openSlides(f);
         else if (/\.(teachly|json)$/i.test(f.name)) await openFile(f);
       }
     });
