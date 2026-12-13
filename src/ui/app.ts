@@ -1517,8 +1517,8 @@ export class App {
               return chip(`data-tbitem="${k}"`, k, n, shown);
             })
             .join('');
-        pop.className = 'popover pop-tbedit';
-        pop.innerHTML = `<div class="pop-title">Edit toolbar</div>
+        pop.className = `popover pop-tbedit gn${pop.classList.contains('pop-tbedit') ? '' : ' mt-fresh'}`;
+        pop.innerHTML = `<div class="gn-head"><span class="gn-title">Edit toolbar</span></div>
           <section class="tbe-card">
           <div class="tbe-h">${icon('fit', 16)}<span>Position</span></div>
           <div class="seg tbe-pos tbe-row"><span>Toolbar at</span>${(['bottom', 'top'] as const).map((k) => `<button class="${tbEdge() === k ? 'on' : ''}" data-tbpos="${k}">${k === 'bottom' ? 'Bottom' : 'Top'}</button>`).join('')}</div>
