@@ -7511,89 +7511,8 @@ button,
 }
 
 /* ---- Quick bar: colours and line sizes, one tap, floating next to the toolbar ---- */
-.quickbar {
-  position: fixed;
-  z-index: 60;
-  left: 50%;
-  bottom: calc(66px * var(--ui, 1) + 14px);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: var(--bar);
-  border: 1px solid var(--bar-border);
-  box-shadow: var(--bar-shadow);
-  scale: var(--ui, 1);
-  transform-origin: 50% 100%;
-  animation: soft-in 0.28s var(--ease, ease) both;
-}
-#app[data-tb='top'] .quickbar {
-  bottom: auto;
-  top: calc(66px * var(--ui, 1) + 14px);
-  transform-origin: 50% 0;
-}
-.quickbar[hidden] {
-  display: none;
-}
-.qb-c {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 2px solid rgba(127, 127, 127, 0.35);
-  background: var(--c);
-  transition: transform 0.18s var(--spring, ease), box-shadow 0.18s;
-}
-.qb-c.on {
-  transform: scale(1.18);
-  border-color: #fff;
-  box-shadow: 0 0 0 2px var(--c), 0 4px 10px rgba(0, 0, 0, 0.35);
-}
-.qb-c:active,
-.qb-s:active {
-  transform: scale(0.88);
-}
-.qb-sep {
-  width: 1px;
-  height: 22px;
-  background: rgba(127, 127, 127, 0.35);
-  margin: 0 2px;
-}
-.qb-s {
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: none;
-  border: 0;
-  transition: background 0.18s, transform 0.15s;
-}
-.qb-s b {
-  width: var(--d);
-  height: var(--d);
-  border-radius: 50%;
-  background: var(--cur, #fff);
-  box-shadow: 0 0 0 1.5px rgba(127, 127, 127, 0.5);
-}
-.qb-s.on {
-  background: rgba(127, 127, 127, 0.22);
-}
-@media (prefers-reduced-motion: reduce) {
-  .quickbar {
-    animation: none;
-  }
-}
-#app.pop-open .quickbar { display: none; }
+
 /* Phones: the toolbar has two rows, so the quick bar sits above both. */
-#app.tb-stacked .quickbar {
-  bottom: calc(126px * var(--ui, 1) + 14px);
-}
-#app.tb-stacked[data-tb='top'] .quickbar {
-  bottom: auto;
-  top: calc(126px * var(--ui, 1) + 14px);
-}
 
 /* ---- Moving things to another page ---- */
 .page-thumb {
@@ -7812,30 +7731,6 @@ button,
 #app.tb-stacked:not([data-tb='top']):not([data-tb='left']):not([data-tb='right']):not([data-tbfree]) .toolbar .tb-pagenav {
   flex: 0 0 auto;
 }
-#app.tb-stacked:not([data-tb='top']):not([data-tb='left']):not([data-tb='right']):not([data-tbfree]) .quickbar {
-  bottom: calc(100px + env(safe-area-inset-bottom, 0px) + 12px);
-  scale: 1;
-}
-
-/* Phones: the colour / size pill fits the width. */
-@media (max-width: 480px) {
-  .quickbar {
-    gap: 5px;
-    padding: 7px 10px;
-    max-width: calc(100vw - 16px);
-  }
-  .quickbar .qb-c {
-    width: 28px;
-    height: 28px;
-  }
-  .quickbar .qb-c:nth-child(7) {
-    display: none;
-  }
-  .quickbar .qb-s {
-    width: 32px;
-    height: 32px;
-  }
-}
 
 /* ---- Shape / pen menus: the colour panel is only as tall as its colours ---- */
 .popover.pop-n3 .n3-colors {
@@ -7856,31 +7751,6 @@ button,
 }
 
 /* Quick bar: thickness slider with a live dot */
-.qb-range {
-  width: 110px;
-  height: 32px;
-  touch-action: none;
-  accent-color: var(--cur, #3b82f6);
-  cursor: pointer;
-}
-.qb-prev {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-}
-.qb-prev b {
-  width: var(--d, 8px);
-  height: var(--d, 8px);
-  border-radius: 50%;
-  background: var(--cur, #fff);
-  box-shadow: 0 0 0 1.5px rgba(127, 127, 127, 0.5);
-}
-@media (max-width: 480px) {
-  .qb-range {
-    width: 80px;
-  }
-}
 
 /* Phones: the dock keeps the same small buttons as before (about 28 px). */
 @media (max-width: 480px) {
@@ -7891,16 +7761,10 @@ button,
   #app.tb-stacked:not([data-tb='top']):not([data-tb='left']):not([data-tb='right']):not([data-tbfree]) .toolbar.tb-right {
     bottom: calc(39px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  #app.tb-stacked:not([data-tb='top']):not([data-tb='left']):not([data-tb='right']):not([data-tbfree]) .quickbar {
-    bottom: calc(86px + env(safe-area-inset-bottom, 0px) + 12px);
-  }
+  
 }
 
 /* Quick bar on the toolbar's own line (between its two halves) */
-.quickbar.inline {
-  transform-origin: 50% 50%;
-  animation: none;
-}
 
 /* Paste button that appears after Copy */
 .paste-chip {
@@ -7953,34 +7817,6 @@ button,
 }
 
 /* Quick bar, smaller steps so it can sit on the toolbar's line on more tablets */
-.quickbar[data-fit='1'] {
-  gap: 6px;
-  padding: 7px 10px;
-}
-.quickbar[data-fit='1'] .qb-c {
-  width: 26px;
-  height: 26px;
-}
-.quickbar[data-fit='1'] .qb-c:nth-child(7) {
-  display: none;
-}
-.quickbar[data-fit='1'] .qb-range {
-  width: 80px;
-}
-.quickbar[data-fit='2'] {
-  gap: 4px;
-  padding: 6px 8px;
-}
-.quickbar[data-fit='2'] .qb-c {
-  width: 24px;
-  height: 24px;
-}
-.quickbar[data-fit='2'] .qb-c:nth-child(n + 6) {
-  display: none;
-}
-.quickbar[data-fit='2'] .qb-range {
-  width: 64px;
-}
 
 /* ---- Subject: toolbar button, tray of pieces, picker ---- */
 #app .tb-btn.tb-subject {
@@ -8313,58 +8149,18 @@ button,
   }
 }
 
-#app.sheet-open .quickbar,
 #app.sheet-open .paste-chip {
   display: none;
 }
 
 /* Pen colours beside the subject dock: only a few colours and a faint arrow that opens the whole bar */
-.quickbar .qb-arrow {
-  display: none;
-}
-.quickbar.withdock .qb-arrow {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  opacity: 0.45;
-  transition: opacity 0.15s, transform 0.2s;
-}
-.quickbar.withdock .qb-arrow:hover,
-.quickbar.withdock .qb-arrow:active {
-  opacity: 0.9;
-}
-.quickbar.withdock:not(.mini) .qb-arrow svg {
-  transform: rotate(180deg);
-}
-.quickbar.mini .qb-c:not(.qb-keep),
-.quickbar.mini .qb-sep,
-.quickbar.mini .qb-range,
-.quickbar.mini .qb-prev {
-  display: none;
-}
-.quickbar.mini {
-  gap: 6px;
-  padding: 6px 8px 6px 10px;
-}
 
 .subj-dock[data-fit='3'] .sd-tile:nth-child(n + 4) {
   display: none;
 }
 
 /* tighter steps so the dock and the small colour bar can share the line on more tablets */
-.quickbar.mini .qb-c {
-  width: 24px;
-  height: 24px;
-}
-.quickbar.mini {
-  gap: 4px;
-  padding: 5px 6px 5px 8px;
-}
+
 .subj-dock[data-fit='3'] {
   gap: 4px;
   padding: 5px 6px;
@@ -8378,17 +8174,6 @@ button,
 /* The dock and the pen bar grow to fill the free space of the toolbar line */
 .sd-tile[hidden] {
   display: none;
-}
-.quickbar.mid .qb-range,
-.quickbar.mid .qb-prev,
-.quickbar.mid .qb-sep {
-  display: none;
-}
-.quickbar.noarrow .qb-arrow {
-  display: none !important;
-}
-.quickbar.mid {
-  gap: 6px;
 }
 
 .subj-dock.compact {
@@ -10891,30 +10676,7 @@ button,
   #app .toolbar.tb-left .tb-btn, #app .toolbar.tb-left .icon-btn { transition: none; }
 }
 
-/* ---------- Edit toolbar: tidy rows (owner, 22 Nov) ----------
-   "Toolbar at" and "Buttons" sit in the same label column with room from the edge, so both rows' choices line up;
-   no row is squeezed (the Pen colour bar line was pressed flat under "Stick to the top edge"). */
 .pop-tbedit > * { flex-shrink: 0; }
-.pop-tbedit .seg.tbe-row {
-  display: grid;
-  grid-template-columns: 92px 1fr 1fr;
-  align-items: center;
-}
-.pop-tbedit .seg.tbe-row > span {
-  padding-left: 10px;
-  font-size: 14px;
-  color: var(--muted, #94a3b8);
-  white-space: nowrap;
-}
-.pop-tbedit .tbe-qb {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-  white-space: normal;
-  overflow: visible;
-  line-height: 1.3;
-}
 
 /* ---------- Classroom boards (Android panels): buttons clear of the screen edge ----------
    The board's touch frame covers the outer few millimetres of the screen: a toolbar touching the edge had its buttons
@@ -10929,13 +10691,10 @@ button,
 /* ---------- Read only: the pieces dock and the pen bar step aside ----------
    They are writing aids: hidden (softly) while the toolbar glides and while Read only is on, back afterwards in place
    (placed against a moving toolbar they jumped about and the transition looked odd). */
-.subj-dock,
-.quickbar { transition: opacity 0.22s var(--ease); }
+.subj-dock { transition: opacity 0.22s var(--ease); }
 #app.tb-morphing .subj-dock,
-#app.tb-morphing .quickbar,
-#app.ro .subj-dock,
-#app.ro .quickbar { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .subj-dock, .quickbar { transition: none; } }
+#app.ro .subj-dock { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .subj-dock { transition: none; } }
 
 /* ---------- Toolbar on top, too wide to stay clear of the iPad's time and battery ----------
    It used to sit below the status bar, leaving an empty strip above it on both sides. Now it still touches the top
@@ -11046,7 +10805,7 @@ button,
 }
 .tbe-chip:has(input:disabled) { opacity: 0.35; cursor: default; }
 .tbe-chip:focus-within { outline: 2px solid #14b8a6; outline-offset: 2px; }
-.pop-tbedit .tbe-qb small { display: block; font-size: 11px; opacity: 0.6; font-weight: 400; }
+
 .pop-tbedit .mt-switch { padding: 0 2px; }
 @media (prefers-reduced-motion: reduce) {
   .tbe-chip { transition: none; }
@@ -12123,7 +11882,7 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
 }
 /* inside the second side: the first side's toolbar drives it, so its own bar is kept but not seen */
 html.pane #app .toolbar, html.pane #app .hexdock { opacity: 0 !important; pointer-events: none !important; }
-html.pane #app .corner, html.pane .quickbar { display: none !important; }
+html.pane #app .corner { display: none !important; }
 /* split screen: the clock and name in the corner would sit on the second side; the teal frame shows the side in use */
 #app.split-on .corner { display: none; }
 /* split screen: the first-time guide card */
@@ -12540,8 +12299,8 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .scrub-bubble.leaving { opacity: 0; transition: opacity 0.15s ease; }
 
 /* Clean screen: only the page shows; a small button in the toolbar's corner brings the rest back */
-#app .toolbars, #app .corner, #app .nb-tabs, #app .zoom-pill, #app .quickbar { transition: opacity 0.25s ease; }
-#app.clean .toolbars, #app.clean .corner, #app.clean .nb-tabs, #app.clean .zoom-pill, #app.clean .quickbar, #app.clean .pages-panel { opacity: 0 !important; pointer-events: none !important; }
+#app .toolbars, #app .corner, #app .nb-tabs, #app .zoom-pill { transition: opacity 0.25s ease; }
+#app.clean .toolbars, #app.clean .corner, #app.clean .nb-tabs, #app.clean .zoom-pill, #app.clean .pages-panel { opacity: 0 !important; pointer-events: none !important; }
 #app .clean-exit { position: absolute; z-index: 70; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(127, 127, 127, 0.22); color: inherit; opacity: 0.55; animation: fade-in 0.3s ease-out; transition: opacity 0.2s ease, scale 0.12s ease; }
 #app .clean-exit:hover { opacity: 1; }
 #app .clean-exit:active { scale: 0.9; }
@@ -13139,13 +12898,12 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .pop-tbedit.gn .seg { padding: 3px; border-radius: 12px; background: var(--gn-panel); box-shadow: none; }
 #app .pop-tbedit.gn .seg button { padding: 9px 12px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 500; color: var(--text); }
 #app .pop-tbedit.gn .seg button.on { background: var(--gn-card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
-#app .pop-tbedit.gn .seg.tbe-row > span { font-size: 14px; font-weight: 500; color: var(--gn-sub); }
 #app .pop-tbedit.gn .slider-label { font-size: 14px; font-weight: 500; color: var(--text); }
 #app .pop-tbedit.gn .btn.wide { min-height: 40px; border: 0; border-radius: 12px; background: var(--gn-panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; box-shadow: none; }
 #app .pop-tbedit.gn .btn.wide:disabled { opacity: 0.45; }
 #app .pop-tbedit.gn .mt-switch { padding: 2px 0; font-size: 14px; font-weight: 500; }
 #app .pop-tbedit.gn .mt-switch input:checked + i { background: #0d9488; }
-#app .pop-tbedit.gn .tbe-qb small, #app .pop-tbedit.gn .muted.small { font-size: 12.5px; color: var(--gn-sub); opacity: 1; }
+#app .pop-tbedit.gn .muted.small { font-size: 12.5px; color: var(--gn-sub); opacity: 1; }
 #app .pop-tbedit.gn .tbe-chip {
   min-height: 34px;
   padding: 0 12px 0 9px;
@@ -13223,3 +12981,12 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
   .popover, .library, .legal, .guide, .sv-box, .dl-box, .wn-card { animation: none !important; }
   .popover.leaving, .library.leaving, .legal.leaving, .guide.leaving, .sv-back.leaving .sv-box, .wn-back.leaving .wn-card { scale: none; translate: none; }
 }
+
+/* ---------- Edit toolbar: Position as plain rows (owner, 13 Dec) ----------
+   Label on the left, a small two-way switch on the right, a thin line between rows (like a settings list). */
+#app .pop-tbedit.gn .tbe-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 0; border-top: 1px solid var(--gn-line); }
+#app .pop-tbedit.gn .tbe-h + .tbe-line { border-top: 0; }
+#app .pop-tbedit.gn .tbe-line > span { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; }
+#app .pop-tbedit.gn .seg.tbe-mini { flex: 0 0 auto; display: inline-flex; padding: 2px; border-radius: 10px; }
+#app .pop-tbedit.gn .seg.tbe-mini button { min-width: 74px; padding: 6px 12px; border-radius: 8px; font-size: 13.5px; }
+#app .pop-tbedit.gn .tbe-line.slider-row input[type='range'] { flex: 0 1 180px; min-width: 0; }

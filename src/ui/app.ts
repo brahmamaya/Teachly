@@ -25,7 +25,6 @@ import { NotebookTabs } from './tabs';
 import { wireScrubber } from './scrubber';
 import { wireLinkChips } from './pagelinks';
 import { NEWS, showNews } from './whatsnew';
-import { QuickBar } from './quickbar';
 import { openCrop } from './cropper';
 import { fastInkOn, hasFastInk } from '../io/fastink';
 import { SubjectPanel } from './subjectpanel';
@@ -379,7 +378,6 @@ export class App {
     this.pages = new PagesPanel(root, () => { this.renderToolbar(); this.pushSide(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
-    new QuickBar(root);
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     wireLinkChips(root, this.board, (to) => to !== store.index && this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
     // the mouse wheel, or a finger swept up / down with Stylus only: the next / previous page (no new page is made this way)
@@ -1523,14 +1521,13 @@ export class App {
         pop.innerHTML = `<div class="gn-head"><span class="gn-title">Edit toolbar</span></div>
           <section class="tbe-card">
           <div class="tbe-h">${icon('fit', 16)}<span>Position</span></div>
-          <div class="seg tbe-pos tbe-row"><span>Toolbar at</span>${(['bottom', 'top'] as const).map((k) => `<button class="${tbEdge() === k ? 'on' : ''}" data-tbpos="${k}">${k === 'bottom' ? 'Bottom' : 'Top'}</button>`).join('')}</div>
-          <div class="seg tbe-pos tbe-row"><span>Buttons</span>${(['middle', 'sides'] as const).map((k) => `<button class="${tbMiddle() === (k === 'middle') ? 'on' : ''}" data-tbalign="${k}">${k === 'middle' ? 'Middle' : 'Sides'}</button>`).join('')}</div>
-          <div class="slider-row">
+          <div class="tbe-line"><span>Toolbar</span><div class="seg tbe-mini">${(['bottom', 'top'] as const).map((k) => `<button class="${tbEdge() === k ? 'on' : ''}" data-tbpos="${k}">${k === 'bottom' ? 'Bottom' : 'Top'}</button>`).join('')}</div></div>
+          <div class="tbe-line"><span>Buttons</span><div class="seg tbe-mini">${(['middle', 'sides'] as const).map((k) => `<button class="${tbMiddle() === (k === 'middle') ? 'on' : ''}" data-tbalign="${k}">${k === 'middle' ? 'Middle' : 'Sides'}</button>`).join('')}</div></div>
+          <div class="tbe-line slider-row">
             <span class="slider-label">Height</span>
             <input type="range" min="0" max="100" step="1" value="${Math.round((store.settings.tbY ?? (tbEdge() === 'top' ? 0 : 1)) * 100)}" data-tby aria-label="Toolbar height: top to bottom">
           </div>
           <button class="btn wide" data-tbstick ${tbFree() ? '' : 'disabled'}>Stick to the ${tbEdge()} edge</button>
-          <label class="mt-switch tbe-qb"><span>Pen colour bar <small>colours and thickness next to the toolbar</small></span><input type="checkbox" data-quickbar ${store.settings.quickBar === true ? 'checked' : ''}><i aria-hidden="true"></i></label>
           </section>
           <section class="tbe-card">
           <div class="tbe-h"><span>Buttons</span></div>
@@ -1564,10 +1561,6 @@ export class App {
           if (el.dataset.tby !== undefined) {
             this.applyScale(true);
             this.fillPopover();
-            return;
-          }
-          if (el.dataset.quickbar !== undefined) {
-            store.setSettings({ quickBar: el.checked });
             return;
           }
           if (el.dataset.hexitem) {

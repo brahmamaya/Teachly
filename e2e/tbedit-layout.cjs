@@ -21,11 +21,11 @@ const { check, finish } = require('./lib.cjs');
     const r = await p.evaluate(() => {
       const pop = document.querySelector('.popover.pop-tbedit:not(.leaving)');
       const squeezed = [...pop.children].filter((e) => e.scrollHeight > e.clientHeight + 2 && getComputedStyle(e).overflowY !== 'auto').map((e) => e.className);
-      const rows = [...pop.querySelectorAll('.tbe-row')].map((s) => ({ label: s.querySelector('span').getBoundingClientRect().left + parseFloat(getComputedStyle(s.querySelector('span')).paddingLeft) - s.getBoundingClientRect().left, first: s.querySelector('button').getBoundingClientRect().left }));
+      const rows = [...pop.querySelectorAll('.tbe-line:has(.tbe-mini)')].map((s) => ({ label: s.querySelector('span').getBoundingClientRect().left - pop.getBoundingClientRect().left, right: Math.round(s.querySelector('.tbe-mini').getBoundingClientRect().right), gap: s.querySelector('.tbe-mini').getBoundingClientRect().left - s.querySelector('span').getBoundingClientRect().right }));
       return { squeezed, rows };
     });
     check(`${name}: no row of Edit toolbar is squeezed`, r.squeezed.length === 0, r.squeezed.join(','));
-    check(`${name}: "Toolbar at" and "Buttons" have room from the edge and their choices line up`, r.rows.length === 2 && r.rows.every((x) => x.label >= 10) && Math.abs(r.rows[0].first - r.rows[1].first) < 1, JSON.stringify(r.rows));
+    check(`${name}: "Toolbar" and "Buttons" rows have room from the edge and their switches line up on the right`, r.rows.length === 2 && r.rows.every((x) => x.label >= 10 && x.gap >= 8) && Math.abs(r.rows[0].right - r.rows[1].right) < 1, JSON.stringify(r.rows));
     await ctx.close();
   }
   await b.close();
