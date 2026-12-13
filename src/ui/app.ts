@@ -1532,13 +1532,20 @@ export class App {
           <label class="mt-switch tbe-qb"><span>Pen colour bar <small>colours and thickness next to the toolbar</small></span><input type="checkbox" data-quickbar ${store.settings.quickBar === true ? 'checked' : ''}><i aria-hidden="true"></i></label>
           </section>
           <section class="tbe-card">
-          <div class="tbe-h">${icon('grid', 16)}<span>Buttons on the toolbar</span></div>
-          <div class="tbe-grid">${group()}</div>
-          <div class="seg tbe-pos"><button data-tbsimple>Simple toolbar</button><button data-tbreset>Show all buttons</button></div>
-          </section>
-          <section class="tbe-card">
-          <div class="tbe-h">${icon('magic', 16)}<span>Floating hexagon</span></div>
-          <div class="muted small">Up to 6 buttons in a hexagon you can drag anywhere. None = no hexagon.</div>
+          <div class="tbe-h"><span>Buttons</span></div>
+          <div class="seg tbe-mode">${(['toolbar', 'hex'] as const).map((k) => `<button class="${this.tbeMode === k ? 'on' : ''}" data-tbemode="${k}">${k === 'toolbar' ? 'On the toolbar' : 'Floating'}</button>`).join('')}</div>
+          ${
+            this.tbeMode === 'toolbar'
+              ? `<div class="tbe-grid">${group()}</div>
+          <div class="seg tbe-pos"><button data-tbsimple>Simple toolbar</button><button data-tbreset>Show all buttons</button></div>`
+              : `<div class="muted small">Up to 6 buttons in a small hexagon you can drag anywhere on the board.</div>
+          <div class="tbe-grid">${Object.keys(HEX_BUTTONS)
+            .map((k) => {
+              const on = (store.settings.hexItems ?? []).includes(k);
+              const full = (store.settings.hexItems ?? []).length >= 6;
+              return chip(`data-hexitem="${k}"`, k, HEX_NAMES[k], on, !on && full);
+            })
+            .join('')}</div>
           <div class="slider-row">
             <span class="slider-label">Size</span>
             <input type="range" min="20" max="44" step="1" value="${store.settings.hexSize ?? 28}" data-hexsize aria-label="Hexagon size">
@@ -1547,14 +1554,8 @@ export class App {
             <span class="slider-label">Transparency</span>
             <input type="range" min="0" max="80" step="5" value="${Math.round((1 - hexAlpha()) * 100)}" data-hexop aria-label="Hexagon transparency in percent">
             <span class="slider-preview"><b data-hexopv>${Math.round((1 - hexAlpha()) * 100)}%</b></span>
-          </div>
-          <div class="tbe-grid">${Object.keys(HEX_BUTTONS)
-            .map((k) => {
-              const on = (store.settings.hexItems ?? []).includes(k);
-              const full = (store.settings.hexItems ?? []).length >= 6;
-              return chip(`data-hexitem="${k}"`, k, HEX_NAMES[k], on, !on && full);
-            })
-            .join('')}</div>
+          </div>`
+          }
           </section>`;
         pop.onchange = (e) => {
           const el = e.target as HTMLInputElement;
@@ -1787,6 +1788,8 @@ export class App {
   private penMore = false;
   /** The Menu shows its Settings page (back to the list with ‹ Menu); which way the page just turned. */
   private menuSettings = false;
+  /** Edit toolbar: which buttons the one list sets, the toolbar's or the floating hexagon's. */
+  private tbeMode: 'toolbar' | 'hex' = 'toolbar';
   private menuTurn: '' | 'fwd' | 'back' = '';
 
   /** The three quick sizes for the pen in use (the teacher's own, or the starting ones). */
@@ -2175,6 +2178,13 @@ export class App {
       store.setTool({ tool: 'select' });
       store.select([tbl.id]);
       this.tableEditor.open(tbl, 0, 0);
+      return;
+    } else if (d.tbemode) {
+      // Edit toolbar: the one list of buttons works for the toolbar or for the floating hexagon
+      this.tbeMode = d.tbemode as 'toolbar' | 'hex';
+      this.fillPopover();
+      const a = this.toolbar.querySelector('[data-pop=menu]') as HTMLElement | null;
+      if (a && this.popover) this.positionPopover(a);
       return;
     } else if (d.tbsimple !== undefined) {
       store.setSettings({ tbHidden: [...SIMPLE_HIDDEN], tbShown: [] });
