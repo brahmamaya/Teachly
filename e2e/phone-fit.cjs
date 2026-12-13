@@ -12,7 +12,7 @@ const { check, finish } = require('./lib.cjs');
     await page.waitForTimeout(1500);
     await page.click('[data-pop=menu]');
     await page.waitForTimeout(300);
-    await page.click('.mt-tile[data-act=library]');
+    await page.click('.gn-row[data-act=library]');
     await page.waitForTimeout(900);
     const m = await page.evaluate(() => {
       const side = document.querySelector('.lib-side').getBoundingClientRect();

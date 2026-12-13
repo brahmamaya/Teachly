@@ -70,14 +70,8 @@
 }
 
 /* A destructive tile that has been tapped once and waits for the second tap */
-.mt-tile.armed {
-  background: var(--tk-danger, #c92a2a);
-  color: #fff;
-  box-shadow: inset 0 0 0 2px #fff;
-}
-.mt-tile.armed span {
-  font-weight: 800;
-}
+
+
 
 @media (prefers-reduced-motion: reduce) {
   .mp-seg button {

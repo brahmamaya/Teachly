@@ -604,7 +604,7 @@ export class Library {
       case 'import': {
         this.closeAddMenu();
         const { pickFiles } = await import('../io/files');
-        const files = await pickFiles('application/pdf,.pdf,image/*,.pptx,.teachly,.pnbackup,.json', true);
+        const files = await pickFiles('application/pdf,.pdf,image/*,.pptx,.docx,.teachly,.pnbackup,.json', true);
         if (!files.length) return;
         if (await this.importFiles(files)) {
           toast(files.length === 1 ? `"${files[0].name.replace(/\.\w+$/, '')}" is now a notebook` : `${files.length} files are now notebooks`, 3500);

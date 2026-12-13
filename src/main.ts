@@ -12,7 +12,6 @@ import { liteDevice } from './board';
 import { imageCacheSize } from './renderer';
 import './ui/install';
 import { IS_PANE } from './pane';
-import { IS_CLASS_SCREEN } from './ui/classscreen';
 
 // Big classroom boards have slow graphics chips: drop costly glass blur there.
 if (liteDevice()) document.documentElement.classList.add('lite');
@@ -30,9 +29,7 @@ if (IS_PANE) {
   document.getElementById('splash')?.remove();
 }
 const root = document.getElementById('app')!;
-// The class screen window (ui/classscreen.ts): only the teacher's page, no app around it.
-if (IS_CLASS_SCREEN) void import('./ui/classscreen').then((m) => m.runClassScreen(root));
-else startApp();
+startApp();
 
 /** After the opening screen: the toolbar glides in from its edge of the screen (once, transform and opacity only).
  * Each half moves by itself and the move is added to where it already is: moving the wrapper instead would make it
@@ -50,7 +47,7 @@ function arriveToolbar(): void {
   }
 }
 
-/** Starts the app itself (everything except the class screen window). */
+/** Starts the app itself. */
 function startApp(): void {
   if (document.getElementById('splash')) root.classList.add('starting');
   const app = new App(root);
