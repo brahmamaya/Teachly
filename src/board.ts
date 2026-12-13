@@ -246,8 +246,6 @@ export class Board {
     return [(x - c.x) * c.z, (y - c.y) * c.z];
   }
 
-  /** Listener for the class screen (ui/classscreen.ts): what the pen does while it writes (null when no class screen). */
-  inkTap: ((kind: 'd' | 'm' | 'u', p: Ptr) => void) | null = null;
 
   viewRect(): Rect {
     const c = this.cam;
@@ -1404,7 +1402,6 @@ export class Board {
 
     this.routed.set(p.id, 'tool');
     this.tool.down(p);
-    this.inkTap?.('d', p);
     this.invalidate('overlay');
   }
 
@@ -1439,7 +1436,6 @@ export class Board {
         break;
       default:
         this.tool.move(p);
-        if (route === 'tool') this.inkTap?.('m', p);
     }
   }
 
@@ -1480,7 +1476,6 @@ export class Board {
       case 'override':
         // A cancel from the browser (or a lost touch) keeps what was written.
         this.tool.up(p);
-        if (route === 'tool') this.inkTap?.('u', p);
         if (route === 'override' && ![...this.routed.values()].includes('override')) {
           (this.override as unknown as { palm?: boolean }).palm = false;
           this.override = null;

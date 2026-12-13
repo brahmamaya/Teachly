@@ -12,7 +12,7 @@ const { check, finish } = require('./lib.cjs');
   await page.waitForTimeout(1600);
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
-  await page.click('.mt-tile[data-act=library]');
+  await page.click('.gn-row[data-act=library]');
   await page.waitForTimeout(1000);
   const g = await page.evaluate(() => {
     const r = (e) => { const x = e.getBoundingClientRect(); return { w: Math.round(x.width), h: Math.round(x.height), t: Math.round(x.top) }; };

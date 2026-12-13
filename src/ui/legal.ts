@@ -6,7 +6,7 @@ import { fadeOut } from './panel';
 // what is stored or sent, change these texts in the same commit and update
 // the date.
 
-const UPDATED = '11 December 2026';
+const UPDATED = '13 December 2026';
 
 const PRIVACY = `
 <h1>Privacy policy</h1>
@@ -23,7 +23,7 @@ const PRIVACY = `
 <p>Everything you make in Physica Notes is saved only on the device you are using, in the storage of your browser or of the Physica Notes Android app:</p>
 <ul>
   <li>notebooks, pages, writing, shapes, graphs, text, folders and the Trash;</li>
-  <li>PDF files, PowerPoint files and pictures you open in Physica Notes (they are read on your device and are not uploaded);</li>
+  <li>PDF files, PowerPoint files, Word files and pictures you open in Physica Notes (they are read on your device and are not uploaded);</li>
   <li>each picture on a page is kept on your device as a separate file, and when Physica Notes updates an older notebook to the newest format it keeps an untouched copy of the old version on your device; both are removed when the notebook is deleted for good;</li>
   <li>drawings you keep under <b>My elements</b> (Select ▸ Keep), until you remove them there;</li>
   <li>a copy of each PDF file you open, and pictures of its pages (small ones made soon after you open it, for the page list and a quick first view, and full-size ones made when you look at a page), kept with the notebook so that big books open fast and <b>Save as PDF</b> can reuse the real pages (small and sharp); they are removed when the notebooks using them are deleted for good;</li>
@@ -41,7 +41,6 @@ const PRIVACY = `
   <li><b>Website version:</b> your browser downloads Physica Notes' files from the website host. Like every website host, it receives the technical details needed to send the files (such as your IP address, browser type and time) and may keep them in its own logs under its own privacy policy. Physica Notes adds nothing to this. After the first visit Physica Notes also works without internet.</li>
   <li><b>Android app from Google Play:</b> the app does not use the internet. It contains all its files, and Google Play delivers updates. (Only a copy of the app installed outside Google Play may check the website for newer app files; nothing about you or your lessons is sent.)</li>
   <li><b>Share Physica Notes:</b> only when you tap it, your device's share menu opens with a link to physica.in.</li>
-  <li><b>Class screen:</b> the page goes from your window to the class screen window on the same device only; nothing is sent over the internet. On a computer with two screens the browser may ask once whether Physica Notes may place that window on the other screen; you can say no.</li>
   <li><b>Save PDF ▸ Small file:</b> on a phone or tablet your device's share menu opens with the PDF; it goes only to the app or person you pick.</li>
   <li><b>Links:</b> a web link you open from Physica Notes opens in your browser.</li>
 </ul>

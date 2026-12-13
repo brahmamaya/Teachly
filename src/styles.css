@@ -200,7 +200,6 @@ button:focus-visible {
   transform-origin: 100% 100%;
 }
 
-
 .tb-btn {
   position: relative;
   width: 46px;
@@ -285,7 +284,6 @@ button:focus-visible {
   transform: scale(var(--ui));
   transform-origin: 0 0;
 }
-
 
 /* ---------- Popovers ---------- */
 
@@ -945,8 +943,6 @@ button:focus-visible {
   color: #fff;
   opacity: 0.6;
 }
-
-
 
 /* ---------- Page navigation in the toolbar ---------- */
 
@@ -4738,32 +4734,7 @@ button,
   color: var(--on-accent, #000);
   opacity: 1;
 }
-.mt-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-}
-.mt-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-height: 60px;
-  padding: 8px 2px 6px;
-  border: 0;
-  border-radius: 12px;
-  background: rgba(127, 127, 127, 0.1);
-  color: inherit;
-  font: inherit;
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.15;
-  text-align: center;
-  cursor: pointer;
-}
-.mt-tile:hover {
-  background: rgba(127, 127, 127, 0.2);
-}
+
 .mt-wide {
   display: flex;
   align-items: center;
@@ -7181,7 +7152,6 @@ button,
     animation: none;
   }
 }
-
 
 /* ---------- One line: every card has the same slot, so rows stay straight ----------
    The slot is wide (4:3). A wide cover fills it; a tall cover is as high as
@@ -9954,7 +9924,6 @@ button,
   .pop-tray .pt-chosen i { width: 40px; height: 40px; }
 }
 
-
 /* ---------- Pages panel: hold a page and move it up or down ---------- */
 .pages-list .page-thumb { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .pages-list.sorting .page-thumb { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -10085,10 +10054,9 @@ button,
 .library .lib-grid .nb-card .nb-meta { font-size: 13px; font-weight: 500; }
 
 /* ---------- Guide: a calm white page, plain text, search on top ---------- */
-.mt-row { display: flex; align-items: center; gap: 10px; }
+
 /* the guide button (i): the app's teal */
-.mt-info { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: linear-gradient(135deg, #14b8a6, #0d9488); color: #fff; box-shadow: 0 3px 8px rgba(13, 148, 136, 0.35); cursor: pointer; transition: transform 0.15s var(--ease); }
-.mt-info:active { transform: scale(0.92); }
+
 .guide {
   position: fixed;
   inset: 0;
@@ -11012,6 +10980,10 @@ button,
 #app .toolbar .page-label { color: #0f766e; }
 #app .toolbar [data-act='pages'] { color: #7c3aed; }
 #app .toolbar [data-pop='menu'] { color: #e11d48; }
+/* On a black board the page arrows and number are white (owner, 13 Dec): teal was hard to read there */
+#app[data-board='dark'] .toolbar [data-act='prev'],
+#app[data-board='dark'] .toolbar [data-act='next'],
+#app[data-board='dark'] .toolbar .page-label { color: #fff; }
 
 /* ======================================================================================================
    Menu and Edit toolbar, fresh look (owner, 25 Nov): clean, colourful, minimal. Each action has its own colour in a
@@ -11023,34 +10995,7 @@ button,
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 /* -- main menu: icon tiles -- */
-.pop-menu .mt-grid { gap: 6px 4px; }
-.pop-menu .mt-tile {
-  background: none;
-  min-height: 74px;
-  padding: 6px 2px;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.92;
-  transition: transform 0.16s var(--ease), opacity 0.16s var(--ease);
-}
-.pop-menu .mt-tile:hover { background: none; opacity: 1; }
-.pop-menu .mt-tile:active { transform: scale(0.94); }
-.mt-ic {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  color: var(--c);
-  background: rgba(255, 255, 255, 0.06);
-  background: color-mix(in srgb, var(--c) 16%, transparent);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  transition: background 0.2s var(--ease), transform 0.2s var(--ease);
-}
-.pop-menu .mt-tile:hover .mt-ic { background: color-mix(in srgb, var(--c) 26%, transparent); }
-.pop-menu .mt-tile:active .mt-ic { transform: scale(0.96); }
-#app:not([data-board='dark']) .mt-ic { color: color-mix(in srgb, var(--c) 72%, #000); }
+
 /* the board colours and page patterns: lighter frames */
 .pop-menu .mt-patterns { background: rgba(127, 127, 127, 0.08); border-radius: 14px; }
 .pop-menu .mt-pat.on { background: #0d9488; color: #fff; }
@@ -11130,7 +11075,7 @@ button,
 .pop-tbedit .tbe-qb small { display: block; font-size: 11px; opacity: 0.6; font-weight: 400; }
 .pop-tbedit .mt-switch { padding: 0 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .pop-menu .mt-tile, .mt-ic, .tbe-chip { transition: none; }
+  .tbe-chip { transition: none; }
 }
 
 /* ---------- Settings > Check writing speed: a small card with the result (nothing is sent) ---------- */
@@ -12645,45 +12590,6 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .wn-back, .wn-card { animation: none; } }
 
 /* Teacher templates: a row of their own under the patterns (sketch + name) */
-.mt-temps {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
-  background: rgba(127, 127, 127, 0.08);
-}
-.mt-temp {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 6px 2px 5px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 11px;
-  line-height: 1.2;
-  text-align: center;
-  opacity: 0.8;
-  cursor: pointer;
-}
-.mt-temp span { max-width: 100%; }
-.mt-temp i {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 32px;
-  border-radius: 10px;
-  color: var(--c);
-  background: rgba(127, 127, 127, 0.14);
-  background: color-mix(in srgb, var(--c) 18%, transparent);
-  transition: transform 0.15s ease, background-color 0.15s ease;
-}
-.mt-temp:active i { transform: scale(0.92); }
-.mt-temp.on { opacity: 1; background: rgba(127, 127, 127, 0.12); background: color-mix(in srgb, var(--c) 14%, transparent); }
-.mt-temp.on i { background: var(--c); color: #0b1220; }
 
 /* "Back to page N" pill: above the page number after a jump */
 #app .back-pill {
@@ -12820,44 +12726,10 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 }
 
 /* Class screen window (ui/classscreen.ts): only the teacher's page, full window */
-.class-screen body {
-  margin: 0;
-  background: #111;
-  overflow: hidden;
-}
-.cs-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  display: block;
-}
-.cs-wait,
-.cs-tip {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  color: #e5e7eb;
-  font: 600 18px/1.3 system-ui, sans-serif;
-  pointer-events: none;
-}
-.cs-wait {
-  top: 45%;
-}
-.cs-tip {
-  bottom: 18px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.55);
-  font-size: 14px;
-  animation: cs-tip 6s ease forwards;
-}
+
 @keyframes cs-tip {
   0%, 80% { opacity: 1; }
   100% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cs-tip { animation: none; }
 }
 
 /* Insert ▸ Equation (ui/equation.ts) */
@@ -13086,28 +12958,14 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 }
 
 /* Main menu: labels big enough to read at a glance on phones and iPads (the whole menu is scaled down for the screen) */
-.pop-menu .mt-tile { font-size: 12px; line-height: 1.12; opacity: 1; letter-spacing: -0.01em; padding-inline: 0; overflow-wrap: normal; word-break: normal; }
 
 /* ---------- Calm, plain look (owner, 2026-12-11: "AI jaisa lag rha hai") ----------
    Main menu: a two-column list of plain icons and words (no coloured tiles); one quiet colour for everything. */
-.pop-menu .mt-grid { grid-template-columns: 1fr 1fr; gap: 2px; padding: 4px; border-radius: 14px; background: rgba(127, 127, 127, 0.07); }
-.pop-menu .mt-tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 42px; padding: 0 10px; border-radius: 10px; font-size: 13.5px; font-weight: 500; text-align: left; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
-.pop-menu .mt-tile > span { overflow: hidden; text-overflow: ellipsis; }
-.pop-menu .mt-tile:hover { background: rgba(127, 127, 127, 0.12); }
-.pop-menu .mt-tile:active { transform: none; background: rgba(127, 127, 127, 0.18); }
-.pop-menu .mt-ic { width: 20px; height: 20px; flex: none; border-radius: 0; background: none; box-shadow: none; color: var(--c); }
-#app:not([data-board='dark']) .pop-menu .mt-ic { background: none; color: color-mix(in srgb, var(--c) 78%, #000); }
-.pop-menu .mt-ic svg { width: 20px; height: 20px; }
-.pop-menu .mt-tile:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
-.pop-menu .mt-tile:active { background: color-mix(in srgb, var(--c) 22%, transparent); }
-.pop-menu .mt-tile:hover .mt-ic { background: none; }
+
 /* the rows come in one after another when the menu opens (opacity and a small move only) */
-.pop-menu.mt-fresh .mt-tile { animation: mt-row-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc(60ms + var(--i, 0) * 14ms); }
+
 @keyframes mt-row-in { from { opacity: 0; translate: 0 6px; } }
-.pop-menu .mt-tile:active .mt-ic { transform: none; }
-.mt-temp i { background: rgba(127, 127, 127, 0.1); color: var(--c); }
-.mt-temp.on { background: color-mix(in srgb, var(--c) 12%, transparent); }
-.mt-temp.on i { background: color-mix(in srgb, var(--c) 22%, transparent); }
+
 /* Subject shapes: each subject one row, its colour only as a small dot; plain white numbers */
 .subj-picker .spk-group { margin-top: 14px; }
 .subj-picker .spk-group h4 { display: flex; align-items: center; gap: 8px; margin: 0 2px 7px; font: 600 14px system-ui, sans-serif; opacity: 0.9; }
@@ -13117,8 +12975,8 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .subj-picker .spk-cls:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
 .subj-picker .spk-cls .spk-big { font-size: 21px; font-weight: 700; color: color-mix(in srgb, var(--c) 82%, #fff); }
 @keyframes spk-tile-in { from { opacity: 0; translate: 0 8px; scale: 0.96; } }
-.lite .pop-menu .mt-tile, .lite .subj-picker .spk-cls { animation: none; }
-@media (prefers-reduced-motion: reduce) { .pop-menu .mt-tile, .subj-picker .spk-cls { animation: none; } }
+.lite .subj-picker .spk-cls { animation: none; }
+@media (prefers-reduced-motion: reduce) { .subj-picker .spk-cls { animation: none; } }
 .subj-picker .spk-cls small { font-size: 10.5px; opacity: 0.5; }
 .subj-picker .spk-title { padding-bottom: 4px; }
 
@@ -13176,3 +13034,126 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 }
 #app .library .lib-grid .nb-card.nb-new .nb-title { font-weight: 500; opacity: 0.8; }
 #app .library .lib-fab { background: var(--lb-accent, #0d9488); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); }
+
+/* ======================================================================================================
+   One list look for every menu (owner, 13 Dec): a soft grey panel with a title, white (or dark grey) rounded cards,
+   rows of icon + name with a thin line between them, an arrow on rows that open something more. Used by the main
+   Menu, Insert and Tools, so every list in Physica Notes looks and moves the same.
+   ====================================================================================================== */
+#app {
+  --gn-panel: #f2f2f6;
+  --gn-card: #ffffff;
+  --gn-line: rgba(60, 60, 67, 0.13);
+  --gn-sub: #6b6b73;
+  --gn-ic: #0d9488;
+  --gn-press: rgba(60, 60, 67, 0.08);
+}
+#app[data-board='dark'] {
+  --gn-panel: #161618;
+  --gn-card: #242427;
+  --gn-line: rgba(255, 255, 255, 0.08);
+  --gn-sub: #98989f;
+  --gn-ic: #5eead4;
+  --gn-press: rgba(255, 255, 255, 0.07);
+}
+#app .popover.pop-menu.gn,
+#app .popover.pop-list {
+  width: 340px;
+  max-width: calc(100vw / var(--ui, 1) - 16px);
+  gap: 12px;
+  padding: 10px 12px 12px;
+  border-radius: 24px;
+  background: var(--gn-panel);
+  border: 1px solid var(--gn-line);
+}
+#app .popover.pop-list-2 { width: auto; }
+.gn-head { display: flex; align-items: center; min-height: 36px; padding: 2px 4px 0 8px; }
+.gn-title, #app .pop-list .pm-title { flex: 1; font-size: 17px; font-weight: 700; letter-spacing: 0; text-align: left; color: var(--text); }
+#app .pop-list .pm-title { padding: 6px 8px 0; }
+.gn-help { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--gn-card); color: var(--gn-ic); cursor: pointer; transition: transform 0.14s ease; }
+.gn-help:active { transform: scale(0.92); }
+
+/* a card of rows */
+.gn-card, #app .pop-list .pm-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--gn-card);
+  overflow: hidden;
+}
+#app .pop-list .pm-cols { display: grid; }
+.gn-board { gap: 12px; padding: 12px; }
+#app .pop-menu .board-palette { justify-content: space-between; }
+#app .pop-menu .mt-patterns { padding: 0; gap: 2px; background: none; }
+#app .pop-menu .mt-pat { height: 30px; border-radius: 8px; color: var(--text); opacity: 0.6; transition: background-color 0.16s ease, opacity 0.16s ease; }
+#app .pop-menu .mt-pat.on { background: #0d9488; color: #fff; opacity: 1; }
+
+.gn-row, #app .pop-list .pm-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 0.16s ease;
+}
+.gn-row::-webkit-details-marker { display: none; }
+/* the thin line between rows starts after the icon, like a phone's settings */
+.gn-row + .gn-row::before, #app .pop-list .pm-item + .pm-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 48px;
+  right: 0;
+  height: 1px;
+  background: var(--gn-line);
+}
+.gn-row > i { display: grid; place-items: center; flex: none; width: 20px; color: var(--gn-ic); }
+#app .pop-list .pm-item svg { width: 20px; height: 20px; color: var(--gn-ic); }
+.gn-row > span { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gn-row small { font-size: 12.5px; font-weight: 400; color: var(--gn-sub); }
+.gn-more { display: grid; place-items: center; flex: none; color: var(--gn-sub); opacity: 0.8; transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.gn-row:active, #app .pop-list .pm-item:active { transform: none; background: var(--gn-press); }
+@media (hover: hover) {
+  .gn-row:hover, #app .pop-list .pm-item:hover { background: var(--gn-press); }
+}
+#app .pop-list .pm-item.on { background: var(--gn-press); }
+
+/* Settings: a row that opens in place; its switches sit in the same card */
+#app .pop-menu .mt-settings.gn-card { box-shadow: none; border-radius: 14px; background: var(--gn-card); }
+#app .pop-menu .mt-settings summary::after { content: none; }
+#app .pop-menu .mt-settings[open] .gn-more { transform: rotate(90deg); }
+#app .pop-menu .mt-settings .mt-switch { position: relative; min-height: 46px; padding: 4px 14px; font-size: 14px; }
+#app .pop-menu .mt-settings .mt-switch::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--gn-line); }
+#app .pop-menu .mt-switch input:checked + i { background: #0d9488; }
+#app .pop-menu .mt-speed { margin: 6px 14px 12px; border-radius: 12px; background: var(--gn-panel); }
+
+/* Subject shapes keeps its own on / off look (white off, teal on), as a full-width rounded button */
+#app .pop-menu.gn .mt-wide[data-act='subject'] { min-height: 46px; border-radius: 14px; font-size: 15px; }
+#app .pop-menu.gn .mt-foot { justify-content: center; padding: 0 4px; color: var(--gn-sub); opacity: 1; }
+#app .pop-menu.gn .mt-foot span { margin-left: 8px; }
+
+/* opening: the cards come in one after another (cheap: opacity and a small move); never on classroom boards */
+.pop-menu.mt-fresh > *, .pop-list > * { animation: mt-row-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.pop-menu.mt-fresh > :nth-child(2), .pop-list > :nth-child(2) { animation-delay: 30ms; }
+.pop-menu.mt-fresh > :nth-child(3) { animation-delay: 55ms; }
+.pop-menu.mt-fresh > :nth-child(4) { animation-delay: 80ms; }
+.pop-menu.mt-fresh > :nth-child(n + 5) { animation-delay: 100ms; }
+.lite .pop-menu.mt-fresh > *, .lite .pop-list > *, .no-anim .pop-menu.mt-fresh > *, .no-anim .pop-list > * { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pop-menu.mt-fresh > *, .pop-list > *, .gn-more, .gn-row { animation: none; transition: none; }
+}
+/* the cards keep their height when Settings opens (the menu scrolls instead of squeezing them) */
+#app .pop-menu.gn > *, #app .pop-list > * { flex-shrink: 0; }
+#app .pop-menu .mt-settings summary.gn-row { min-height: 46px; padding: 6px 14px; gap: 14px; font-size: 15px; font-weight: 500; }

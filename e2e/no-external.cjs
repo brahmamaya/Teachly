@@ -28,7 +28,7 @@ const { check, finish } = require('./lib.cjs');
   await page.keyboard.press('Escape');
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(300);
-  await page.click('.mt-tile[data-act=library]');
+  await page.click('.gn-row[data-act=library]');
   await page.waitForTimeout(900);
   await page.click('.nb-new');
   await page.waitForTimeout(300);

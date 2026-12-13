@@ -11,7 +11,6 @@ export const NEWS = {
     ['atom', 'Physics, Chemistry and Maths: Classes 8 to 12', 'Menu ▸ Subject shapes: ready diagrams for every chapter, from lab apparatus and molecules to circuits and graphs.'],
     ['calc', 'Equations', 'Insert ▸ Equation: type a formula (LaTeX) or tap the keys; it is sharp on any board and in PDFs.'],
     ['pages', 'Scroll through pages', 'Mouse wheel, or a finger swept up or down with Stylus only: next or previous page.'],
-    ['fullscreen', 'Class screen', 'Laptop + projector: Menu ▸ Class screen. The class sees only the page, you keep the tools.'],
     ['pen', 'Fading ink', 'Tools ▸ Fading ink: write, and it fades away by itself after a few seconds.'],
     ['download', 'Small PDF for WhatsApp', 'Save PDF ▸ Small file: pictures and scanned pages made light to send.'],
     ['atom', 'Maths shapes', 'Menu ▸ Subject shapes: axes, triangles, circles, solids, conics, vectors and more.'],
