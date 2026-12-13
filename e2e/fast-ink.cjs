@@ -62,7 +62,7 @@ const { check, finish } = require('./lib.cjs');
   await page.evaluate(() => window.__teachly.store.setSettings({ fastInk: true }));
   await page.click('[data-pop=menu], [data-tool=menu]').catch(() => {});
   await page.waitForTimeout(400);
-  await page.evaluate(() => document.querySelector('.mt-settings')?.setAttribute('open', ''));
+  await page.click('[data-act=settings-page]').catch(() => {}); await page.waitForTimeout(350);
   const sw = await page.$('[data-set=fastInk]');
   check('the menu has a Fast ink switch in the Android app', !!sw);
   check('no page errors', errs.length === 0, errs.join('|'));

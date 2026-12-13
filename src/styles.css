@@ -4750,33 +4750,7 @@ button,
   font-weight: 600;
   cursor: pointer;
 }
-.mt-settings {
-  border-radius: 12px;
-  background: rgba(127, 127, 127, 0.08);
-}
-.mt-settings summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 12px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-.mt-settings summary::-webkit-details-marker {
-  display: none;
-}
-.mt-settings summary::after {
-  content: '›';
-  margin-left: auto;
-  font-size: 18px;
-  transition: transform 0.18s ease;
-}
-.mt-settings[open] summary::after {
-  transform: rotate(90deg);
-}
+
 .mt-switch {
   display: flex;
   align-items: center;
@@ -11014,7 +10988,7 @@ button,
   box-shadow: none;
 }
 #app .pop-menu .mt-wide[data-act='subject']:active { transform: scale(0.97); }
-.pop-menu .mt-settings { background: none; box-shadow: inset 0 1px 0 rgba(127, 127, 127, 0.14); border-radius: 0; }
+
 .pop-menu .mt-foot { opacity: 0.6; }
 
 /* -- Edit toolbar: three soft cards, buttons as coloured chips -- */
@@ -11104,7 +11078,6 @@ button,
 .speed-card .sp-rows div { display: flex; justify-content: space-between; gap: 12px; }
 .speed-card .sp-rows span { opacity: 0.65; }
 .speed-card .sp-rows b { text-align: right; font-weight: 600; }
-.pop-menu .mt-speed { margin: 4px 12px 10px; min-height: 38px; }
 
 /* ======================================================================================================
    Pages panel and toolbar, fresh look (owner, 26 Nov): calm cards, the open page in teal, each action in its own
@@ -12981,13 +12954,9 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .subj-picker .spk-title { padding-bottom: 4px; }
 
 /* Settings in the menu: the switches slide in one after another when it opens (it opened at once before) */
-.mt-settings[open] > :not(summary) { animation: mt-row-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
-.mt-settings[open] > :nth-child(3) { animation-delay: 20ms; } .mt-settings[open] > :nth-child(4) { animation-delay: 40ms; }
-.mt-settings[open] > :nth-child(5) { animation-delay: 60ms; } .mt-settings[open] > :nth-child(6) { animation-delay: 80ms; }
-.mt-settings[open] > :nth-child(n + 7) { animation-delay: 100ms; }
-.mt-settings summary::after { transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-.lite .mt-settings[open] > :not(summary) { animation: none; }
-@media (prefers-reduced-motion: reduce) { .mt-settings[open] > :not(summary) { animation: none; } }
+
+ 
+ 
 
 /* Subject shapes, chapter list: the subject's colour on the numbers and on touch; rows come in one after another */
 .subj-picker .spk-list .spk-ch { transition: background 0.2s ease, transform 0.15s var(--ease, ease); animation: spk-tile-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc(30ms + var(--i, 0) * 22ms); }
@@ -13131,13 +13100,8 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 #app .pop-list .pm-item.on { background: var(--gn-press); }
 
 /* Settings: a row that opens in place; its switches sit in the same card */
-#app .pop-menu .mt-settings.gn-card { box-shadow: none; border-radius: 14px; background: var(--gn-card); }
-#app .pop-menu .mt-settings summary::after { content: none; }
-#app .pop-menu .mt-settings[open] .gn-more { transform: rotate(90deg); }
-#app .pop-menu .mt-settings .mt-switch { position: relative; min-height: 46px; padding: 4px 14px; font-size: 14px; }
-#app .pop-menu .mt-settings .mt-switch::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--gn-line); }
+
 #app .pop-menu .mt-switch input:checked + i { background: #0d9488; }
-#app .pop-menu .mt-speed { margin: 6px 14px 12px; border-radius: 12px; background: var(--gn-panel); }
 
 /* Subject shapes keeps its own on / off look (white off, teal on), as a full-width rounded button */
 #app .pop-menu.gn .mt-wide[data-act='subject'] { min-height: 46px; border-radius: 14px; font-size: 15px; }
@@ -13156,7 +13120,6 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 }
 /* the cards keep their height when Settings opens (the menu scrolls instead of squeezing them) */
 #app .pop-menu.gn > *, #app .pop-list > * { flex-shrink: 0; }
-#app .pop-menu .mt-settings summary.gn-row { min-height: 46px; padding: 6px 14px; gap: 14px; font-size: 15px; font-weight: 500; }
 
 /* Edit toolbar in the same look as the Menu (owner, 13 Dec): grey panel, plain cards, the app's own font, quiet
    labels, buttons as soft pills that turn teal when they are on the toolbar */
@@ -13203,3 +13166,22 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 .pop-tbedit.mt-fresh > :nth-child(n + 4) { animation-delay: 80ms; }
 .lite .pop-tbedit.mt-fresh > *, .no-anim .pop-tbedit.mt-fresh > * { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pop-tbedit.mt-fresh > * { animation: none; } }
+
+/* Settings: its own page inside the Menu (owner, 13 Dec: the long list of switches was confusing) */
+.gn-sub-head { position: relative; justify-content: center; }
+.gn-sub-head .gn-title { flex: none; text-align: center; }
+.gn-back { position: absolute; left: 0; top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 2px; border: 0; background: none; color: var(--gn-ic); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.gn-back:active { opacity: 0.6; }
+.gn-label { margin: 2px 0 -6px; padding: 0 14px; font-size: 13px; font-weight: 600; color: var(--gn-sub); }
+#app .pop-menu .gn-sw { position: relative; min-height: 54px; padding: 8px 14px; gap: 12px; font-size: 15px; font-weight: 500; }
+#app .pop-menu .gn-sw > span { display: flex; flex-direction: column; gap: 1px; }
+#app .pop-menu .gn-sw small { font-size: 12.5px; font-weight: 400; color: var(--gn-sub); }
+#app .pop-menu .gn-sw + .gn-sw::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--gn-line); }
+#app .pop-menu .gn-sw input:checked + i { background: #0d9488; }
+/* the page slides in from the side it comes from (a small move and a fade: cheap) */
+.pop-menu.gn-fwd > * { animation: gn-in-fwd 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.pop-menu.gn-back > * { animation: gn-in-back 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+@keyframes gn-in-fwd { from { opacity: 0; translate: 18px 0; } }
+@keyframes gn-in-back { from { opacity: 0; translate: -18px 0; } }
+.lite .pop-menu.gn-fwd > *, .lite .pop-menu.gn-back > *, .no-anim .pop-menu.gn-fwd > *, .no-anim .pop-menu.gn-back > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pop-menu.gn-fwd > *, .pop-menu.gn-back > * { animation: none; } }

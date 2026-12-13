@@ -13,7 +13,7 @@ const { check, finish } = require('./lib.cjs');
   await p.waitForTimeout(1800);
   await p.tap('[data-pop=menu]');
   await p.waitForTimeout(400);
-  await p.tap('.mt-settings summary');
+  await p.tap('[data-act=settings-page]');
   await p.waitForTimeout(300);
   await p.tap('[data-act=speedcheck]');
   await p.waitForTimeout(400);

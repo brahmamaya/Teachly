@@ -46,7 +46,7 @@ const { check, finish } = require('./lib.cjs');
   await page.waitForTimeout(500);
   // Settings ▸ Animations off
   await page.click('[data-pop=menu]'); await page.waitForTimeout(500);
-  await page.evaluate(() => { const d = document.querySelector('[data-set=motion]')?.closest('details'); if (d) d.open = true; });
+  await page.click('[data-act=settings-page]'); await page.waitForTimeout(350);
   await page.waitForTimeout(200);
   check('the Animations switch is in Settings, on', await page.isChecked('[data-set=motion]'));
   await page.click('label:has([data-set=motion])'); await page.waitForTimeout(200);

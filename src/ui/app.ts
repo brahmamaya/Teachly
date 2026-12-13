@@ -1192,6 +1192,7 @@ export class App {
   closePopover(): void {
     if (!this.popover) return;
     this.penMore = false;
+    this.menuSettings = false;
     // the pen tray closes in steps (colours, then pens, then the strip): the opening animation must not hold them
     const tray = this.popover.classList.contains('pop-tray');
     this.popover.classList.remove('pt-open');
@@ -1599,9 +1600,38 @@ export class App {
         let rowN = 0; // each row's place, so they come in one after another when the menu opens
         const row = (act: string, ic: string, label: string, o: { sub?: string; more?: boolean } = {}) =>
           `<button class="gn-row" data-act="${act}" style="--i:${rowN++}"><i>${icon(ic, 20)}</i><span>${label}${o.sub ? `<small>${o.sub}</small>` : ''}</span>${o.more ? `<b class="gn-more">${icon('next', 16)}</b>` : ''}</button>`;
-        const sw = (key: keyof typeof s, label: string, on: boolean) => `<label class="mt-switch"><span>${label}</span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
         // the rows come in one after another only when the menu opens, not each time it is redrawn (a colour picked)
-        pop.className = `popover pop-menu gn${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}`;
+        pop.className = `popover pop-menu gn${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}${this.menuTurn ? ` gn-${this.menuTurn}` : ''}`;
+        this.menuTurn = '';
+        if (this.menuSettings) {
+          // Settings: a page of its own (like a phone's settings), short names with one line saying what each does,
+          // in three groups; ‹ Menu goes back
+          const sw = (key: keyof typeof s, label: string, sub: string, on: boolean) =>
+            `<label class="mt-switch gn-sw"><span>${label}<small>${sub}</small></span><input type="checkbox" data-set="${key}" ${on ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+          pop.innerHTML = `
+          <div class="gn-head gn-sub-head"><button class="gn-back" data-act="menu-back">${icon('prev', 18)}<span>Menu</span></button><span class="gn-title">Settings</span></div>
+          <div class="gn-label">Writing</div>
+          <div class="gn-card">
+            ${sw('penOnly', 'Stylus only', 'Only the pen writes; fingers move the page', s.penOnly)}
+            ${sw('palmErase', 'Erase with palm', 'Rub with your palm to erase', s.palmErase)}
+            ${sw('scribbleErase', 'Scribble to erase', 'Scribble over writing to remove it', s.scribbleErase !== false)}
+            ${sw('holdShapes', 'Hold for a shape', 'Hold the pen still to make a neat shape', s.holdShapes)}
+            ${hasFastInk() ? sw('fastInk', 'Fast ink', 'The line appears at once (Android)', s.fastInk !== false) : ''}
+            ${sw('inkPredict', 'Ink ahead of the pen', 'Try it if a slow board lags', !!s.inkPredict)}
+          </div>
+          <div class="gn-label">Gestures</div>
+          <div class="gn-card">
+            ${sw('tapUndo', 'Tap to undo', 'Two fingers: undo. Three: redo', s.tapUndo !== false)}
+            ${sw('scrollPages', 'Swipe to turn pages', 'Mouse wheel, or a finger swipe (Stylus only)', s.scrollPages !== false)}
+          </div>
+          <div class="gn-label">Screen</div>
+          <div class="gn-card">
+            ${sw('nbTabs', 'Notebook tabs', 'Open notebooks as tabs at the top', s.nbTabs !== false)}
+            ${sw('motion', 'Animations', 'Turn off for a projector', s.motion !== false)}
+            ${sw('bigControls', 'Large buttons', 'For classroom boards and fingers', !!s.bigControls)}
+          </div>
+          <div class="gn-card">${row('speedcheck', 'timer', 'Check writing speed')}</div>`;
+        } else
         pop.innerHTML = `
           <div class="gn-head"><span class="gn-title">Menu</span>
             <button class="gn-help" data-act="guide" title="Guide: how to use Physica Notes" aria-label="Guide: how to use Physica Notes">${icon('info', 20)}</button></div>
@@ -1629,26 +1659,8 @@ export class App {
             ${isInstalled() ? '' : row('tbedit', 'settings', 'Edit toolbar', { more: true })}
           </div>
           <button class="mt-wide ${store.settings.subject ? 'on' : ''}" data-act="subject" aria-pressed="${!!store.settings.subject}">${icon('atom', 18)} Subject shapes</button>
-          <details class="mt-settings gn-card" data-resize>
-            <summary class="gn-row"><i>${icon('settings', 20)}</i><span>Settings</span><b class="gn-more">${icon('next', 16)}</b></summary>
-            ${sw('penOnly', 'Stylus only (fingers do not draw)', s.penOnly)}
-            ${sw('palmErase', 'Erase with palm', s.palmErase)}
-            ${sw('scribbleErase', 'Scribble to erase', s.scribbleErase !== false)}
-            ${sw('holdShapes', 'Hold pen to make a shape', s.holdShapes)}
-            ${sw('tapUndo', 'Two-finger double-tap: undo (three: redo)', s.tapUndo !== false)}
-            ${sw('scrollPages', 'Mouse wheel, or a finger swept up or down with Stylus only: next or previous page', s.scrollPages !== false)}
-            ${sw('nbTabs', 'Notebook tabs at the top', s.nbTabs !== false)}
-            ${sw('motion', 'Animations (turn off for a projector)', s.motion !== false)}
-            ${hasFastInk() ? sw('fastInk', 'Fast ink (Android draws the line at once)', s.fastInk !== false) : ''}
-            ${sw('inkPredict', 'Ink ahead of the pen (try on slow boards)', !!s.inkPredict)}
-            ${sw('bigControls', 'Large buttons (classroom boards, fingers)', !!s.bigControls)}
-            <button class="mt-wide mt-speed" data-act="speedcheck">${icon('timer', 18)} Check writing speed</button>
-          </details>
+          <div class="gn-card">${row('settings-page', 'settings', 'Settings', { more: true })}</div>
           <div class="mt-foot"><button data-act="privacy">Privacy</button>·<button data-act="terms">Terms</button><span>v ${BUILD_TIME}</span></div>`;
-        pop.querySelector('[data-resize]')?.addEventListener('toggle', () => {
-          const a = this.toolbar.querySelector('[data-pop=menu]') as HTMLElement | null;
-          if (a && this.popover === pop) this.positionPopover(a);
-        });
         pop.onchange = (e) => {
           const el = e.target as HTMLInputElement;
           if (el.dataset.set) store.setSettings({ [el.dataset.set]: el.checked });
@@ -1773,6 +1785,9 @@ export class App {
   private wheelCalm = false;
   /** The pen bar shows the teacher's three pens; the arrow opens all of them (owner, 2026-12-01: ten looked confusing). */
   private penMore = false;
+  /** The Menu shows its Settings page (back to the list with ‹ Menu); which way the page just turned. */
+  private menuSettings = false;
+  private menuTurn: '' | 'fwd' | 'back' = '';
 
   /** The three quick sizes for the pen in use (the teacher's own, or the starting ones). */
   private sizePresets(): number[] {
@@ -2186,7 +2201,15 @@ export class App {
       return;
     } else if (d.bg) this.setBoard({ bg: d.bg });
     else if (d.pattern) this.setBoard({ pattern: d.pattern as BgPattern });
-    else if (d.act) {
+    else if (d.act === 'settings-page' || d.act === 'menu-back') {
+      // Settings opens as its own page inside the Menu, and ‹ Menu comes back (the menu stays open)
+      this.menuSettings = d.act === 'settings-page';
+      this.menuTurn = this.menuSettings ? 'fwd' : 'back';
+      this.fillPopover();
+      const a = this.toolbar.querySelector('[data-pop=menu]') as HTMLElement | null;
+      if (a && this.popover) this.positionPopover(a);
+      return;
+    } else if (d.act) {
       // Physics shapes off: the menu stays, so the teacher sees its button turn white
       const off = d.act === 'subject' && !!store.settings.subject;
       if (!off) this.closePopover();
