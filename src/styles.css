@@ -13185,3 +13185,41 @@ html.pane #app .corner, html.pane .quickbar { display: none !important; }
 @keyframes gn-in-back { from { opacity: 0; translate: -18px 0; } }
 .lite .pop-menu.gn-fwd > *, .lite .pop-menu.gn-back > *, .no-anim .pop-menu.gn-fwd > *, .no-anim .pop-menu.gn-back > * { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pop-menu.gn-fwd > *, .pop-menu.gn-back > * { animation: none; } }
+
+/* ======================================================================================================
+   Windows grow out of the button that opened them (owner, 13 Dec): menus out of their toolbar button, and
+   dialogs and full-screen windows out of the spot that was tapped (--tap-x / --tap-y, set by trackTaps in
+   ui/panel.ts), then shrink back into it. Only scale and opacity (cheap); a fade only on classroom boards.
+   ====================================================================================================== */
+.popover:not(.pop-tray) {
+  animation: pop-grow 0.36s cubic-bezier(0.2, 0.9, 0.25, 1), fade-in 0.16s ease-out;
+}
+@keyframes pop-grow {
+  from {
+    scale: 0.55;
+    translate: calc(var(--pop-ox, 0px) * 0.45) calc(var(--pop-oy, 0px) * 0.45);
+  }
+}
+.popover.leaving:not(.pop-tray) {
+  opacity: 0;
+  scale: 0.75;
+  translate: calc(var(--pop-ox, 0px) * 0.25) calc(var(--pop-oy, 0px) * 0.25);
+  transition: opacity 0.2s ease, scale 0.22s cubic-bezier(0.4, 0, 1, 1), translate 0.22s cubic-bezier(0.4, 0, 1, 1) !important;
+}
+.library, .legal, .guide, .sv-box, .dl-box, .wn-card {
+  transform-origin: calc(50% + var(--tap-x, 50vw) - 50vw) calc(50% + var(--tap-y, 50vh) - 50vh);
+  animation: grow-in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1), fade-in 0.18s ease-out;
+}
+@keyframes grow-in { from { scale: 0.5; } }
+.library.leaving, .legal.leaving, .guide.leaving, .sv-back.leaving .sv-box, .wn-back.leaving .wn-card {
+  opacity: 0;
+  scale: 0.7;
+  translate: none;
+  transition: opacity 0.2s ease, scale 0.24s cubic-bezier(0.4, 0, 1, 1) !important;
+}
+.lite .popover:not(.pop-tray), .lite .library, .lite .legal, .lite .guide, .lite .sv-box, .lite .dl-box, .lite .wn-card { animation: fade-in 0.16s ease-out; }
+.lite .popover.leaving, .lite .library.leaving, .lite .legal.leaving, .lite .guide.leaving { scale: none; translate: none; }
+@media (prefers-reduced-motion: reduce) {
+  .popover, .library, .legal, .guide, .sv-box, .dl-box, .wn-card { animation: none !important; }
+  .popover.leaving, .library.leaving, .legal.leaving, .guide.leaving, .sv-back.leaving .sv-box, .wn-back.leaving .wn-card { scale: none; translate: none; }
+}

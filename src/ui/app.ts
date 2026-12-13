@@ -62,7 +62,7 @@ import { Library, saveNotebookDialog } from './library';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
-import { calmMotion, esc, fadeOut, toast } from './panel';
+import { calmMotion, esc, fadeOut, toast, trackTaps } from './panel';
 import { showLegal } from './legal';
 import { Split } from './split';
 import { IS_PANE, splitHost } from '../pane';
@@ -340,6 +340,7 @@ export class App {
   constructor(root: HTMLElement) {
     this.root = root;
     applyMotion();
+    trackTaps(); // windows grow out of the button that opened them
     // The whole teaching surface is one landmark (the canvas has no text for a screen reader; see docs/redesign/DESIGN-SPEC.md).
     root.setAttribute('role', 'main');
     root.setAttribute('aria-label', 'Physica Notes whiteboard');

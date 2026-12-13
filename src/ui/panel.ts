@@ -200,3 +200,23 @@ export function beep(freq = 880, ms = 180, times = 1): void {
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
+
+/**
+ * Remembers where the last button was tapped (its centre, in --tap-x / --tap-y on the page) so a window that opens
+ * from it grows out of that spot (see "grow out of the button" in styles.css). Only taps on buttons write it, never
+ * the board, so writing is not touched.
+ */
+export function trackTaps(): void {
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const t = (e.target as Element | null)?.closest?.('button, [role="button"], label, [data-act], [data-pop]');
+      if (!t) return;
+      const r = t.getBoundingClientRect();
+      const s = document.documentElement.style;
+      s.setProperty('--tap-x', `${Math.round(r.left + r.width / 2)}px`);
+      s.setProperty('--tap-y', `${Math.round(r.top + r.height / 2)}px`);
+    },
+    { capture: true, passive: true },
+  );
+}
