@@ -264,8 +264,6 @@ export class SubjectPanel {
     }
     const l = app.querySelector('.tb-left')?.getBoundingClientRect();
     const r = app.querySelector('.tb-right')?.getBoundingClientRect();
-    const qb = app.querySelector<HTMLElement>('.quickbar:not([hidden])');
-    const popup = !!qb && qb.classList.contains('open'); // opened with its arrow: the whole bar above
     const edge = app.dataset.tb;
     const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
     const tiles = [...el.querySelectorAll<HTMLElement>('.sd-tile')];
@@ -277,44 +275,19 @@ export class SubjectPanel {
       tiles.forEach((t, i) => (t.hidden = i >= n));
       el.classList.toggle('compact', n <= 4); // small steps when there are few pieces and little room
     };
-    const setQb = (size: 'full' | 'mid' | 'mini') => {
-      if (!qb) return;
-      qb.dataset.qs = size;
-      qb.classList.toggle('mini', size === 'mini');
-      qb.classList.toggle('mid', size === 'mid');
-      qb.classList.toggle('noarrow', size === 'full');
-    };
     clear(el);
-    if (qb) clear(qb);
     if (!l || !r) return;
     const roomy = this.cap >= 0 && l.right < r.left && !app.classList.contains('tb-stacked') && (edge === 'bottom' || edge === 'top') && app.dataset.tbalign !== 'middle';
     const gap = r.left - l.right;
     const W = (x: HTMLElement) => x.offsetWidth * k;
     const total = Math.min(tiles.length, this.cap);
     const MIN = 3;
-    // The richest mix that fits: score = dock pieces + what the pen bar shows.
-    let best: { size: 'full' | 'mid' | 'mini' | null; n: number; score: number } | null = null;
+    // As many pieces as fit between the toolbar's halves.
+    let best: { n: number } | null = null;
     if (roomy) {
-      const sizes: ('full' | 'mid' | 'mini' | null)[] = qb && !popup ? ['full', 'mid', 'mini'] : [null];
-      for (const size of sizes) {
-        if (size) setQb(size);
-        for (let n = total; n >= MIN; n--) {
-          showN(n);
-          if (gap >= W(el) + (size && qb ? 10 + W(qb) : 0) + GAP) {
-            const score = n + (size === 'full' ? 8 : size === 'mid' ? 4 : 0);
-            if (!best || score > best.score) best = { size, n, score };
-            break;
-          }
-        }
-      }
-    }
-    let beside = !!best?.size;
-    if (!best && roomy) {
-      // Not even the smallest pair fits: the dock alone on the line, the small pen bar just above it.
-      if (qb && !popup) setQb('mini');
       for (let n = total; n >= MIN && !best; n--) {
         showN(n);
-        if (gap >= W(el) + GAP) best = { size: null, n, score: n };
+        if (gap >= W(el) + GAP) best = { n };
       }
     }
     const c = (l.top + l.bottom) / 2;
@@ -339,7 +312,6 @@ export class SubjectPanel {
       const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
       const flush = edge === 'top' && apple && app.hasAttribute('data-tbflush');
       const regions: [number, number][] = edge === 'top' ? [[flush ? 190 : 0, L]] : L >= Wd - R ? [[0, L], [R, Wd]] : [[R, Wd], [0, L]];
-      if (qb && !popup) setQb('mini');
       for (const [a, z] of regions) {
         for (let n = Math.min(total, this.cap); n >= MIN; n--) {
           showN(n);
@@ -360,59 +332,36 @@ export class SubjectPanel {
             }
             break;
           }
-          if (qb && !popup) {
-            // the small pen bar just above (or below, at the top) the dock
-            qb.classList.add('inline');
-            put(qb, x, edge === 'top' ? box.bottom + 10 + qb.getBoundingClientRect().height / 2 : box.top - 10 - qb.getBoundingClientRect().height / 2);
-          }
           return;
         }
       }
       showN(Math.min(tiles.length, 6));
     }
     if (!best) {
-      // No room on the toolbar's line: just above the toolbar (below it at the top), and above the pen bar when that shows.
+      // No room on the toolbar's line: just above the toolbar (below it at the top).
       showN(Math.min(tiles.length, 6));
-      if (qb && !popup) setQb('mini');
       const top = Math.min(l.top, r.top);
-      const lift = qb ? qb.getBoundingClientRect().height + 10 : 0;
       // (only one of top / bottom: with both set the dock was stretched into a tall white pill)
       if (edge === 'top') {
-        el.style.top = `${Math.max(l.bottom, r.bottom) + 12 + lift}px`;
+        el.style.top = `${Math.max(l.bottom, r.bottom) + 12}px`;
         el.style.bottom = 'auto';
       } else {
-        el.style.bottom = `${viewportBottom() - top + 12 + lift}px`;
+        el.style.bottom = `${viewportBottom() - top + 12}px`;
         el.style.top = 'auto';
       }
       el.style.left = '50%';
       return;
     }
-    if (best.size) setQb(best.size);
     showN(best.n);
     el.classList.add('inline');
-    const mid = (l.right + r.left) / 2;
-    if (beside && qb) {
-      const dW = W(el), qW = W(qb), start = mid - (dW + 10 + qW) / 2;
-      put(el, start + dW / 2, c);
-      qb.classList.add('inline');
-      put(qb, start + dW + 10 + qW / 2, c);
-    } else {
-      put(el, mid, c);
-      if (qb && !popup) {
-        // The small pen bar sits just above the dock.
-        const above = el.getBoundingClientRect();
-        qb.classList.add('inline');
-        put(qb, mid, edge === 'top' ? above.bottom + 10 + qb.getBoundingClientRect().height / 2 : above.top - 10 - qb.getBoundingClientRect().height / 2);
-      }
-    }
-    // Last check, with what is really on the screen: the dock (and the pen bar beside it) must not touch either toolbar
+    put(el, (l.right + r.left) / 2, c);
+    // Last check, with what is really on the screen: the dock must not touch either toolbar
     // half. If they do (the sizes were measured before the buttons reached their final size), show one piece less and
     // look again; when even the smallest dock does not fit it goes above the toolbar.
     const L2 = app.querySelector('.tb-left')?.getBoundingClientRect();
     const R2 = app.querySelector('.tb-right')?.getBoundingClientRect();
     if (L2 && R2 && this.tries < 24) {
-      const boxes = [el, ...(beside && qb ? [qb] : [])].map((x) => x.getBoundingClientRect());
-      const left = Math.min(...boxes.map((b) => b.left)), right = Math.max(...boxes.map((b) => b.right));
+      const { left, right } = el.getBoundingClientRect();
       if (left < L2.right + 8 || right > R2.left - 8) {
         this.tries++;
         this.cap = best.n > MIN ? best.n - 1 : -1;

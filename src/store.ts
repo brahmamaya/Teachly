@@ -22,8 +22,6 @@ export interface Settings {
   palmErase: boolean;
   /** Hold the pen still at the end of a line to turn it into a neat shape (off: ink stays exactly as written). */
   holdShapes: boolean;
-  /** Show the little colour and thickness bar next to the toolbar while a pen or shape is chosen (Edit toolbar). Off unless chosen. */
-  quickBar?: boolean;
   /** The pen's last three colours, newest first (shown beside the pen button while the pen is chosen). */
   /** The pen's three colour buttons on the toolbar, chosen by the teacher (not the last used ones). */
   penSlots?: string[];
