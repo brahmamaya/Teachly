@@ -13087,7 +13087,6 @@ html.pane #app .corner { display: none !important; }
 /* a chosen cover is the book itself: no box around it, the shadow (and the ring of the open one) on the book */
 #app .library.v2 .lib-grid:not(.as-list) .nb-card.has-cv .nb-cover { box-shadow: none; outline: none !important; overflow: visible; border-radius: 0; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-card.has-cv:not(.current) .nbc { box-shadow: var(--v2-shadow); }
-#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-title { display: block !important; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-row { padding-top: 0 !important; min-height: 0 !important; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-row { justify-content: center; gap: 2px; width: 100%; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-text { flex: 0 1 auto; align-items: center; text-align: center; min-width: 0; }
@@ -13108,3 +13107,58 @@ html.pane #app .corner { display: none !important; }
 }
 /* dark library: a page-thumbnail cover gets a faint edge so it does not melt into the black */
 #app .library.v2:not([data-theme='light']) .lib-grid:not(.as-list) .nb-card:not(.has-cv) .nb-cover { box-shadow: var(--v2-shadow), 0 0 0 1px rgba(255, 255, 255, 0.1); }
+/* Notebooks v2, second pass (owner's reference screen, 2026-12-17): each notebook shows only its own cover or page
+   at its own shape, bottoms in one line, a star on the cover's corner, two-line names; search, light/dark and close
+   share one capsule; a calmer title and a softly lit side list. */
+#app .library.v2 { --cw-p: 120px; --cw-l: 150px; }
+#app .library.v2 .lib-caps { display: flex; align-items: center; gap: 2px; height: 50px; padding: 0 4px 0 6px; border-radius: 25px; background: var(--v2-pill); }
+#app .library.v2 .lib-caps .lib-find { width: 200px; background: none; padding: 0 8px; }
+#app[data-board] .library.v2 .lib-main .lib-head .lib-caps .icon-btn { background: none; width: 42px; height: 42px; }
+#app .library.v2 .lib-caps .lib-theme { margin: 0 2px; }
+#app .library.v2 .lib-title { margin: 18px 0 10px; font-size: 34px; letter-spacing: -0.015em; }
+#app .library.v2 .lib-sort { font-weight: 500; }
+#app .library.v2 .lib-new { font-size: 16px; font-weight: 500; }
+@media (min-width: 701px) and (min-height: 521px) {
+  #app .library.v2:not([data-theme='light']) .lib-side { background: radial-gradient(130% 55% at 0% 100%, rgba(45, 212, 191, 0.07), transparent 70%), linear-gradient(180deg, #1c1e21, #17181b) !important; }
+}
+#app .library.v2 .lib-grid:not(.as-list) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 34px 14px; align-items: end; justify-content: stretch; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card { container-type: inline-size; gap: 12px; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover { position: relative; display: block; width: var(--cw-l); height: auto; aspect-ratio: auto; min-height: 0; max-height: none; padding: 0; margin: 0 auto; border: 0 !important; border-radius: 3px 7px 7px 3px; background: #fff !important; box-shadow: var(--v2-shadow) !important; overflow: hidden; outline: none; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover { width: var(--cw-p); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.has-cv .nb-cover { background: none !important; }
+#app .library.v2:not([data-theme='light']) .lib-grid:not(.as-list) .nb-card:not(.has-cv) .nb-cover { box-shadow: var(--v2-shadow), 0 0 0 1px rgba(255, 255, 255, 0.12) !important; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover > img { display: block; width: 100%; height: auto; min-height: 0; max-height: 200px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; object-fit: cover; background: none; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover .nbc { width: 100%; border-radius: 0; box-shadow: none !important; outline: none !important; }
+/* a cover reads as a book: a thin edge of pages on the right */
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.has-cv .nb-cover::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 5px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.5) 45%, rgba(255, 255, 255, 0.85)); pointer-events: none; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.current .nb-cover { outline: 3px solid var(--v2-acc) !important; outline-offset: 3px; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-age { display: none; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-star { top: 6px; right: calc((100cqw - var(--cw-l)) / 2 + 6px); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-star { right: calc((100cqw - var(--cw-p)) / 2 + 6px); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-text { min-height: 54px; justify-content: flex-start; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-title { font-size: 14.5px; font-weight: 600; line-height: 18px; white-space: normal; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-meta { margin-top: 2px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 700px), (max-height: 520px) {
+  #app .library.v2 { --cw-p: 84px; --cw-l: 108px; }
+  #app .library.v2 .lib-grid:not(.as-list) { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 24px 10px; }
+  #app .library.v2 .lib-caps { height: 42px; }
+  #app .library.v2 .lib-caps .lib-find { width: 120px; }
+  #app .library.v2 .lib-title { font-size: 24px; }
+  #app .library.v2 .lib-grid:not(.as-list) .nb-title { font-size: 13px; line-height: 16px; }
+  #app .library.v2 .lib-grid:not(.as-list) .nb-text { min-height: 48px; }
+}
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-star { opacity: 1; width: 28px; height: 28px; background: rgba(0, 0, 0, 0.28); color: #fff; box-shadow: none; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-star.on { color: #fbbf24; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-star { left: auto !important; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover > img { aspect-ratio: 4 / 3; height: auto; max-height: none; object-fit: cover; object-position: top center; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover > img { aspect-ratio: 3 / 4; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text { height: 56px; min-height: 0; overflow: hidden; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text .nb-title { font-size: 14.5px !important; line-height: 18px !important; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text .nb-meta { font-size: 12.5px !important; line-height: 16px; }
+@media (max-width: 700px), (max-height: 520px) {
+  #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text { height: 52px; }
+  #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text .nb-title { font-size: 13px !important; line-height: 16px !important; }
+  #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text .nb-meta { font-size: 11.5px !important; }
+}
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover:not(:has(img, .nbc)) { aspect-ratio: 4 / 3; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover:not(:has(img, .nbc)) { aspect-ratio: 3 / 4; }

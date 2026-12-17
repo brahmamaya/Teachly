@@ -59,10 +59,12 @@ const { check, finish } = require('./lib.cjs');
   await page.waitForTimeout(300);
   await page.click('.gn-row[data-act=library]');
   await page.waitForTimeout(1200);
-  const boxes = await page.$$eval('.lib-grid .nb-card', (cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
-  check('every card in My notebooks is the same size (within a pixel)', boxes.length >= 6 && boxes.every((x) => Math.abs(x[0] - boxes[0][0]) <= 1 && Math.abs(x[1] - boxes[0][1]) <= 1), JSON.stringify(boxes));
-  const covers = await page.$$eval('.lib-grid .nb-card:not(.nb-new) .nb-cover', (cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
-  check('and so is the area every book stands in', covers.length >= 5 && covers.every((a) => Math.abs(a[0] - covers[0][0]) <= 1 && Math.abs(a[1] - covers[0][1]) <= 1), JSON.stringify(covers));
+  // like a bookshelf: every card is equally wide, every tall book has one size and every wide book another, and the books of a row stand on one line
+  const cards = await page.$$eval('.lib-grid .nb-card:not(.nb-new)', (cs) => cs.map((c) => { const r = c.getBoundingClientRect(), v = c.querySelector('.nb-cover').getBoundingClientRect(); return { o: c.dataset.o, w: Math.round(r.width), top: Math.round(r.top), cw: Math.round(v.width), ch: Math.round(v.height), bot: Math.round(v.bottom) }; }));
+  const same = (l, k) => l.every((x) => Math.abs(x[k] - l[0][k]) <= 1);
+  check('every card in My notebooks is equally wide', cards.length >= 6 && same(cards, 'w'), JSON.stringify(cards));
+  check('tall books share one size, wide books another', ['p', 'l'].every((o) => { const l = cards.filter((c) => c.o === o); return same(l, 'cw') && same(l, 'ch') && l.every((c) => c.ch > 60); }), JSON.stringify(cards));
+  check('the books of a row stand on one line', cards.every((c) => cards.every((d) => d.top > c.bot || c.top > d.bot || Math.abs(d.bot - c.bot) <= 1)), JSON.stringify(cards.map((c) => c.bot)));
   const fits = await page.$$eval('.lib-grid .nb-card .nbc', (cs) => cs.every((c) => { const p = c.parentElement.getBoundingClientRect(), r = c.getBoundingClientRect(); return r.width > 20 && r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1; }));
   check('wide and tall covers sit whole inside the area', fits);
 
