@@ -1195,7 +1195,7 @@ export class App {
     // the pen tray closes in steps (colours, then pens, then the strip): the opening animation must not hold them
     const tray = this.popover.classList.contains('pop-tray');
     this.popover.classList.remove('pt-open');
-    fadeOut(this.popover, tray ? 340 : 260);
+    fadeOut(this.popover, tray ? 340 : 180);
     this.popover = null;
     this.root.classList.remove('pop-open');
     if (this.popArrow) fadeOut(this.popArrow);
