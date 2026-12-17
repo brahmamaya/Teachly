@@ -1,6 +1,8 @@
 import type { Board } from '../board';
 import { liteDevice } from '../board';
 import { fadeOut } from './panel';
+import { hasFastInk } from '../io/fastink';
+import { store } from '../store';
 
 // Settings > Check writing speed: the teacher writes for a few seconds and the card shows how smooth it was on this
 // device, with the facts that decide it (screen, drawing size, browser version, cores). Nothing is sent anywhere: the
@@ -66,6 +68,7 @@ export function speedCheck(host: HTMLElement, board: Board): void {
         ${row('Pen / touch samples', `${Math.round(moves / SECONDS)} per second`)}
         ${row('Screen', `${innerWidth} × ${innerHeight} · pixel ratio ${devicePixelRatio}`)}
         ${row('Drawing size', `${board.ink.width} × ${board.ink.height} (${board.dpr.toFixed(2)}×)`)}
+        ${'TeachlyAndroid' in window ? row('Fast ink', hasFastInk() ? (store.settings.fastInk === false ? 'off (Settings)' : 'on') : 'needs the newest app') : ''}
         ${row('Browser', chrome ? `Chrome ${chrome}` : safari ? `Safari ${safari}` : 'other')}
         ${row('Device', `${navigator.hardwareConcurrency || '?'} cores${nav.deviceMemory ? ` · ${nav.deviceMemory} GB` : ''} · ${liteDevice() ? 'board mode' : 'normal mode'}${'TeachlyAndroid' in window ? ' · Android app' : ''}`)}
       </div>

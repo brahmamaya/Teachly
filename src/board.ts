@@ -826,11 +826,19 @@ export class Board {
     if (b.w && Math.max(0, X1) >= b.x && Math.max(0, Y1) >= b.y && Math.min(W, X2) <= b.x + b.w && Math.min(H, Y2) <= b.y + b.h) return false;
     const r = this.wetRect(x1, y1, x2, y2);
     if (b.w) {
-      const nx = Math.min(b.x, r[0]), ny = Math.min(b.y, r[1]);
-      r[2] = Math.max(b.x + b.w, r[0] + r[2]) - nx;
-      r[3] = Math.max(b.y + b.h, r[1] + r[3]) - ny;
+      // Grow a good step ahead on the side the writing is going (half the box, up to 400 px more): a line written
+      // fast across the board grew the box (a new canvas, the line drawn again) about every 5 frames; now a few times.
+      const m = (n: number) => Math.min(Math.round(n / 2), Math.round(400 * this.dpr));
+      let nx = Math.min(b.x, r[0]), ny = Math.min(b.y, r[1]);
+      let ex = Math.max(b.x + b.w, r[0] + r[2]), ey = Math.max(b.y + b.h, r[1] + r[3]);
+      if (nx < b.x) nx = Math.max(0, nx - m(b.w));
+      if (ex > b.x + b.w) ex = Math.min(W, ex + m(b.w));
+      if (ny < b.y) ny = Math.max(0, ny - m(b.h));
+      if (ey > b.y + b.h) ey = Math.min(H, ey + m(b.h));
       r[0] = nx;
       r[1] = ny;
+      r[2] = ex - nx;
+      r[3] = ey - ny;
     }
     if (r[0] === b.x && r[1] === b.y && r[2] === b.w && r[3] === b.h) return false;
     this.placeWet(...r);
