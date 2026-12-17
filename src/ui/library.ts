@@ -221,7 +221,7 @@ type View = 'all' | 'fav' | 'unfiled' | 'trash' | `f:${string}`;
  *  list reads at a glance and looks like Physica's own, not a generic icon set. */
 function sideIcon(kind: string): string {
   const d: Record<string, string> = {
-    notebook: '<path class="si-f" d="M7 3.5h10.5a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 18V6A2.5 2.5 0 0 1 7 3.5z"/><path class="si-f" d="M7 3.5h1.5v17H7A2.5 2.5 0 0 1 4.5 18V6A2.5 2.5 0 0 1 7 3.5z"/><path d="M7 3.5h10.5a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 18V6A2.5 2.5 0 0 1 7 3.5z"/><path d="M8.5 3.5v17M14.5 3.5v5.6l1.5-1.2 1.5 1.2V3.5M11.5 13.5h5M11.5 16.5h3"/>',
+    notebook: '<path class="si-f" d="M8 4.5h9.5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8z"/><path d="M8 4.5h9.5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8M8 4.5H6.5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2H8M8 4.5v16M11.5 9h4.5"/>',
     fav: '<path class="si-f" d="M12 3.8l2.4 4.9 5.3.8-3.85 3.75.9 5.3L12 16.05 7.25 18.55l.9-5.3L4.3 9.5l5.3-.8z"/><path d="M12 3.8l2.4 4.9 5.3.8-3.85 3.75.9 5.3L12 16.05 7.25 18.55l.9-5.3L4.3 9.5l5.3-.8z"/>',
     tray: '<path class="si-f" d="M4 13.5h4.2l1.3 2.5h5l1.3-2.5H20v4a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 13.5l2.2-7.2A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.3L20 13.5v4a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 13.5h4.2l1.3 2.5h5l1.3-2.5H20"/>',
     folder: '<path class="si-f" d="M3.8 9h16.4v8.5a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M3.8 7.5A2.5 2.5 0 0 1 6.3 5h3.4l2 2.2h6a2.5 2.5 0 0 1 2.5 2.5v7.8a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5zM3.8 9.6h16.4"/>',
