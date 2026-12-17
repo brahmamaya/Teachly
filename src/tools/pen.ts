@@ -1,7 +1,7 @@
 import type { Board, Ptr, Tool } from '../board';
-import { bbox, dist, hitTest, pathFromPoints, uid } from '../geometry';
+import { bbox, dist, hitTest, InkFilter, pathFromPoints, uid } from '../geometry';
 import type { Snapper } from '../instruments';
-import { freehandPath, isMarker, lineLook, markerPath, styleAlpha } from '../renderer';
+import { freehandPath, isMarker, lineLook, markerPath, splinePiece, styleAlpha } from '../renderer';
 import { recognize } from '../shapes';
 import { readableInk, store } from '../store';
 import { calmMotion } from '../ui/panel';
@@ -35,10 +35,21 @@ interface Live {
   rawY?: number;
   /** Marker: the smoothed points that will not change any more (the finished line's points, see settle()). */
   sm: number[];
-  /** Where the wet line has been drawn up to (midpoint of the last two smoothed points). */
+  /** Where the wet line has been drawn up to (the point drawnTo). */
   midX: number;
   midY: number;
   drawnTo: number;
+  /** Takes the pen's small jitter out of the line as it is written (see InkFilter); none along a ruler. */
+  steady: InkFilter | null;
+  /** Time of the last pointer event (the samples in between are spread evenly over the gap). */
+  lastT: number;
+}
+
+/** Where the line drawn up to point i ends (the end of piece i-1, or the first point). */
+function lineEnd(P: number[], i: number, n: number): [number, number] {
+  if (i <= 0) return [P[0], P[1]];
+  const e = splinePiece(P, i - 1, n);
+  return [e[4], e[5]];
 }
 
 // Hold still this long at the end of a drawing to snap it into a shape.
@@ -80,7 +91,10 @@ export class PenTool implements Tool {
       midX: x,
       midY: y,
       drawnTo: 0,
+      steady: snapper ? null : new InkFilter(this.board.px, 2, 0.3, 6),
+      lastT: p.time,
     };
+    l.steady?.push(x, y, p.time);
     this.live.set(p.id, l);
     // Android app: Android draws the even pens at once, ahead of the page (src/io/fastink.ts).
     if (!snapper && (style === 'pen' || style === 'fineliner')) {
@@ -159,23 +173,20 @@ export class PenTool implements Tool {
     }
     const pad = this.pad(l);
     if (this.board.wetFit(x1 - pad, y1 - pad, x2 + pad, y2 + pad)) return;
+    // A piece of the curve is final once the next three points are known (they shape its bend), so the wet layer
+    // draws up to the third-newest point; the rest, to the pen tip, is the tip stub (redrawn every frame).
+    const last = n - 3;
+    if (last <= l.drawnTo) return;
     const ctx = this.wetStyle(l);
     ctx.beginPath();
     ctx.moveTo(l.midX, l.midY);
-    for (let k = Math.max(1, l.drawnTo + 1); k < n; k++) {
-      const px = P[(k - 1) * 3], py = P[(k - 1) * 3 + 1];
-      const x = P[k * 3], y = P[k * 3 + 1];
-      const mx = (px + x) / 2, my = (py + y) / 2;
-      if (k === 1) ctx.lineTo(mx, my);
-      else ctx.quadraticCurveTo(px, py, mx, my);
-      l.midX = mx;
-      l.midY = my;
+    for (let k = l.drawnTo; k < last; k++) {
+      const [a, b, c, d, x, y] = splinePiece(P, k, n);
+      ctx.bezierCurveTo(a, b, c, d, x, y);
     }
-    // Only the finished curve goes on the wet layer (it stays). The short bit from here to the pen tip changes with
-    // every move, so it is drawn on the overlay (cleared each frame): drawn here it left straight stubs and kinks
-    // along the line while writing (sparse board touches), which vanished only on lift.
     ctx.stroke();
-    l.drawnTo = n - 1;
+    l.drawnTo = last;
+    [l.midX, l.midY] = lineEnd(P, last, n);
   }
 
   /** The one line being written that the tip canvas shows (with two or more at once, the overlay shows the tips). */
@@ -213,10 +224,11 @@ export class PenTool implements Tool {
     ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(l.midX, l.midY);
-    // through the last settled point, then the newest samples up to the pen tip
-    const s = l.sm.length;
-    if (s >= 6) ctx.lineTo(l.sm[s - 3], l.sm[s - 2]);
-    for (let i = s >= 6 ? s : 3; i < n; i += 3) ctx.lineTo(l.pts[i], l.pts[i + 1]);
+    // the same smooth curve on from where the wet layer ends, up to the pen tip
+    for (let k = l.drawnTo; k < n / 3 - 1; k++) {
+      const [a, b, c, d, x, y] = splinePiece(l.pts, k, n / 3);
+      ctx.bezierCurveTo(a, b, c, d, x, y);
+    }
     ctx.stroke();
     if (l.predicted.length) {
       ctx.strokeStyle = l.color;
@@ -262,13 +274,11 @@ export class PenTool implements Tool {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       this.settle(l);
-      ctx.stroke(markerPath(l.sm));
-      l.drawnTo = l.sm.length / 3 - 1;
-      const n = l.sm.length;
-      if (n >= 6) {
-        l.midX = (l.sm[n - 6] + l.sm[n - 3]) / 2;
-        l.midY = (l.sm[n - 5] + l.sm[n - 2]) / 2;
-      }
+      // the settled part only (up to the third-newest point, as drawWet); the tip stub shows the rest
+      const last = Math.max(0, l.sm.length / 3 - 3);
+      ctx.stroke(markerPath(l.sm, last));
+      l.drawnTo = last;
+      [l.midX, l.midY] = lineEnd(l.sm, last, l.sm.length / 3);
       any = true;
     }
     return any;
@@ -312,8 +322,18 @@ export class PenTool implements Tool {
     const l = this.live.get(p.id);
     if (!l || l.snapped) return;
     const minD = 0.6 * this.board.px;
+    const n0 = p.samples.length, t0 = l.lastT, span = Math.max(0, p.time - t0);
+    l.lastT = Math.max(l.lastT, p.time);
+    let si = 0;
     for (const [sx, sy, sp] of p.samples) {
       let [x, y] = l.snapper ? l.snapper.project(sx, sy) : [sx, sy];
+      si++;
+      if (l.steady) {
+        [x, y] = l.steady.push(x, y, t0 + (span * si) / n0);
+        // the line ends exactly where the pen lifts (up() adds the last real point when the steadied one lags)
+        l.rawX = sx;
+        l.rawY = sy;
+      }
       // Finger / board touch: steady the hand (1-euro style). Slow, careful
       // movement is smoothed more (the touch panel's jitter goes away),
       // fast strokes follow the finger almost exactly (no lag).

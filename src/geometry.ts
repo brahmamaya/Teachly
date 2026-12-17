@@ -341,3 +341,39 @@ export function fitIntoPage(els: El[]): El[] {
   if (k === 1 && !dx && !dy) return els;
   return els.map((e) => translateEl(k < 1 ? resizeEl(e, b.x, b.y, k, k) : e, dx, dy));
 }
+
+/**
+ * Steadies a pen line while it is written (a "1-euro" filter, Casiez et al. 2012): slow, careful movement is
+ * smoothed a lot, so the pen's and the screen's small jitter (which made thick lines lumpy) goes away, and fast
+ * movement is smoothed little, so the line never trails the pen by more than about 1.5 screen pixels.
+ * Positions are in board units; `px` is board units per screen pixel; times in ms.
+ */
+export class InkFilter {
+  private x = 0;
+  private y = 0;
+  private dx = 0;
+  private dy = 0;
+  private t = 0;
+  private on = false;
+  constructor(private px: number, private minCut = 1.6, private beta = 0.11, private dCut = 1) {}
+  push(x: number, y: number, t: number): [number, number] {
+    if (!this.on) {
+      this.on = true;
+      this.x = x;
+      this.y = y;
+      this.t = t;
+      return [x, y];
+    }
+    const dt = Math.max(0.001, (t - this.t) / 1000);
+    this.t = t;
+    const a = (fc: number) => 1 / (1 + 1 / (2 * Math.PI * fc * dt));
+    const ad = a(this.dCut);
+    // speed in screen pixels per second, itself lightly smoothed so one noisy sample does not open the filter
+    this.dx += ad * ((x - this.x) / dt / this.px - this.dx);
+    this.dy += ad * ((y - this.y) / dt / this.px - this.dy);
+    const k = a(this.minCut + this.beta * Math.hypot(this.dx, this.dy));
+    this.x += k * (x - this.x);
+    this.y += k * (y - this.y);
+    return [this.x, this.y];
+  }
+}
