@@ -14,7 +14,7 @@ import type { El, Page, Rect } from '../types';
 // - only text boxes, tables, tape and turned pictures as small sharp
 //   pictures of just that item.
 
-type Op = [0, number, number] | [1, number, number] | [2, number, number, number, number] | [3];
+type Op = [0, number, number] | [1, number, number] | [2, number, number, number, number] | [3] | [4, number, number, number, number, number, number];
 
 /** A path that remembers its pieces, so they can be written into the PDF. */
 class RecPath {
@@ -27,6 +27,9 @@ class RecPath {
   }
   quadraticCurveTo(cx: number, cy: number, x: number, y: number): void {
     this.ops.push([2, cx, cy, x, y]);
+  }
+  bezierCurveTo(ax: number, ay: number, bx: number, by: number, x: number, y: number): void {
+    this.ops.push([4, ax, ay, bx, by, x, y]);
   }
   closePath(): void {
     this.ops.push([3]);
@@ -166,6 +169,10 @@ class PdfCtx {
         // A quadratic curve is the cubic with control points 2/3 of the way to its handle.
         const [, cx, cy, x, y] = o;
         pdf.curveTo(X(x0 + ((cx - x0) * 2) / 3), Y(y0 + ((cy - y0) * 2) / 3), X(x + ((cx - x) * 2) / 3), Y(y + ((cy - y) * 2) / 3), X(x), Y(y));
+        [x0, y0] = [x, y];
+      } else if (o[0] === 4) {
+        const [, ax, ay, bx, by, x, y] = o;
+        pdf.curveTo(X(ax), Y(ay), X(bx), Y(by), X(x), Y(y));
         [x0, y0] = [x, y];
       } else {
         pdf.close();
