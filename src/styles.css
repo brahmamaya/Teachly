@@ -13162,3 +13162,14 @@ html.pane #app .corner { display: none !important; }
 }
 #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover:not(:has(img, .nbc)) { aspect-ratio: 4 / 3; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover:not(:has(img, .nbc)) { aspect-ratio: 3 / 4; }
+/* Board corner (owner, 2026-12-17): one tap from the board straight to My notebooks, top left; the zoom pill moves beside it. */
+#app .nb-corner { position: absolute; z-index: 3998; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #0f766e; box-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.16); transition: opacity 0.25s ease, transform 0.14s ease; }
+#app .nb-corner[hidden] { display: none; }
+#app .nb-corner:active { transform: scale(0.9); }
+#app[data-board='dark'] .nb-corner, #app[data-board='green'] .nb-corner { background: rgba(44, 44, 48, 0.92); color: #5eead4; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.5); }
+#app.drawing .nb-corner { opacity: 0.18; }
+#app.clean .nb-corner { opacity: 0 !important; pointer-events: none !important; }
+#app[data-tb='top'] .nb-corner { top: calc(var(--bar-end, 0px) + 10px); }
+#app .zoom-pill { left: 66px; }
+.lite #app .nb-corner { box-shadow: none; outline: 1px solid rgba(15, 23, 42, 0.18); }
+@media (prefers-reduced-motion: reduce) { #app .nb-corner { transition: none; } }

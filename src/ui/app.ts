@@ -349,6 +349,7 @@ export class App {
         <div class="clock"><b data-time></b></div>
         <div class="brand"><b>Physica Notes</b></div>
       </div>
+      <button class="nb-corner" data-act="library" title="My notebooks" aria-label="My notebooks"${IS_PANE ? ' hidden' : ''}>${icon('notebook', 22)}</button>
       <button class="zoom-pill" data-act="zoom-reset" title="Reset zoom" hidden></button>
       <div class="toolbars"><nav class="toolbar tb-left" aria-label="Drawing tools"></nav><nav class="toolbar tb-right" aria-label="Actions"></nav><div class="hexdock" hidden></div></div>
       <div class="props" hidden></div>
@@ -3068,6 +3069,7 @@ export class App {
       done = null;
     });
     this.root.querySelector('.zoom-pill')!.addEventListener('click', () => this.action('zoom-reset'));
+    this.root.querySelector('.nb-corner')!.addEventListener('click', () => this.action('library'));
     this.board.el.addEventListener('pointerdown', () => this.closePopover(), true);
     // A tap anywhere on the board closes the Pages panel (a drag, e.g. carrying things to a page, keeps it).
     let tapAt: { x: number; y: number; t: number } | null = null;
