@@ -13218,3 +13218,36 @@ html.pane #app .corner { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #app .library.v2 .nb-menu, #app .library.v2 .lib-addmenu { animation: none; } }
 .lite #app .library.v2 .nb-menu, .lite #app .library.v2 .lib-addmenu { animation-duration: 0.2s; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-menu { top: calc(100% + 2px); right: 0; z-index: 6; }
+/* Side list, fourth pass (owner, 2026-12-17, a chat app's iPad side list as the model): a softly lit panel (light
+   from the top left, a faint teal glow low down), plain white line icons, Folders folds away under its name, and a
+   quiet line at the foot: the notebooks stay on this device. */
+@media (min-width: 701px) and (min-height: 521px) {
+  #app .library.v2:not([data-theme='light']) .lib-side {
+    background: radial-gradient(120% 45% at 0% 0%, rgba(255, 255, 255, 0.05), transparent 70%), radial-gradient(140% 50% at 0% 100%, rgba(45, 212, 191, 0.08), transparent 70%), linear-gradient(180deg, #202224, #191b1c) !important;
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06) !important;
+  }
+  #app .library.v2[data-theme='light'] .lib-side {
+    background: radial-gradient(140% 50% at 0% 100%, rgba(13, 148, 136, 0.07), transparent 70%), linear-gradient(180deg, #f6f6f8, #eeeef2) !important;
+    box-shadow: inset -1px 0 0 rgba(60, 60, 67, 0.1) !important;
+  }
+}
+#app .library.v2 .lib-side { display: flex; flex-direction: column; }
+@media (min-width: 701px) and (min-height: 521px) { #app .library.v2 .ls-item { min-height: 50px; height: 50px; gap: 16px; padding: 0 18px; border-radius: 25px; } }
+#app .library.v2 .ls-item.on { background: rgba(255, 255, 255, 0.1); }
+#app .library.v2[data-theme='light'] .ls-item.on { background: rgba(60, 60, 67, 0.1); }
+#app .library.v2 .ls-item svg.si, #app .library.v2 .ls-item svg.si-fav, #app .library.v2 .ls-item svg.si-tray, #app .library.v2 .ls-item svg.si-folder, #app .library.v2 .ls-item svg.si-trash { width: 24px; height: 24px; color: rgba(255, 255, 255, 0.92); stroke-width: 1.5; }
+#app .library.v2 .ls-item svg.si .si-f, #app .library.v2 .ls-item.on svg.si .si-f { opacity: 0; }
+#app .library.v2[data-theme='light'] .ls-item svg.si, #app .library.v2[data-theme='light'] .ls-item svg.si-fav, #app .library.v2[data-theme='light'] .ls-item svg.si-tray, #app .library.v2[data-theme='light'] .ls-item svg.si-folder, #app .library.v2[data-theme='light'] .ls-item svg.si-trash { color: #1f2328; }
+#app .library.v2 .ls-n, #app .library.v2 .ls-item.on .ls-n { font-size: 16px; font-weight: 400; color: var(--v2-sub); }
+#app .library.v2 .ls-head { display: flex; align-items: center; margin: 22px 6px 4px 16px; }
+#app .library.v2 .ls-fold { flex: 1; display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 8px 0 2px; border: 0; background: none; color: var(--v2-sub); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
+#app .library.v2 .ls-fold svg { transition: transform 0.22s ease; }
+#app .library.v2 .ls-fold[aria-expanded='false'] svg { transform: rotate(-90deg); }
+#app .library.v2 .ls-head .icon-btn { width: 36px; height: 36px; background: none; color: var(--v2-sub); }
+#app .library.v2 .ls-folders { display: flex; flex-direction: column; animation: fade-in 0.15s ease-out; }
+#app .library.v2 .ls-folders[hidden] { display: none; }
+#app .library.v2 .ls-empty { margin: 4px 18px; font-size: 15px; color: var(--v2-sub); opacity: 0.8; }
+#app .library.v2 .ls-foot { display: flex; align-items: center; gap: 8px; margin: auto 0 0; padding: 16px 18px calc(4px + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: var(--v2-sub); }
+#app .library.v2 .ls-foot svg { flex: none; opacity: 0.85; }
+@media (max-width: 700px), (max-height: 520px) { #app .library.v2 .ls-foot { display: none; } }
+@media (prefers-reduced-motion: reduce) { #app .library.v2 .ls-folders, #app .library.v2 .ls-fold svg { animation: none; transition: none; } }
