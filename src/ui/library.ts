@@ -277,7 +277,7 @@ export class Library {
       coverMode.final = false;
     }
     const el = document.createElement('section');
-    el.className = 'library';
+    el.className = 'library v2';
     this.applyTheme(el);
     el.setAttribute('aria-label', 'My notebooks');
     el.innerHTML = `
@@ -285,22 +285,27 @@ export class Library {
       <div class="lib-main">
         <header class="lib-head">
           <button class="icon-btn lib-showside" data-lib="side" title="Show the list" aria-label="Show the list of notebooks">${icon('sidebar', 24)}</button>
-          <h2 class="lib-title"></h2>
+          <span class="lib-gap"></span>
+          <label class="lib-find">${icon('magnifier', 18)}<input class="lib-search" type="search" placeholder="Search" aria-label="Search notebooks"></label>
           <button class="lib-theme" data-lib="theme" role="switch" aria-label="Light or dark look" title="Light / Dark">
             <svg class="lt-sun" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></g></svg>
             <svg class="lt-moon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z" fill="#c7d2fe"/><circle cx="16.5" cy="6" r="1" fill="#e0e7ff"/><circle cx="19.2" cy="9.2" r="0.7" fill="#e0e7ff"/></svg>
             <i class="lt-thumb"></i>
           </button>
-          <input class="lib-search" type="search" placeholder="Search" aria-label="Search notebooks">
+          <button class="icon-btn lib-x" data-lib="close" title="Back to board" aria-label="Back to board">${icon('close', 22)}</button>
+        </header>
+        <h2 class="lib-title"></h2>
+        <div class="lib-tools">
           <button class="lib-sort" data-lib="sort" title="Order of the notebooks"></button>
+          <span class="lib-gap"></span>
+          <button class="lib-new" data-lib="add" aria-haspopup="menu" aria-expanded="false" title="New notebook or import files">${icon('plus', 20)}<span>New</span></button>
           <button class="icon-btn lib-layout" data-lib="layout" title="Grid or list" aria-label="Show as a list" aria-pressed="false">${icon('list', 24)}</button>
           <button class="icon-btn" data-lib="new-folder" title="New folder" aria-label="New folder">${icon('folderPlus', 24)}</button>
-          <button class="icon-btn" data-lib="close" title="Back to board" aria-label="Back to board">${icon('close', 22)}</button>
-        </header>
+        </div>
         <div class="lib-bar"></div>
         <div class="lib-grid"></div>
       </div>
-      <button class="lib-fab" data-lib="add" aria-haspopup="menu" aria-expanded="false" title="New notebook or import files" aria-label="New notebook or import files">${icon('plus', 30)}</button>`;
+`;
     this.host.appendChild(el);
     this.el = el;
     el.addEventListener('click', (e) => void this.onClick(e));
@@ -442,24 +447,11 @@ export class Library {
 
     // The bar under the title: folder tools, or the trash tools.
     const bar = el.querySelector('.lib-bar') as HTMLElement;
-    let cur: (typeof live)[number] | undefined;
     if (this.view === 'trash')
       bar.innerHTML = trash.length
         ? `<p>Deleted notebooks wait here. Restore them, or empty the trash to remove them for good.</p><button class="trash-btn" data-lib="empty">${icon('bin', 20)}<span>Empty trash</span><b class="trash-n">${trash.length}</b></button>`
         : '<p>The trash is empty.</p>';
-    else if (this.view === 'all' && !this.query && (cur = live.find((m) => m.id === store.doc.id))) {
-      // Where the teacher left off: the open notebook and its page, one tap back to it.
-      const cv = coverById(cur.cover);
-      bar.innerHTML = `<button class="lib-hero" data-lib="close" aria-label="Continue ${esc(cur.title)}, page ${store.index + 1}">
-        <span class="lh-cover${cv ? ' has-cv' : ''}" data-o="${cur.portrait ? 'p' : 'l'}">${cv ? coverHTML(cv, cur.title, !!cur.portrait) : cur.thumb ? `<img src="${cur.thumb}" alt="">` : ''}</span>
-        <span class="lh-text"><small>Continue where you left off</small><b>${esc(cur.title)}</b><span>Page ${store.index + 1} of ${store.doc.pages.length}</span></span>
-        <span class="lh-go">${icon('next', 22)}</span></button>`;
-      // the page itself (not the first page) on the card, when the notebook has no chosen cover
-      if (!cv) void import('./pagegrid').then(({ makeThumb }) => makeThumb(store.page)).then((url) => {
-        const box = bar.querySelector('.lh-cover');
-        if (url && box) box.innerHTML = `<img src="${url}" alt="">`;
-      });
-    } else if (folder)
+    else if (folder)
       bar.innerHTML = `<button class="lib-chip" data-lib="rename-folder">${icon('text', 18)}Rename folder</button><button class="lib-chip ${this.armed === folder.id ? 'armed' : ''}" data-lib="delete-folder">${icon('trash', 18)}Delete folder</button>`;
     else bar.innerHTML = '';
 
@@ -473,12 +465,7 @@ export class Library {
       return true;
     });
     const inTrash = this.view === 'trash';
-    const newCard = inTrash ? '' : `<button class="nb-card nb-new" data-lib="add"><span class="nb-cover">${icon('plus', 34)}</span><span class="nb-title">New notebook</span></button>`;
-    // A new device or the app installed again (one notebook or none): offer to bring a backup back.
-    const restoreCard = inTrash || this.list.length > 1 ? '' : `<button class="nb-card nb-new nb-restore" data-lib="restore-backup"><span class="nb-cover">${icon('download', 30)}</span><span class="nb-title">Restore a backup</span></button>`;
     (el.querySelector('.lib-grid') as HTMLElement).innerHTML =
-      newCard +
-      restoreCard +
       items
         .map((m, n) => {
           const where = this.folders.find((f) => f.id === this.folderOf(m))?.name;
@@ -496,12 +483,13 @@ export class Library {
               <span class="nb-title">${esc(m.title)}</span>
               <span class="nb-meta">${inTrash ? `Deleted ${when(m.trashed!)}` : when(m.updated)}${coverById(m.cover) ? ` · ${m.pages}p` : ''}${where && this.view === 'all' ? ` · ${esc(where)}` : ''}</span>
             </span>
-            <button class="nb-more" data-lib="more" title="More" aria-label="More for ${esc(m.title)}" aria-expanded="${this.menuFor === m.id}">${icon('more', 18)}</button>
+            <button class="nb-more" data-lib="more" title="More" aria-label="More for ${esc(m.title)}" aria-expanded="${this.menuFor === m.id}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
           </span>
           ${this.menuFor === m.id ? `<span class="nb-menu" role="menu">${actions}</span>` : ''}
         </div>`;
         })
-        .join('');
+        .join('') +
+      (items.length ? '' : `<p class="lib-empty">${q ? 'No notebook with that name.' : this.view === 'fav' ? 'Tap the star on a notebook to keep it here.' : this.view === 'trash' ? '' : folder ? 'Move a notebook here with its ▾ button.' : 'No notebooks yet. Tap New to start one.'}</p>`);
   }
 
   /** The + menu: a new notebook, or files (PDF, pictures, slides) that each become a notebook. */
@@ -512,7 +500,8 @@ export class Library {
     m.className = 'lib-addmenu';
     m.setAttribute('role', 'menu');
     m.innerHTML = `<button role="menuitem" data-lib="new">${icon('notebook', 22)}<span>New notebook</span></button>
-      <button role="menuitem" data-lib="import">${icon('download', 22)}<span>Import files<small>PDF, pictures, PowerPoint</small></span></button>`;
+      <button role="menuitem" data-lib="import">${icon('open', 22)}<span>Import files<small>PDF, pictures, PowerPoint, Word</small></span></button>
+      <button role="menuitem" data-lib="restore-backup">${icon('download', 22)}<span>Restore a backup</span></button>`;
     this.el.appendChild(m);
     const r = anchor.getBoundingClientRect(), host = this.el.getBoundingClientRect();
     const w = 260;
@@ -612,6 +601,7 @@ export class Library {
         return this.refresh();
       }
       case 'restore-backup': {
+        this.closeAddMenu();
         const { pickFiles, openFile } = await import('../io/files');
         const [file] = await pickFiles('');
         if (!file) return;

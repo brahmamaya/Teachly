@@ -13025,3 +13025,84 @@ html.pane #app .corner { display: none !important; }
 .library .lib-grid.fresh .nb-card { animation: fade-in 0.16s ease-out backwards; animation-delay: 0s; }
 /* The whole window grows as one piece (as in the owner's video): its rows do not come in one by one. */
 .pop-menu.mt-fresh > *, .pop-list > *, .pop-tbedit.mt-fresh > * { animation: none; }
+
+/* ======================================================================================================
+   Notebooks, calm look (owner, 17 Dec, from his reference video): a full-height side list on the edge, a big
+   title, one row of tools with a teal "New", and notebooks as books (cover with a soft shadow, name and ▾, date).
+   No card boxes, no round + button, no "Continue" strip: fewer things, more room.
+   ====================================================================================================== */
+#app .library.v2 {
+  --v2-bg: #000; --v2-side: #161618; --v2-item: #38383a; --v2-text: #fff; --v2-sub: #8e8e93; --v2-pill: #1c1c1f;
+  --v2-acc: #5eead4; --v2-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
+  background: var(--v2-bg) !important; color: var(--v2-text);
+}
+#app .library.v2[data-theme='light'] {
+  --v2-bg: #fff; --v2-side: #f2f2f6; --v2-item: #e3e3e9; --v2-text: #18181b; --v2-sub: #8e8e93; --v2-pill: #f2f2f6;
+  --v2-acc: #0d9488; --v2-shadow: 0 10px 24px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+/* the side list: flush with the screen edge, full height (tablets, laptops, boards; phones keep their own) */
+@media (min-width: 701px) and (min-height: 521px) {
+#app .library.v2 .lib-side {
+  width: 318px; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  background: var(--v2-side) !important; padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 16px !important; gap: 0;
+}
+#app .library.v2.side-off .lib-side { margin-left: -330px !important; }
+#app .library.v2 .ls-item { min-height: 46px; height: 46px; padding: 0 16px; border-radius: 23px; gap: 14px; font-size: 17px; font-weight: 500; color: var(--v2-text); background: transparent; box-shadow: none; }
+#app .library.v2 .ls-item svg { color: var(--v2-acc); }
+#app .library.v2 .ls-item[data-v='trash'] svg { color: #f87171; }
+#app .library.v2 .ls-item.on { background: var(--v2-item); }
+#app .library.v2 .ls-item.on svg { color: var(--v2-acc); }
+#app .library.v2 .ls-n, #app .library.v2 .ls-item.on .ls-n { background: none; color: var(--v2-sub); font-size: 14px; font-weight: 500; }
+#app .library.v2 .ls-head { margin: 18px 16px 4px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--v2-sub); }
+#app .library.v2 .ls-sep { margin: 10px 16px; background: transparent; }
+#app .library.v2 .ls-toggle { position: static; align-self: flex-end; margin: 0 0 12px; width: 44px; height: 44px; border-radius: 50%; background: var(--v2-item); color: var(--v2-text); }
+}
+/* the top line: search and the look switch on the right, close at the far right */
+#app .library.v2 .lib-main { padding: 0 32px; }
+#app[data-board] .library.v2 .lib-main .lib-head { display: flex; align-items: center; gap: 10px; min-height: 0; padding: calc(14px + env(safe-area-inset-top, 0px)) 0 0; border: 0; background: none; }
+#app .library.v2 .lib-gap { flex: 1; }
+#app .library.v2 .lib-find { display: flex; align-items: center; gap: 8px; height: 44px; width: 240px; max-width: 40vw; padding: 0 14px; border-radius: 22px; background: var(--v2-pill); color: var(--v2-sub); }
+#app .library.v2 .lib-find .lib-search { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; color: var(--v2-text); font: inherit; font-size: 16px; outline: none; }
+#app[data-board] .library.v2 .lib-main .lib-head .icon-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--v2-pill); color: var(--v2-text); opacity: 1; }
+#app .library.v2 .lib-title { margin: 22px 0 14px; font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--v2-text); }
+/* the tools row: order on the left; New, list / covers and new folder on the right */
+#app .library.v2 .lib-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 18px; }
+#app .library.v2 .lib-sort { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px; border: 0; background: none; box-shadow: none; color: var(--v2-text); font: inherit; font-size: 17px; font-weight: 600; }
+#app .library.v2 .lib-sort svg { color: var(--v2-text); }
+#app .library.v2 .lib-new { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 22px 0 18px; margin-right: 4px; border: 0; border-radius: 23px; background: #0d9488; color: #fff; font: inherit; font-size: 17px; font-weight: 600; box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3); transition: transform 0.14s ease; }
+#app .library.v2 .lib-new:active { transform: scale(0.95); }
+#app .library.v2 .lib-tools .icon-btn { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--v2-text); }
+#app .library.v2 .lib-tools .lib-layout.on { background: var(--v2-pill); color: var(--v2-text); }
+#app .library.v2 .lib-bar:empty { display: none; }
+#app .library.v2 .lib-bar { margin: 0 0 14px; color: var(--v2-sub); }
+/* notebooks as books: no card box; the cover carries a soft shadow, the name (with ▾) and the date sit under it */
+#app .library.v2 .lib-grid:not(.as-list) { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 30px 26px; padding: 12px 0 calc(32px + env(safe-area-inset-bottom, 0px)); align-items: end; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; align-items: center; text-align: center; gap: 10px; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card:hover { transform: none; box-shadow: none; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-cover { width: 100%; margin: 0 auto; border-radius: 6px 12px 12px 6px; box-shadow: var(--v2-shadow); overflow: hidden; transition: transform 0.16s ease; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-cover:active { transform: scale(0.96); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.current { border: 0 !important; box-shadow: none !important; outline: none !important; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.current .nb-cover { outline: 3px solid var(--v2-acc) !important; outline-offset: 3px; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.current::after { display: none; }
+/* a chosen cover is the book itself: no box around it, the shadow (and the ring of the open one) on the book */
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.has-cv .nb-cover { box-shadow: none; outline: none !important; overflow: visible; border-radius: 0; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card.has-cv:not(.current) .nbc { box-shadow: var(--v2-shadow); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-title { display: block !important; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-row { padding-top: 0 !important; min-height: 0 !important; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-row { justify-content: center; gap: 2px; width: 100%; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-text { flex: 0 1 auto; align-items: center; text-align: center; min-width: 0; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-row .nb-more { position: static; align-self: flex-start; margin-top: 1px; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-title { font-size: 15.5px; font-weight: 600; color: var(--v2-text); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-meta { font-size: 12.5px; color: var(--v2-sub); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-more { width: 26px; height: 26px; margin: 0; flex: none; border: 0; background: none; box-shadow: none; color: var(--v2-sub); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-star { top: 8px; right: 10px; }
+#app .library.v2 .lib-empty { grid-column: 1 / -1; margin: 40px 0; text-align: center; font-size: 15px; color: var(--v2-sub); }
+#app .library.v2 .lib-addmenu { animation: pop-grow 0.3s cubic-bezier(0.15, 1.12, 0.3, 1); transform-origin: 100% 0; }
+/* phones: a tighter version of the same */
+@media (max-width: 700px), (max-height: 520px) {
+  #app .library.v2 .lib-main { padding: 0 14px; }
+  #app .library.v2 .lib-title { margin: 10px 0 8px; font-size: 24px; }
+  #app .library.v2 .lib-find { width: 160px; height: 38px; }
+  #app .library.v2 .lib-new { height: 38px; padding: 0 16px 0 12px; font-size: 15px; }
+  #app .library.v2 .lib-grid:not(.as-list) { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 20px 14px; }
+}
