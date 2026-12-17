@@ -11,6 +11,9 @@ Every change, big or small, must keep all of these:
 4. **Privacy**: the teacher's data stays on the device; no tracking; no extra Android permissions
    (INTERNET for updates, RECORD_AUDIO for lesson recording only, asked only when the teacher taps that
    feature). There is no camera feature and no CAMERA permission (owner's decision, 2026-11-19).
+   No third-party requests, ever (owner, 2026-12-17): a user's ID and IP address must never reach any other site. Fonts,
+   icons and pictures are free-licence files bundled in the app (`public/fonts/`, with their licence); never load a
+   font, script, image or analytics from another host (no Google Fonts / CDN links).
 5. **No personal names shown**: the owner's name / GitHub must not appear anywhere users can see (links, QR codes,
    share text, pages). Share links point to physica.in.
 6. **Never commit the signing key** (it lives outside the repo).

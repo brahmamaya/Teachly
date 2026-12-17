@@ -1323,6 +1323,14 @@ export class App {
   private popArrow: HTMLElement | null = null;
 
   /** Colour buttons, the teacher's own recent colours, and a picker for any colour. */
+  /** A small tool window (Fill colour, Tape, Laser) in the same look as the Menu: a title, one card, a grey hint. */
+  private toolPop(pop: HTMLElement, title: string, body: string, hint: string): void {
+    pop.className = 'popover gn gn-tool';
+    pop.innerHTML = `<div class="gn-head"><span class="gn-title">${esc(title)}</span></div>
+      <section class="gn-card gn-tool-card">${body}</section>
+      <p class="gn-hint">${esc(hint)}</p>`;
+  }
+
   private swatches(colors: string[], current: string | null, attr: string, pre = ''): string {
     const all = [...colors, ...recentColors().filter((c) => !colors.includes(c))];
     const pick = current && /^#[0-9a-f]{6}$/i.test(current) ? current : '#ff6699';
@@ -1367,31 +1375,25 @@ export class App {
         break;
       }
       case 'fill':
-        pop.innerHTML = `<div class="pop-title">Fill colour</div>
-          ${this.swatches([...FILLS, '#3b82f6', '#eab308', '#a855f7', '#ffffff'].filter((c, i, a) => a.indexOf(c) === i), t.fillColor, 'fillc', `<button class="swatch none ${t.fillColor === 'none' ? 'on' : ''}" data-fillc="none" aria-label="Remove fill"></button>`)}
+        this.toolPop(pop, 'Fill colour', `${this.swatches([...FILLS, '#3b82f6', '#eab308', '#a855f7', '#ffffff'].filter((c, i, a) => a.indexOf(c) === i), t.fillColor, 'fillc', `<button class="swatch none ${t.fillColor === 'none' ? 'on' : ''}" data-fillc="none" aria-label="Remove fill"></button>`)}
           <div class="slider-row">
             <span class="slider-label">Transparency</span>
             <input type="range" id="fill-opacity" min="0" max="90" step="5" value="${Math.round((1 - t.fillOpacity) * 100)}" data-fillop aria-label="Fill transparency in percent">
             <span class="slider-preview"><b data-fillopv>${Math.round((1 - t.fillOpacity) * 100)}%</b></span>
-          </div>
-          <div class="muted small center">Tap inside any closed area to colour just that area.<br>Tap a coloured area again to change it.</div>`;
+          </div>`, 'Tap inside any closed area to colour just that area. Tap a coloured area again to change it.');
         break;
       case 'tape':
-        pop.innerHTML = `<div class="pop-title">Tape</div>
-          ${this.swatches(['#14b8a6', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7', '#64748b'], t.tapeColor, 'tapec')}
-          <div class="muted small center">Drag over an answer to hide it.<br>Tap the tape to show it, tap again to hide.</div>`;
+        this.toolPop(pop, 'Tape', this.swatches(['#14b8a6', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7', '#64748b'], t.tapeColor, 'tapec'), 'Drag over an answer to hide it. Tap the tape to show it, tap again to hide.');
         break;
       case 'laser':
-        pop.innerHTML = `<div class="pop-title">${t.laserInk ? 'Fading ink' : 'Laser pointer'}</div>
-          <div class="seg"><button class="${t.laserInk ? '' : 'on'}" data-link="0">Glow</button><button class="${t.laserInk ? 'on' : ''}" data-link="1">Ink</button></div>
+        this.toolPop(pop, t.laserInk ? 'Fading ink' : 'Laser pointer', `<div class="seg"><button class="${t.laserInk ? '' : 'on'}" data-link="0">Glow</button><button class="${t.laserInk ? 'on' : ''}" data-link="1">Ink</button></div>
           ${this.swatches(['#14b8a6', '#ef4444', '#22c55e', '#3b82f6', '#eab308', '#ec4899'], t.laserColor, 'laserc')}
           <div class="seg"><button class="${t.laserBlink ? '' : 'on'}" data-lblink="0">Steady</button><button class="${t.laserBlink ? 'on' : ''}" data-lblink="1">Blink</button></div>
           <div class="slider-row">
             <span class="slider-label">Stays for</span>
             <input type="range" min="0.5" max="10" step="0.5" value="${t.laserStay ?? 0.8}" data-lstay aria-label="Seconds the laser stays after lifting">
             <span class="slider-preview"><b data-lstayv>${(t.laserStay ?? 0.8).toFixed(1)} s</b></span>
-          </div>
-          <div class="muted small center">${t.laserInk ? 'Write like a pen. It stays, then fades away by itself. Nothing is kept on the page.' : 'Draw to point things out. It stays, then fades away smoothly.'}</div>`;
+          </div>`, t.laserInk ? 'Write like a pen. It stays, then fades away by itself. Nothing is kept on the page.' : 'Draw to point things out. It stays, then fades away smoothly.');
         break;
       case 'eraser':
         // Note 3 style: three erasers as icons, size (for Part), slide to clear.
