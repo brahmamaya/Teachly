@@ -508,7 +508,21 @@ export class Library {
         </div>`;
         })
         .join('') +
-      (items.length ? '' : `<p class="lib-empty">${q ? 'No notebook with that name.' : this.view === 'fav' ? 'Tap the star on a notebook to keep it here.' : this.view === 'trash' ? '' : folder ? 'Move a notebook here with its ▾ button.' : 'No notebooks yet. Tap New to start one.'}</p>`);
+      (items.length ? '' : `<p class="lib-empty">${q ? 'No notebook with that name.' : this.view === 'fav' ? 'Tap the star on a notebook to keep it here.' : this.view === 'trash' ? '' : folder ? 'Move a notebook here with its ▾ button.' : 'No notebooks yet. Tap New to start one.'}</p>`);    this.placeCardMenu();
+  }
+
+  /** A notebook's ▾ menu opens under its button and stays inside the list: it grows out to whichever side has room. */
+  private placeCardMenu(): void {
+    const m = this.el?.querySelector<HTMLElement>('.nb-menu');
+    const grid = this.el?.querySelector<HTMLElement>('.lib-grid');
+    if (!m || !grid) return;
+    // measured from the card (the menu itself is still growing, so its own box is not its size yet)
+    const g = grid.getBoundingClientRect(), card = (m.parentElement as HTMLElement).getBoundingClientRect();
+    if (card.right - m.offsetWidth < g.left + 4) {
+      m.style.left = '0';
+      m.style.right = 'auto';
+      m.style.transformOrigin = '0 0';
+    }
   }
 
   /** The + menu: a new notebook, or files (PDF, pictures, slides) that each become a notebook. */

@@ -13197,3 +13197,24 @@ html.pane #app .corner { display: none !important; }
 @keyframes ls-pick { from { opacity: 0.4; transform: scale(0.95); } to { opacity: 1; transform: none; } }
 @keyframes ls-nod { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { #app .library.v2 .ls-item.on.just, #app .library.v2 .ls-item.on.just .si { animation: none; } }
+/* Notebook ⌄ menu and the New menu (owner, 2026-12-17): the same look as the main Menu: a rounded card in the
+   Menu's grey, rows of a teal icon and a 15 px name with a thin line between them (starting after the icon),
+   growing out of the button that opened it. */
+#app .library.v2 { --m-card: #242427; --m-line: rgba(255, 255, 255, 0.08); --m-ic: #5eead4; --m-sub: #98989f; --m-press: rgba(255, 255, 255, 0.07); }
+#app .library.v2[data-theme='light'] { --m-card: #ffffff; --m-line: rgba(60, 60, 67, 0.13); --m-ic: #0d9488; --m-sub: #6b6b73; --m-press: rgba(60, 60, 67, 0.08); }
+#app .library.v2 .nb-menu, #app .library.v2 .lib-addmenu { min-width: 230px; padding: 0; gap: 0; border-radius: 16px; background: var(--m-card) !important; border: 1px solid var(--m-line); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18), 0 18px 44px rgba(0, 0, 0, 0.35) !important; overflow: hidden; transform-origin: 100% 0; animation: nb-menu-grow 0.3s linear(0, 0.42 6%, 0.74 14%, 0.92 22%, 0.985 29%, 1.022 38%, 1.03 46%, 1.02 58%, 1.007 74%, 1); }
+#app .library.v2[data-theme='light'] .nb-menu, #app .library.v2[data-theme='light'] .lib-addmenu { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), 0 18px 44px rgba(15, 23, 42, 0.18) !important; }
+#app .library.v2 .lib-addmenu { width: 280px; }
+@keyframes nb-menu-grow { from { opacity: 0; scale: 0.2; } 30% { opacity: 1; } }
+#app .library.v2 .nb-menu .nb-act, #app .library.v2 .lib-addmenu button { position: relative; gap: 14px; min-height: 46px; padding: 6px 16px 6px 14px; border-radius: 0; color: var(--v2-text); font-size: 15px; font-weight: 500; letter-spacing: 0; -webkit-font-smoothing: antialiased; transition: background-color 0.16s ease; }
+#app .library.v2 .lib-addmenu button { min-height: 54px; }
+#app .library.v2 .nb-menu .nb-act + .nb-act::before, #app .library.v2 .lib-addmenu button + button::before { content: ''; position: absolute; top: 0; left: 48px; right: 0; height: 1px; background: var(--m-line); }
+#app .library.v2 .nb-menu .nb-act svg, #app .library.v2 .lib-addmenu button svg { width: 20px; height: 20px; flex: none; color: var(--m-ic); }
+#app .library.v2 .nb-menu .nb-act:active, #app .library.v2 .lib-addmenu button:active { transform: none; background: var(--m-press); }
+@media (hover: hover) { #app .library.v2 .nb-menu .nb-act:hover, #app .library.v2 .lib-addmenu button:hover { background: var(--m-press); } }
+#app .library.v2 .lib-addmenu small { font-size: 12.5px; font-weight: 400; color: var(--m-sub); }
+#app .library.v2 .nb-menu .nb-act[data-lib='delete'], #app .library.v2 .nb-menu .nb-act[data-lib='purge'], #app .library.v2 .nb-menu .nb-act[data-lib='delete'] svg, #app .library.v2 .nb-menu .nb-act[data-lib='purge'] svg { color: #f87171; }
+#app .library.v2[data-theme='light'] .nb-menu .nb-act[data-lib='delete'], #app .library.v2[data-theme='light'] .nb-menu .nb-act[data-lib='delete'] svg, #app .library.v2[data-theme='light'] .nb-menu .nb-act[data-lib='purge'], #app .library.v2[data-theme='light'] .nb-menu .nb-act[data-lib='purge'] svg { color: #dc2626; }
+@media (prefers-reduced-motion: reduce) { #app .library.v2 .nb-menu, #app .library.v2 .lib-addmenu { animation: none; } }
+.lite #app .library.v2 .nb-menu, .lite #app .library.v2 .lib-addmenu { animation-duration: 0.2s; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-menu { top: calc(100% + 2px); right: 0; z-index: 6; }
