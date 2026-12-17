@@ -1,4 +1,4 @@
-// My notebooks side panel: the measured iPad sidebar look (rows 46 px high with no gap, a pill for the chosen one,
+// My notebooks side panel: the measured iPad sidebar look (rows 50 px high with no gap, a pill for the chosen one,
 // panel 318 px wide) and a button that hides / shows the list.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
@@ -21,8 +21,8 @@ const { check, finish } = require('./lib.cjs');
     return { side: r(document.querySelector('.lib-side')), items, radius: on.borderTopLeftRadius, bg: on.backgroundColor, size: on.fontSize, weight: on.fontWeight, color: on.color };
   });
   check('the panel is 318 px wide', g.side.w === 318, JSON.stringify(g.side));
-  check('rows are 46 px high and touch each other (no gap)', g.items.every((i) => i.h === 46) && g.items[1].t - g.items[0].t === 46 && g.items[2].t - g.items[1].t === 46, JSON.stringify(g.items));
-  check('the chosen row is a pill (23 px corners) in soft grey', g.radius === '23px' && g.bg === 'rgb(56, 56, 58)', `${g.radius} ${g.bg}`);
+  check('rows are 50 px high and touch each other (no gap; owner, 2026-12-17)', g.items.every((i) => i.h === 50) && g.items[1].t - g.items[0].t === 50 && g.items[2].t - g.items[1].t === 50, JSON.stringify(g.items));
+  check('the chosen row is a pill (25 px corners) in soft see-through white', g.radius === '25px' && g.bg === 'rgba(255, 255, 255, 0.1)', `${g.radius} ${g.bg}`);
   check('type is 16.5 px light (400) soft white Figtree (owner, 2026-12-17: smoother and lighter; font kept on the device)', g.size === '16.5px' && g.weight === '400' && /^rgba?\(255, 255, 255(, 0\.9)?\)$/.test(g.color) && (await page.evaluate(() => document.fonts.check('17px Figtree') && getComputedStyle(document.querySelector('.ls-item')).fontFamily.startsWith('Figtree'))), `${g.size} ${g.weight} ${g.color}`);
   await page.click('.lib-side .ls-toggle');
   await page.waitForTimeout(700);

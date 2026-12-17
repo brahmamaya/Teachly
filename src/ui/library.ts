@@ -238,6 +238,8 @@ export class Library {
   private view: View = 'all';
   /** The list the side last showed: only a change of list plays the soft select animation. */
   private sideView = '';
+  /** The Folders part of the side list is open (tap its name to fold it away). */
+  private foldersOpen = true;
   private query = '';
   private armed = '';
   /** The notebook whose ⋯ menu is open. */
@@ -440,10 +442,11 @@ export class Library {
       ${item('all', 'notebook', 'All notebooks', live.length)}
       ${item('fav', 'fav', 'Favorites', live.filter((m) => m.fav).length)}
       ${item('unfiled', 'tray', 'Not in a folder', live.filter((m) => !this.folderOf(m)).length)}
-      <div class="ls-head"><span>Folders</span><button class="icon-btn" data-lib="new-folder" title="New folder" aria-label="New folder">${icon('plus', 18)}</button></div>
-      ${this.folders.map((f) => item(`f:${f.id}`, 'folder', f.name, live.filter((m) => m.folder === f.id).length)).join('') || '<p class="ls-empty">No folders yet</p>'}
+      <div class="ls-head"><button class="ls-fold" data-lib="fold" aria-expanded="${this.foldersOpen}"><span>Folders</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="icon-btn" data-lib="new-folder" title="New folder" aria-label="New folder">${icon('plus', 18)}</button></div>
+      <div class="ls-folders"${this.foldersOpen ? '' : ' hidden'}>${this.folders.map((f) => item(`f:${f.id}`, 'folder', f.name, live.filter((m) => m.folder === f.id).length)).join('') || '<p class="ls-empty">No folders yet</p>'}</div>
       <div class="ls-sep"></div>
-      ${item('trash', 'trash', 'Trash', trash.length)}`;
+      ${item('trash', 'trash', 'Trash', trash.length)}
+      <p class="ls-foot">${icon('lock', 14)}<span>Your notebooks stay on this device</span></p>`;
 
     const folder = this.view.startsWith('f:') ? this.folders.find((f) => `f:${f.id}` === this.view) : undefined;
     const title = this.view === 'all' ? 'All notebooks' : this.view === 'fav' ? 'Favorites' : this.view === 'unfiled' ? 'Not in a folder' : this.view === 'trash' ? 'Trash' : (folder?.name ?? '');
@@ -609,6 +612,9 @@ export class Library {
       case 'side':
         this.el.classList.toggle('side-off');
         return;
+      case 'fold':
+        this.foldersOpen = !this.foldersOpen;
+        return this.render();
       case 'sort':
         try {
           localStorage.setItem(SORT_KEY, libSort() === 'name' ? 'recent' : 'name');
