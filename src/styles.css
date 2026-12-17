@@ -12950,30 +12950,35 @@ html.pane #app .corner { display: none !important; }
    ui/panel.ts), then shrink back into it. Only scale and opacity (cheap); a fade only on classroom boards.
    ====================================================================================================== */
 .popover:not(.pop-tray) {
-  animation: pop-grow 0.36s cubic-bezier(0.2, 0.9, 0.25, 1), fade-in 0.16s ease-out;
+  animation: pop-grow 0.34s cubic-bezier(0.15, 1.12, 0.3, 1), fade-in 0.08s ease-out;
+  animation: pop-grow 0.34s linear(0, 0.42 6%, 0.74 14%, 0.92 22%, 0.985 29%, 1.022 38%, 1.03 46%, 1.02 58%, 1.007 74%, 1), fade-in 0.08s ease-out;
 }
+/* Measured on a smooth iPad notes app (owner's video, 17 Dec, 60 fps): a menu starts as a dot at its button, is almost
+   full size after 100 ms, grows ~3% past it and settles by ~300 ms (a light spring); it closes back into the button
+   in ~120 ms. translate = (button point) x (1 - scale) keeps the button point still while it grows. */
 @keyframes pop-grow {
   from {
-    scale: 0.55;
-    translate: calc(var(--pop-ox, 0px) * 0.45) calc(var(--pop-oy, 0px) * 0.45);
+    scale: 0.15;
+    translate: calc(var(--pop-ox, 0px) * 0.85) calc(var(--pop-oy, 0px) * 0.85);
   }
 }
 .popover.leaving:not(.pop-tray) {
   opacity: 0;
-  scale: 0.75;
-  translate: calc(var(--pop-ox, 0px) * 0.25) calc(var(--pop-oy, 0px) * 0.25);
-  transition: opacity 0.2s ease, scale 0.22s cubic-bezier(0.4, 0, 1, 1), translate 0.22s cubic-bezier(0.4, 0, 1, 1) !important;
+  scale: 0.2;
+  translate: calc(var(--pop-ox, 0px) * 0.8) calc(var(--pop-oy, 0px) * 0.8);
+  transition: opacity 0.12s ease-in 0.03s, scale 0.15s cubic-bezier(0.4, 0, 1, 1), translate 0.15s cubic-bezier(0.4, 0, 1, 1) !important;
 }
 .library, .legal, .guide, .sv-box, .dl-box, .wn-card {
   transform-origin: calc(50% + var(--tap-x, 50vw) - 50vw) calc(50% + var(--tap-y, 50vh) - 50vh);
-  animation: grow-in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1), fade-in 0.18s ease-out;
+  animation: grow-in 0.36s cubic-bezier(0.15, 1.1, 0.3, 1), fade-in 0.1s ease-out;
+  animation: grow-in 0.36s linear(0, 0.42 6%, 0.74 14%, 0.92 22%, 0.985 29%, 1.02 38%, 1.026 46%, 1.017 58%, 1.006 74%, 1), fade-in 0.1s ease-out;
 }
-@keyframes grow-in { from { scale: 0.5; } }
+@keyframes grow-in { from { scale: 0.3; } }
 .library.leaving, .legal.leaving, .guide.leaving, .sv-back.leaving .sv-box, .wn-back.leaving .wn-card {
   opacity: 0;
-  scale: 0.7;
+  scale: 0.4;
   translate: none;
-  transition: opacity 0.2s ease, scale 0.24s cubic-bezier(0.4, 0, 1, 1) !important;
+  transition: opacity 0.13s ease-in 0.03s, scale 0.16s cubic-bezier(0.4, 0, 1, 1) !important;
 }
 .lite .popover:not(.pop-tray), .lite .library, .lite .legal, .lite .guide, .lite .sv-box, .lite .dl-box, .lite .wn-card { animation: fade-in 0.16s ease-out; }
 .lite .popover.leaving, .lite .library.leaving, .lite .legal.leaving, .lite .guide.leaving { scale: none; translate: none; }
@@ -13014,3 +13019,9 @@ html.pane #app .corner { display: none !important; }
 #app .gn-tool .seg button { padding: 8px 12px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 500; color: var(--text); }
 #app .gn-tool .seg button.on { background: var(--gn-card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 #app .gn-tool .gn-hint { margin: 0; padding: 0 8px 2px; font-size: 12.5px; line-height: 1.4; color: var(--gn-sub); text-align: left; }
+
+/* Switching lists in Notebooks (owner's video, 17 Dec): the new list is simply there and fades in (~150 ms), all at
+   once: no slide, no card-by-card stagger. */
+.library .lib-grid.fresh .nb-card { animation: fade-in 0.16s ease-out backwards; animation-delay: 0s; }
+/* The whole window grows as one piece (as in the owner's video): its rows do not come in one by one. */
+.pop-menu.mt-fresh > *, .pop-list > *, .pop-tbedit.mt-fresh > * { animation: none; }

@@ -8,6 +8,10 @@ Every change, big or small, must keep all of these:
 3. **No jolts**: every button press, open and close feels smooth. Use the shared pieces: buttons scale softly on
    press, `fadeOut()` (`src/ui/panel.ts`) to close things, `soft-in` / `box-in` / `fade-in` animations to open
    them. Only opacity and small moves/scales (cheap); respect `prefers-reduced-motion`.
+   Motion standard (owner's video, 2026-12-17, measured at 60 fps): a window grows out of the button that opened it,
+   from a dot to almost full size in ~100 ms with a light spring (~3% past, settled by ~300 ms), and closes back into
+   the button in ~120-150 ms. Switching tabs/lists: the new content is there at once and fades in (~150 ms), no slide.
+   Scroll lists natively (momentum and edge stretch), never by script. Every new window/tab must follow this.
 4. **Privacy**: the teacher's data stays on the device; no tracking; no extra Android permissions
    (INTERNET for updates, RECORD_AUDIO for lesson recording only, asked only when the teacher taps that
    feature). There is no camera feature and no CAMERA permission (owner's decision, 2026-11-19).
