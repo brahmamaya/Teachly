@@ -1,0 +1,13 @@
+import{a as e}from"./panel-CpS1vvVn.js";import{a as t}from"./store-BTpOKsnd.js";import{r as n}from"./board-C50yrmcK.js";import{n as r}from"./index-Chdi6-sC.js";var i=6;function a(a,o){var s;(s=document.querySelector(`.speed-card`))==null||s.remove();let c=document.createElement(`div`);c.className=`speed-card`,c.setAttribute(`role`,`status`),a.appendChild(c);let l=e=>c.innerHTML=e;l(`<b>Write on the board now</b><span>Measuring for ${i} seconds…</span>`);let u=[],d=0,f=0,p=0,m=performance.now(),h=m,g=0,_=e=>{u.push(e-m),m=e,e-h<i*1e3&&(g=requestAnimationFrame(_))};g=requestAnimationFrame(_);let v=()=>d++,y=o.overlay,b=`onpointerrawupdate`in window;y.addEventListener(b?`pointerrawupdate`:`pointermove`,v);let x=null;try{x=new PerformanceObserver(e=>{for(let t of e.getEntries())f++,p=Math.max(p,t.duration)}),x.observe({entryTypes:[`longtask`]})}catch{x=null}window.setTimeout(()=>{var a,s,m;cancelAnimationFrame(g),y.removeEventListener(b?`pointerrawupdate`:`pointermove`,v),x==null||x.disconnect();let h=u.slice(2).sort((e,t)=>e-t),_=e=>h.length?h[Math.min(h.length-1,Math.floor(h.length*e))]:0,S=h.length?h[h.length-1]:0,C=h.filter(e=>e>50).length,w=h.length?1e3/_(.5):0,T=S<60&&C<=2?[`Smooth`,`#14b8a6`]:S<150&&C<=10?[`A little uneven`,`#f59e0b`]:[`Slow`,`#ef4444`],E=navigator,D=(a=/Chrome\/(\d+)/.exec(navigator.userAgent))==null?void 0:a[1],O=(s=/Version\/(\d+)[^ ]* (Mobile\/\S+ )?Safari/.exec(navigator.userAgent))==null?void 0:s[1],k=(e,t)=>`<div><span>${e}</span><b>${t}</b></div>`;l(`<b style="color:${T[1]}">${T[0]}</b>
+      <div class="sp-rows">
+        ${k(`Frames`,`${Math.round(w)} per second · worst ${Math.round(S)} ms · ${C} slow`)}
+        ${k(`Busy moments`,x?`${f}${f?` (longest ${Math.round(p)} ms)`:``}`:`not measured here`)}
+        ${k(`Pen / touch samples`,`${Math.round(d/i)} per second`)}
+        ${k(`Screen`,`${innerWidth} × ${innerHeight} · pixel ratio ${devicePixelRatio}`)}
+        ${k(`Drawing size`,`${o.ink.width} × ${o.ink.height} (${o.dpr.toFixed(2)}×)`)}
+        ${`TeachlyAndroid`in window?k(`Fast ink`,r()?t.settings.fastInk===!1?`off (Settings)`:`on`:`needs the newest app`):``}
+        ${k(`Browser`,D?`Chrome ${D}`:O?`Safari ${O}`:`other`)}
+        ${k(`Device`,`${navigator.hardwareConcurrency||`?`} cores${E.deviceMemory?` · ${E.deviceMemory} GB`:``} · ${n()?`board mode`:`normal mode`}${`TeachlyAndroid`in window?` · Android app`:``}`)}
+      </div>
+      <span>Nothing is sent: show this card when asking for help.</span>
+      <button type="button" class="btn" data-sp-close>Close</button>`),(m=c.querySelector(`[data-sp-close]`))==null||m.addEventListener(`click`,()=>e(c,180))},6050)}export{a as speedCheck};
