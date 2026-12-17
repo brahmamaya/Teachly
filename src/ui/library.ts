@@ -286,6 +286,7 @@ export class Library {
         <header class="lib-head">
           <button class="icon-btn lib-showside" data-lib="side" title="Show the list" aria-label="Show the list of notebooks">${icon('sidebar', 24)}</button>
           <span class="lib-gap"></span>
+          <div class="lib-caps">
           <label class="lib-find">${icon('magnifier', 18)}<input class="lib-search" type="search" placeholder="Search" aria-label="Search notebooks"></label>
           <button class="lib-theme" data-lib="theme" role="switch" aria-label="Light or dark look" title="Light / Dark">
             <svg class="lt-sun" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></g></svg>
@@ -293,6 +294,7 @@ export class Library {
             <i class="lt-thumb"></i>
           </button>
           <button class="icon-btn lib-x" data-lib="close" title="Back to board" aria-label="Back to board">${icon('close', 22)}</button>
+          </div>
         </header>
         <h2 class="lib-title"></h2>
         <div class="lib-tools">
@@ -481,7 +483,7 @@ export class Library {
           <span class="nb-row">
             <span class="nb-text">
               <span class="nb-title">${esc(m.title)}</span>
-              <span class="nb-meta">${inTrash ? `Deleted ${when(m.trashed!)}` : when(m.updated)}${coverById(m.cover) ? ` · ${m.pages}p` : ''}${where && this.view === 'all' ? ` · ${esc(where)}` : ''}</span>
+              <span class="nb-meta">${inTrash ? `Deleted ${when(m.trashed!)}` : when(m.updated)} · ${m.pages}p${where && this.view === 'all' ? ` · ${esc(where)}` : ''}</span>
             </span>
             <button class="nb-more" data-lib="more" title="More" aria-label="More for ${esc(m.title)}" aria-expanded="${this.menuFor === m.id}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
           </span>
