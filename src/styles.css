@@ -13173,3 +13173,27 @@ html.pane #app .corner { display: none !important; }
 #app .zoom-pill { left: 66px; }
 .lite #app .nb-corner { box-shadow: none; outline: 1px solid rgba(15, 23, 42, 0.18); }
 @media (prefers-reduced-motion: reduce) { #app .nb-corner { transition: none; } }
+/* Side list, third pass (owner, 2026-12-17): lighter, smoother type; Physica's own two-tone icons, one colour each;
+   choosing a list: its pill fades and settles in (opacity + a 3% scale), the icon gives a small nod. */
+#app .library.v2 .ls-item { font-size: 16.5px; font-weight: 400; letter-spacing: 0.005em; color: rgba(255, 255, 255, 0.9); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; transition: transform 0.14s ease, background-color 0.2s ease; }
+#app .library.v2 .ls-item.on { color: #fff; }
+#app .library.v2 .ls-item:active { transform: scale(0.97); }
+#app .library.v2 .ls-item svg.si { flex: none; width: 22px; height: 22px; color: #5eead4; }
+#app .library.v2 .ls-item .si .si-f { fill: currentColor; stroke: none; opacity: 0.2; }
+#app .library.v2 .ls-item svg.si-fav { color: #fbbf24; }
+#app .library.v2 .ls-item svg.si-tray { color: #7dd3fc; }
+#app .library.v2 .ls-item svg.si-folder { color: #a5b4fc; }
+#app .library.v2 .ls-item svg.si-trash { color: #fda4af; }
+#app .library.v2 .ls-item.on .si .si-f { opacity: 0.32; }
+#app .library.v2[data-theme='light'] .ls-item { color: rgba(24, 24, 27, 0.9); }
+#app .library.v2[data-theme='light'] .ls-item.on { color: #18181b; }
+#app .library.v2[data-theme='light'] .ls-item svg.si { color: #0d9488; }
+#app .library.v2[data-theme='light'] .ls-item svg.si-fav { color: #d97706; }
+#app .library.v2[data-theme='light'] .ls-item svg.si-tray { color: #0284c7; }
+#app .library.v2[data-theme='light'] .ls-item svg.si-folder { color: #6366f1; }
+#app .library.v2[data-theme='light'] .ls-item svg.si-trash { color: #e11d48; }
+#app .library.v2 .ls-item.on.just { animation: ls-pick 0.32s linear(0, 0.42 6%, 0.74 14%, 0.92 22%, 0.985 29%, 1.022 38%, 1.03 46%, 1.02 58%, 1.007 74%, 1); }
+#app .library.v2 .ls-item.on.just .si { animation: ls-nod 0.36s ease-out; }
+@keyframes ls-pick { from { opacity: 0.4; transform: scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes ls-nod { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #app .library.v2 .ls-item.on.just, #app .library.v2 .ls-item.on.just .si { animation: none; } }

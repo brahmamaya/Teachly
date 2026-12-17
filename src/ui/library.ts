@@ -217,12 +217,27 @@ export async function saveNotebookDialog(host: HTMLElement): Promise<void> {
 /** Which list is shown: every notebook, the ones in no folder, one folder, or the trash. */
 type View = 'all' | 'fav' | 'unfiled' | 'trash' | `f:${string}`;
 
+/** The side list's own icons: a soft tinted fill under a round 1.7 px line, one colour each (set in CSS), so the
+ *  list reads at a glance and looks like Physica's own, not a generic icon set. */
+function sideIcon(kind: string): string {
+  const d: Record<string, string> = {
+    notebook: '<path class="si-f" d="M8 4.5h9.5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8z"/><path d="M8 4.5h9.5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8M8 4.5H6.5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2H8M8 4.5v16M11.5 9h4.5"/>',
+    fav: '<path class="si-f" d="M12 3.8l2.4 4.9 5.3.8-3.85 3.75.9 5.3L12 16.05 7.25 18.55l.9-5.3L4.3 9.5l5.3-.8z"/><path d="M12 3.8l2.4 4.9 5.3.8-3.85 3.75.9 5.3L12 16.05 7.25 18.55l.9-5.3L4.3 9.5l5.3-.8z"/>',
+    tray: '<path class="si-f" d="M4 13.5h4.2l1.3 2.5h5l1.3-2.5H20v4a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 13.5l2.2-7.2A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.3L20 13.5v4a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 13.5h4.2l1.3 2.5h5l1.3-2.5H20"/>',
+    folder: '<path class="si-f" d="M3.8 9h16.4v8.5a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M3.8 7.5A2.5 2.5 0 0 1 6.3 5h3.4l2 2.2h6a2.5 2.5 0 0 1 2.5 2.5v7.8a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5zM3.8 9.6h16.4"/>',
+    trash: '<path class="si-f" d="M6.2 8h11.6l-.85 10.3A2 2 0 0 1 14.96 20H9.04a2 2 0 0 1-1.99-1.7z"/><path d="M4.5 7.5h15M9.5 7.5V5.6a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.9M6.2 8l.85 10.3A2 2 0 0 0 9.04 20h5.92a2 2 0 0 0 1.99-1.7L17.8 8M10.3 11.2v5.3M13.7 11.2v5.3"/>',
+  };
+  return `<svg class="si si-${kind}" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d[kind] ?? d.folder}</svg>`;
+}
+
 export class Library {
   private el: HTMLElement | null = null;
   /** Every notebook, the trashed ones too. */
   private list: NotebookMeta[] = [];
   private folders: Folder[] = [];
   private view: View = 'all';
+  /** The list the side last showed: only a change of list plays the soft select animation. */
+  private sideView = '';
   private query = '';
   private armed = '';
   /** The notebook whose ⋯ menu is open. */
@@ -416,17 +431,19 @@ export class Library {
     const live = this.list.filter((m) => !m.trashed);
     const trash = this.list.filter((m) => m.trashed);
     const count = (n: number) => `<span class="ls-n">${n}</span>`;
+    const just = this.sideView !== '' && this.sideView !== this.view;
+    this.sideView = this.view;
     const item = (v: View, ic: string, label: string, n: number) =>
-      `<button class="ls-item ${this.view === v ? 'on' : ''}" data-lib="view" data-v="${esc(v)}">${icon(ic, 20)}<span class="ls-l">${esc(label)}</span>${count(n)}</button>`;
+      `<button class="ls-item ${this.view === v ? 'on' + (just ? ' just' : '') : ''}" data-lib="view" data-v="${esc(v)}">${sideIcon(ic)}<span class="ls-l">${esc(label)}</span>${count(n)}</button>`;
     (el.querySelector('.lib-side') as HTMLElement).innerHTML = `
       <button class="ls-toggle" data-lib="side" title="Hide the list" aria-label="Hide the list of notebooks">${icon('sidebar', 24)}</button>
       ${item('all', 'notebook', 'All notebooks', live.length)}
-      ${item('fav', 'star', 'Favorites', live.filter((m) => m.fav).length)}
-      ${item('unfiled', 'open', 'Not in a folder', live.filter((m) => !this.folderOf(m)).length)}
+      ${item('fav', 'fav', 'Favorites', live.filter((m) => m.fav).length)}
+      ${item('unfiled', 'tray', 'Not in a folder', live.filter((m) => !this.folderOf(m)).length)}
       <div class="ls-head"><span>Folders</span><button class="icon-btn" data-lib="new-folder" title="New folder" aria-label="New folder">${icon('plus', 18)}</button></div>
       ${this.folders.map((f) => item(`f:${f.id}`, 'folder', f.name, live.filter((m) => m.folder === f.id).length)).join('') || '<p class="ls-empty">No folders yet</p>'}
       <div class="ls-sep"></div>
-      ${item('trash', 'bin', 'Trash', trash.length)}`;
+      ${item('trash', 'trash', 'Trash', trash.length)}`;
 
     const folder = this.view.startsWith('f:') ? this.folders.find((f) => `f:${f.id}` === this.view) : undefined;
     const title = this.view === 'all' ? 'All notebooks' : this.view === 'fav' ? 'Favorites' : this.view === 'unfiled' ? 'Not in a folder' : this.view === 'trash' ? 'Trash' : (folder?.name ?? '');
