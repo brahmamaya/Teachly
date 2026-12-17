@@ -378,11 +378,55 @@ export function lineLook(ctx: CanvasRenderingContext2D, style: string, color: st
 }
 
 /**
- * The centre line of a marker stroke: smooth curves through the midpoints
- * of the samples, so it follows the hand exactly and stays round. The live
- * (wet) drawing uses the same segments, so nothing shifts on lift-off.
+ * Point i of a marker line, steadied: pulled a quarter of the way towards the middle of its two neighbours, which
+ * takes the pen's and the screen's jitter out of the line (owner, 2026-12-17: thick writing looked lumpy next to
+ * other note apps). A point where the line turns sharply (more than 60 degrees, the tip of a V, a letter's corner)
+ * is kept exactly where it was written. Depends only on points i-1..i+1, so it is final once point i+1 exists.
  */
-export function markerPath(pts: number[]): Path2D {
+function steadyPt(pts: number[], i: number, n: number): [number, number] {
+  const x = pts[i * 3], y = pts[i * 3 + 1];
+  if (i <= 0 || i >= n - 1) return [x, y];
+  const ax = pts[i * 3 - 3], ay = pts[i * 3 - 2], cx = pts[i * 3 + 3], cy = pts[i * 3 + 4];
+  const ux = x - ax, uy = y - ay, vx = cx - x, vy = cy - y;
+  const l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  if (l < 1e-12) return [x, y];
+  const cos = (ux * vx + uy * vy) / l;
+  const w = 0.25 * Math.max(0, Math.min(1, (cos - 0.5) / 0.4));
+  return [x + w * (ax + cx - 2 * x), y + w * (ay + cy - 2 * y)];
+}
+
+/**
+ * One piece of a marker line, from point i to point i+1, as a smooth curve through the steadied points (a
+ * centripetal Catmull-Rom spline, as a cubic Bezier): it bends evenly between sparse tablet samples, where the old
+ * midpoint curves made flat bits with bends, and never overshoots or loops at uneven spacing. `n` is how many points
+ * count as written (the wet layer passes all it has). Shared by the wet layer, the redraw and the PDF, so nothing
+ * shifts when the pen lifts. Final once point i+3 exists. Returns [c1x, c1y, c2x, c2y, x, y].
+ */
+export function splinePiece(pts: number[], i: number, n = pts.length / 3): [number, number, number, number, number, number] {
+  const [x1, y1] = steadyPt(pts, i, n), [x2, y2] = steadyPt(pts, i + 1, n);
+  const d2 = Math.hypot(x2 - x1, y2 - y1), r2 = Math.sqrt(d2);
+  let c1x = x1 + (x2 - x1) / 3, c1y = y1 + (y2 - y1) / 3, c2x = x2 - (x2 - x1) / 3, c2y = y2 - (y2 - y1) / 3;
+  if (d2 > 1e-9 && i > 0) {
+    const [x0, y0] = steadyPt(pts, i - 1, n), d1 = Math.hypot(x1 - x0, y1 - y0), r1 = Math.sqrt(d1);
+    if (d1 > 1e-9) {
+      const k = 3 * r1 * (r1 + r2), m = 2 * d1 + 3 * r1 * r2 + d2;
+      c1x = (d1 * x2 - d2 * x0 + m * x1) / k;
+      c1y = (d1 * y2 - d2 * y0 + m * y1) / k;
+    }
+  }
+  if (d2 > 1e-9 && i + 2 < n) {
+    const [x3, y3] = steadyPt(pts, i + 2, n), d3 = Math.hypot(x3 - x2, y3 - y2), r3 = Math.sqrt(d3);
+    if (d3 > 1e-9) {
+      const k = 3 * r3 * (r3 + r2), m = 2 * d3 + 3 * r3 * r2 + d2;
+      c2x = (d3 * x1 - d2 * x3 + m * x2) / k;
+      c2y = (d3 * y1 - d2 * y3 + m * y2) / k;
+    }
+  }
+  return [c1x, c1y, c2x, c2y, x2, y2];
+}
+
+/** The centre line of a marker stroke, from its first point up to point `upto` (default: the whole line). */
+export function markerPath(pts: number[], upto = pts.length / 3 - 1): Path2D {
   const p = newPath();
   const n = pts.length / 3;
   if (n === 0) return p;
@@ -391,16 +435,10 @@ export function markerPath(pts: number[]): Path2D {
     p.lineTo(pts[0] + 0.01, pts[1]);
     return p;
   }
-  if (n === 2) {
-    p.lineTo(pts[3], pts[4]);
-    return p;
+  for (let i = 0; i < upto; i++) {
+    const [a, b, c, d, x, y] = splinePiece(pts, i, n);
+    p.bezierCurveTo(a, b, c, d, x, y);
   }
-  p.lineTo((pts[0] + pts[3]) / 2, (pts[1] + pts[4]) / 2);
-  for (let i = 1; i < n - 1; i++) {
-    const x = pts[i * 3], y = pts[i * 3 + 1];
-    p.quadraticCurveTo(x, y, (x + pts[i * 3 + 3]) / 2, (y + pts[i * 3 + 4]) / 2);
-  }
-  p.lineTo(pts[(n - 1) * 3], pts[(n - 1) * 3 + 1]);
   return p;
 }
 
