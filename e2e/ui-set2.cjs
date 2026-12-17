@@ -83,8 +83,8 @@ const { check, finish } = require('./lib.cjs');
   await page.waitForTimeout(400);
   await page.click('[data-act=library]');
   await page.waitForTimeout(900);
-  const hero = await page.$eval('.lib-hero', (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
-  check('the library shows where you left off', !!hero && /Page 2 of 7/.test(hero), String(hero));
+  const cur = await page.$eval('.nb-card.current .nb-title', (e) => e.textContent.trim()).catch(() => null);
+  check('the library marks the open notebook', !!cur, String(cur));
   await shot('lib');
   const s0 = await page.$eval('.lib-sort', (e) => e.textContent);
   await page.click('.lib-sort');
@@ -93,9 +93,9 @@ const { check, finish } = require('./lib.cjs');
   const titles = await page.$$eval('.nb-card:not(.nb-new) .nb-title', (l) => l.map((e) => e.textContent.trim()));
   check('the order button switches Recent / A–Z and sorts by name', s0 === 'Recent' && s1 === 'A–Z' && titles.join() === [...titles].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).join(), `${s0} → ${s1}: ${titles.join(', ')}`);
   await page.click('.lib-sort');
-  await page.click('.lib-hero');
+  await page.click('.library [data-lib=close]');
   await page.waitForTimeout(700);
-  check('Continue goes back to the board', !(await page.$('.library')));
+  check('Close goes back to the board', !(await page.$('.library')));
 
   // --- page link: a text on page 2 linked to page 6, its button goes there
   await page.evaluate(() => {

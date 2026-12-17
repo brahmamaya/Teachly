@@ -30,7 +30,7 @@ const { check, finish } = require('./lib.cjs');
   await page.waitForTimeout(300);
   await page.click('.gn-row[data-act=library]');
   await page.waitForTimeout(900);
-  await page.click('.nb-new');
+  await page.click('.lib-new');
   await page.waitForTimeout(300);
   await page.click('.lib-addmenu [data-lib=new]'); // + opens a small menu: New notebook / Import files
   await page.waitForTimeout(600);
