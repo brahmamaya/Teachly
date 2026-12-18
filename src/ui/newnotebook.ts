@@ -26,7 +26,7 @@ export function askNewNotebook(host: HTMLElement, o: { name: string }): Promise<
     back.className = 'sv-back dl-back';
     let portrait = false;
     let cover = '';
-    let tab = 'gen';
+    let tab = COVER_GROUPS[0].id;
     const shapeBtn = (p: boolean, label: string) =>
       `<button type="button" class="nn-shape" data-shape="${p ? 'p' : 'l'}"><i class="nn-ico ${p ? 'tall' : 'wide'}"></i><span>${label}</span></button>`;
     back.innerHTML = `
@@ -82,8 +82,10 @@ export function askNewNotebook(host: HTMLElement, o: { name: string }): Promise<
       }
       const cv = t.closest('[data-cv]') as HTMLElement | null;
       if (cv) {
+        // Only the mark moves (the covers are not drawn again, so nothing flickers).
         cover = cv.dataset.cv ?? '';
-        return paint();
+        grid.querySelectorAll<HTMLElement>('[data-cv]').forEach((b) => b.classList.toggle('on', b === cv));
+        return;
       }
       if ((t.closest('[data-n]') as HTMLElement | null)?.dataset.n === 'cancel') done(null);
     });
