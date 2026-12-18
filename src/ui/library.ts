@@ -134,8 +134,9 @@ async function chooseCover(host: HTMLElement, m: NotebookMeta): Promise<string |
   // The covers of one subject at a time (the tab that holds the current cover opens first).
   const panel = (g: string) => {
     const covers = (COVER_GROUPS.find((x) => x.id === g) ?? COVER_GROUPS[0]).covers;
-    const first = g === 'gen' ? `<button type="button" class="cv-opt ${cur === '' ? 'on' : ''}" data-sv="pick" data-v="">
-         <span class="cv-none" data-o="${portrait ? 'p' : 'l'}">${m.thumb ? `<img src="${m.thumb}" alt="">` : ''}</span><span class="cv-name">First page</span></button>` : '';
+    // "First page" (no cover) leads every tab.
+    const first = `<button type="button" class="cv-opt ${cur === '' ? 'on' : ''}" data-sv="pick" data-v="">
+         <span class="cv-none" data-o="${portrait ? 'p' : 'l'}">${m.thumb ? `<img src="${m.thumb}" alt="">` : ''}</span><span class="cv-name">First page</span></button>`;
     return first + covers.map((c) => `<button type="button" class="cv-opt ${cur === c.id ? 'on' : ''}" data-sv="pick" data-v="${c.id}">${coverHTML(c, m.title, portrait)}<span class="cv-name">${c.name}</span></button>`).join('');
   };
   const g0 = groupOfCover(cur);

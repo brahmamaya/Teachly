@@ -6651,7 +6651,7 @@ button,
   box-shadow: 0 8px 22px rgba(91, 140, 255, 0.45);
 }
 
-/* ---------- Notebook covers (optional): flat colour, one fine line drawing, the name ---------- */
+/* ---------- Notebook covers (optional): a picture with the notebook's name on it ---------- */
 .nbc {
   position: relative;
   display: block;
@@ -6670,45 +6670,11 @@ button,
 .nbc[data-o='l'] {
   aspect-ratio: 4 / 3;
 }
-/* The drawing sits in the upper part; the name below it, so they never meet. */
-.nbc-art {
-  position: absolute;
-  left: 9cqw;
-  right: 9cqw;
-  top: 15cqw;
-  bottom: 38cqw;
-  background: var(--ca) center / contain no-repeat;
-}
-.nbc[data-o='l'] .nbc-art {
-  top: 11cqw;
-  bottom: 30cqw;
-}
-.nbc-brand {
-  position: absolute;
-  left: 9cqw;
-  top: 7cqw;
-  font-family: 'Orbitron', 'Exo 2', sans-serif;
-  font-size: 7px;
-  font-size: 3.6cqw;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  opacity: 0.7;
-}
 .nbc-tw {
   position: absolute;
   left: 9cqw;
   right: 9cqw;
   bottom: 9cqw;
-}
-.nbc-rule {
-  display: block;
-  width: 10cqw;
-  height: 2px;
-  margin-bottom: 3cqw;
-  border-radius: 2px;
-  background: currentColor;
-  opacity: 0.75;
 }
 .nbc-t {
   display: -webkit-box;
@@ -7366,13 +7332,6 @@ button,
   outline-color: #4e99ff;
 }
 
-/* Wide cover: the drawing on the right (bigger), the name on the left. */
-.nbc[data-o='l'] .nbc-art {
-  left: 50cqw;
-  right: 6cqw;
-  top: 8cqw;
-  bottom: 8cqw;
-}
 .nbc[data-o='l'] .nbc-tw {
   right: 48cqw;
 }
@@ -8271,15 +8230,6 @@ button,
   font-weight: 600;
 }
 
-/* Subject covers: the drawing is a mask, so it takes the cover's ink colour */
-.nbc[data-m] .nbc-art {
-  background: var(--ci);
-  -webkit-mask: var(--ca) center / contain no-repeat;
-  mask: var(--ca) center / contain no-repeat;
-  opacity: 0.9;
-  transform: scale(1.22);
-}
-
 /* Cover picker: one tab per subject */
 .cv-tabs {
   display: flex;
@@ -8358,23 +8308,6 @@ button,
   min-width: 100%;
   max-width: 100%;
   contain: inline-size;
-}
-
-/* Subject covers: four ways to place the drawing */
-.nbc[data-v='1'] .nbc-art {
-  transform: scaleX(-1);
-}
-.nbc[data-v='2'] .nbc-art,
-.nbc[data-v='3'] .nbc-art {
-  left: 3cqw;
-  right: 3cqw;
-  top: 12cqw;
-  bottom: 20cqw;
-  opacity: 0.2;
-}
-.nbc[data-v='3'] .nbc-art {
-  transform: rotate(-14deg) scale(1.15);
-  opacity: 0.26;
 }
 
 /* ---- My notebooks: every card is the same box (cover or first page sits centred in an equal picture area) ---- */
@@ -8473,244 +8406,11 @@ button,
   flex: none;
 }
 
-/* ---- Subject covers: a soft two-colour face, a fine gloss and ten layouts (data-s). Only opacity/colour: no images are loaded ---- */
-.nbc[data-m] {
-  background: linear-gradient(150deg, var(--cv), var(--cv2));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 24px rgba(0, 0, 0, 0.32);
-}
-.nbc[data-m]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, 0.1));
-}
-.nbc[data-m]::before {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-}
-/* 1: emblem (the drawing inside a ring, centred) */
-.nbc[data-s='1']::before {
-  left: 22cqw;
-  right: 22cqw;
-  top: 12cqw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 0.7cqw solid currentColor;
-  opacity: 0.4;
-}
-.nbc[data-s='1'] .nbc-art {
-  left: 26cqw;
-  right: 26cqw;
-  top: 16cqw;
-  bottom: auto;
-  aspect-ratio: 1;
-}
-.nbc[data-s='1'] .nbc-tw,
-.nbc[data-s='4'] .nbc-tw {
-  text-align: center;
-}
-.nbc[data-s='1'] .nbc-rule,
-.nbc[data-s='4'] .nbc-rule {
-  margin-left: auto;
-  margin-right: auto;
-}
-.nbc[data-s='1'][data-o='l']::before {
-  left: 33cqw;
-  right: 33cqw;
-  top: 9cqw;
-}
-.nbc[data-s='1'][data-o='l'] .nbc-art {
-  left: 34cqw;
-  right: 34cqw;
-  top: 10cqw;
-}
-/* 2: band (the name sits on a darker band) */
-.nbc[data-s='2']::before {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 36cqw;
-  background: rgba(0, 0, 0, 0.3);
-}
-.nbc[data-s='2'] .nbc-art {
-  left: 14cqw;
-  right: 14cqw;
-  top: 14cqw;
-  bottom: 46cqw;
-}
-.nbc[data-s='2'] .nbc-tw {
-  bottom: 8cqw;
-}
-.nbc[data-s='2'][data-o='l']::before {
-  height: 30cqw;
-}
-.nbc[data-s='2'][data-o='l'] .nbc-art {
-  top: 11cqw;
-  bottom: 36cqw;
-}
-.nbc[data-s='2'][data-o='l'] .nbc-tw {
-  bottom: 6cqw;
-}
-/* 3: dots (a fine dotted texture) */
-.nbc[data-s='3']::before {
-  inset: 0;
-  background: radial-gradient(circle, currentColor 0.7cqw, transparent 0.9cqw) 0 0 / 5.5cqw 5.5cqw;
-  opacity: 0.16;
-}
-/* 4: frame (a thin line inside the edge, centred) */
-.nbc[data-s='4']::before {
-  inset: 4.5cqw;
-  border: 0.55cqw solid currentColor;
-  border-radius: 2.5cqw;
-  opacity: 0.5;
-}
-.nbc[data-s='4'] .nbc-brand {
-  left: 0;
-  right: 0;
-  top: 9cqw;
-  text-align: center;
-}
-.nbc[data-s='4'] .nbc-art {
-  left: 18cqw;
-  right: 18cqw;
-  top: 20cqw;
-  bottom: 42cqw;
-}
-.nbc[data-s='4'] .nbc-tw {
-  left: 12cqw;
-  right: 12cqw;
-  bottom: 12cqw;
-}
-.nbc[data-s='4'][data-o='l'] .nbc-art {
-  top: 18cqw;
-  bottom: 36cqw;
-}
-.nbc[data-s='4'][data-o='l'] .nbc-tw {
-  bottom: 10cqw;
-}
-/* 5: watermark (a big faint drawing, a bold name) */
-.nbc[data-s='5'] .nbc-art {
-  left: 2cqw;
-  right: 2cqw;
-  top: 10cqw;
-  bottom: 18cqw;
-  opacity: 0.2;
-}
-.nbc[data-s='5'] .nbc-t {
-  font-size: 10.5cqw;
-}
-.nbc[data-m] .nbc-t {
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-/* 6: spine (a notebook spine with a stitched line) */
-.nbc[data-s='6']::before {
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 13cqw;
-  background: rgba(0, 0, 0, 0.26);
-}
-.nbc[data-s='6'] .nbc-art {
-  left: 22cqw;
-  right: 8cqw;
-}
-.nbc[data-s='6'] .nbc-brand,
-.nbc[data-s='6'] .nbc-tw {
-  left: 21cqw;
-  right: 8cqw;
-}
-.nbc[data-s='6'] .nbc-rule {
-  background: currentColor;
-}
-/* 7: arc (a large soft circle in the corner) */
-.nbc[data-s='7']::before {
-  right: -20cqw;
-  top: -20cqw;
-  width: 74cqw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.13;
-}
-.nbc[data-s='7'] .nbc-art {
-  left: 34cqw;
-  right: 4cqw;
-  top: 8cqw;
-  bottom: 40cqw;
-}
-.nbc[data-s='7'][data-o='l'] .nbc-art {
-  bottom: 38cqw;
-}
-/* 8: label (ruled paper and a name on a label) */
-.nbc[data-s='8']::before {
-  inset: 0;
-  background: repeating-linear-gradient(180deg, transparent 0 7cqw, currentColor 7cqw 7.4cqw);
-  opacity: 0.1;
-}
-.nbc[data-s='8'] .nbc-art {
-  top: 16cqw;
-  bottom: 46cqw;
-}
-.nbc[data-s='8'] .nbc-tw {
-  left: 9cqw;
-  right: 9cqw;
-  bottom: 9cqw;
-  padding: 3.4cqw 4cqw;
-  border-radius: 2cqw;
-  background: var(--ci);
-  color: var(--cv);
-}
-.nbc[data-s='8'] .nbc-rule {
-  display: none;
-}
-.nbc[data-s='8'] .nbc-t {
-  font-size: 8.6cqw;
-  -webkit-line-clamp: 2;
-}
-.nbc[data-s='8'][data-o='l'] .nbc-art {
-  top: 12cqw;
-  bottom: 40cqw;
-}
-/* 9: diagonal (the face is cut in two, the name sits on the right) */
-.nbc[data-s='9']::before {
-  inset: 0;
-  background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.26) 50%);
-}
-.nbc[data-s='9'] .nbc-art {
-  left: 4cqw;
-  right: 34cqw;
-  top: 12cqw;
-  bottom: 40cqw;
-}
-.nbc[data-s='9'] .nbc-tw {
-  text-align: right;
-}
-.nbc[data-s='9'] .nbc-rule {
-  margin-left: auto;
-}
-.nbc[data-m] .nbc-brand,
-.nbc[data-m] .nbc-tw,
-.nbc[data-m] .nbc-art {
-  z-index: 1;
-}
 
 /* Trash: a soft coral bin */
 .library .ls-item[data-v='trash'] svg {
   color: #fb7185;
   stroke-width: 1.8;
-}
-.nbc[data-m][data-o='l'][data-s='2'] .nbc-art,
-.nbc[data-m][data-o='l'][data-s='4'] .nbc-art,
-.nbc[data-m][data-o='l'][data-s='8'] .nbc-art,
-.nbc[data-m][data-o='l'][data-s='9'] .nbc-art {
-  transform: scale(1.5);
-}
-.nbc[data-m][data-o='l'][data-s='1'] .nbc-art,
-.nbc[data-m][data-o='l'][data-s='7'] .nbc-art {
-  transform: scale(1.35);
 }
 
 /* My notebooks: smaller cards again (same box for all, as before the size was raised) */
@@ -8852,26 +8552,9 @@ button,
   align-self: stretch;
 }
 
-/* ---- A real notebook look for every cover: a binding on the left, page edges on the right, soft light ---- */
+/* ---- A real notebook look for every cover: page edges on the right, soft light ---- */
 .nbc {
   border-radius: 3px 9px 9px 3px;
-}
-.nbc[data-m] {
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0, rgba(0, 0, 0, 0.3) 4.2%, rgba(255, 255, 255, 0.2) 4.2%, rgba(255, 255, 255, 0.2) 4.9%, rgba(255, 255, 255, 0.05) 4.9%, rgba(255, 255, 255, 0) 12%),
-    linear-gradient(150deg, var(--cv), var(--cv2));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    2px 0 0 -0.5px #f1efe9,
-    4px 1px 0 -1px #cfcbc2,
-    6px 3px 0 -2px #e8e5de,
-    0 14px 26px rgba(0, 0, 0, 0.5);
-}
-.nbc[data-m] .nbc-brand {
-  left: 10cqw;
-}
-.nbc[data-m] .nbc-tw {
-  left: 10cqw;
 }
 #app .library .lib-grid .nb-card:not(.nb-new) .nb-cover {
   background: transparent !important;
@@ -9042,8 +8725,7 @@ button,
 .library[data-theme='light'] .ls-item[data-v^='f:'] svg {
   color: #d97706;
 }
-.library[data-theme='light'] .nbc,
-.library[data-theme='light'] .nbc[data-m] {
+.library[data-theme='light'] .nbc {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.12),
     2px 0 0 -0.5px #f6f4ee,
@@ -13353,3 +13035,20 @@ html:not(.lite) #app .library.v2 .lib-addmenu.leaving {
   html:not(.lite) #app .library.v2 .nb-menu, html:not(.lite) #app .library.v2 .lib-addmenu { animation: none !important; }
 }
 .no-anim .popover, .no-anim .popover.leaving, .no-anim .pop-arrow, .no-anim .library.v2 .nb-menu, .no-anim .library.v2 .lib-addmenu { animation: none !important; }
+/* ---- Picture covers (owner, 2026-12-18): 360 pictures, 30 per subject, each 1600 x 1200. The notebook's name is
+   written in the picture's empty lower left (x 128-740, y 560-1110). A tall notebook shows the drawing (picture
+   x 770-1560) over the cover colour, the name below it, and a binding on the left. ---- */
+.nbc.nbc-pic { background: var(--cv); color: #fff; }
+.nbc-pic .nbc-img { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; max-width: none; margin: 0; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.nbc-pic .nbc-tw { z-index: 1; top: auto; }
+.nbc-pic .nbc-t { color: #fff; font-weight: 800; line-height: 1.06; letter-spacing: -0.015em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.nbc-pic[data-o='l'] .nbc-tw { left: 8cqw; right: 53.75cqw; bottom: 5.6cqw; }
+.nbc-pic[data-o='l'] .nbc-t { font-size: 8px; font-size: 7cqw; -webkit-line-clamp: 3; }
+.nbc-pic[data-o='p'] { background: var(--cb); }
+.nbc-pic[data-o='p'] .nbc-img { left: -97.47cqw; top: -19.3cqw; width: 202.53cqw; height: auto; -webkit-mask-image: linear-gradient(#000 72%, transparent 86%); mask-image: linear-gradient(#000 72%, transparent 86%); }
+.nbc-pic[data-o='p']::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 5.3cqw; background: var(--cs); box-shadow: 1px 0 0 rgba(255, 255, 255, 0.08), 4px 0 10px rgba(0, 0, 0, 0.18); }
+.nbc-pic[data-o='p'] .nbc-tw { left: 12cqw; right: 8cqw; bottom: 8cqw; }
+.nbc-pic[data-o='p'] .nbc-t { font-size: 10px; font-size: 9.5cqw; -webkit-line-clamp: 3; }
+/* the picker: a subject's covers fade in when its tab opens */
+.cv-grid .cv-opt { animation: fade-in 0.15s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .cv-grid .cv-opt { animation: none; } }
