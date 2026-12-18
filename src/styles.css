@@ -13140,3 +13140,35 @@ html:not(.lite) .slot-pick {
 #app .library.v2 .ls-item.on svg.si.si-tray .si-f { fill: #f2e6fb; opacity: 1; }
 #app .library.v2 .ls-item.on svg.si.si-folder path { fill: #3c90d8; stroke: #3a84a1; }
 #app .library.v2 .ls-item.on svg.si.si-folder .si-f { fill: #6cd8f0; opacity: 1; }
+
+/* ---- Pages panel head in the Menu's look (owner, 18 Dec: "iska fonts baaki jaise karo, better design") ----
+   Title 17px bold on the left with the page count in grey beside it; expand, columns and close as the Menu's round
+   grey buttons with a teal icon; the Pages / Outline / Search switch as the Edit toolbar's switch (14px, medium);
+   the panel itself is the same frosted glass as the menus (not on classroom boards). */
+#app .pages-panel .pages-head { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 2px 0 0 0; }
+#app .pages-panel .pages-head .pg-expand { margin-right: 4px !important; }
+#app .pages-panel .pages-head b { flex: none; font-size: 17px !important; font-weight: 700; letter-spacing: 0; color: var(--text); }
+#app .pages-panel .pages-head span { margin: 0 auto 0 2px; padding: 0; background: none !important; border-radius: 0; font-size: 15px; font-weight: 500; color: var(--gn-sub) !important; }
+#app .pages-panel .pages-head .pg-expand,
+#app .pages-panel .pages-head .pg-cols,
+#app .pages-panel .pages-head [data-pg='close'] {
+  flex: none; display: grid; place-items: center; width: 32px !important; height: 32px !important; min-width: 0; min-height: 0; padding: 0; margin: 0 !important;
+  border: 0; border-radius: 50% !important; background: var(--gn-card) !important; color: var(--gn-ic) !important; box-shadow: none !important;
+}
+#app .pages-panel .pages-head .pg-expand svg, #app .pages-panel .pages-head .pg-cols svg, #app .pages-panel .pages-head [data-pg='close'] svg { width: 18px; height: 18px; }
+#app .pages-panel .pages-head button:active { scale: 0.9; }
+#app .pages-panel .pg-tabs { padding: 3px; border-radius: 12px; background: var(--gn-panel); }
+#app .pages-panel .pg-tabs button { font-size: 14px; font-weight: 500; padding: 7px 0; border-radius: 9px; opacity: 0.7; }
+#app .pages-panel .pg-tabs button[aria-selected='true'] { opacity: 1; }
+#app .pages-panel .pg-tabs i { top: 3px; bottom: 3px; border-radius: 9px; background: var(--gn-card) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+#app .pages-panel .pages-cur { font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--gn-sub); }
+html:not(.lite) #app .pages-panel {
+  --gn-panel: rgba(255, 255, 255, 0.4); --gn-card: rgba(255, 255, 255, 0.62);
+  background: rgba(242, 242, 246, 0.52) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
+}
+html:not(.lite) #app[data-board='dark'] .pages-panel {
+  --gn-panel: rgba(0, 0, 0, 0.22); --gn-card: rgba(70, 70, 76, 0.5);
+  background: rgba(28, 28, 31, 0.46) !important;
+}
