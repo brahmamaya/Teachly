@@ -12,6 +12,9 @@ Every change, big or small, must keep all of these:
    from a dot to almost full size in ~100 ms with a light spring (~3% past, settled by ~300 ms), and closes back into
    the button in ~120-150 ms. Switching tabs/lists: the new content is there at once and fades in (~150 ms), no slide.
    Scroll lists natively (momentum and edge stretch), never by script. Every new window/tab must follow this.
+   Liquid glass (owner's video, 2026-12-18): menus open as a glass drop out of their button that stretches toward
+   the menu, swells into it (~300 ms, content blurred until the end) and pour back into the button on close (~150 ms);
+   frosted see-through panels. Shared keyframes `liquid-open*` / `liquid-close*` in styles.css; plain fade on `.lite`.
 4. **Privacy**: the teacher's data stays on the device; no tracking; no extra Android permissions
    (INTERNET for updates, RECORD_AUDIO for lesson recording only, asked only when the teacher taps that
    feature). There is no camera feature and no CAMERA permission (owner's decision, 2026-11-19).
