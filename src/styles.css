@@ -13125,3 +13125,18 @@ html:not(.lite) .slot-pick {
 }
 @media (prefers-reduced-motion: reduce) { html:not(.lite) #app .pop-tray .pt-wheelbox:not(.calm) { animation: none; } }
 .no-anim #app .pop-tray .pt-wheelbox { animation: none !important; }
+
+/* ---- Side list: the chosen item's icon fills with its own colour (owner, 18 Dec, colours picked from the
+   owner's reference picture): All notebooks yellow, Favorites red with a pink star, Not in a folder lavender,
+   folders sky blue. Trash stays a white line icon. The fill fades in with the row's pill. ---- */
+#app .library.v2 .ls-item svg.si path { transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease; }
+#app .library.v2 .ls-item svg.si .si-a { fill: none; stroke: none; opacity: 0; }
+#app .library.v2 .ls-item.on svg.si.si-notebook path { fill: #e3a72a; stroke: #b9820f; }
+#app .library.v2 .ls-item.on svg.si.si-notebook .si-f { fill: #f7cf55; opacity: 1; }
+#app .library.v2 .ls-item.on svg.si.si-fav path { fill: #e9503c; stroke: #c03018; }
+#app .library.v2 .ls-item.on svg.si.si-fav .si-f { opacity: 1; }
+#app .library.v2 .ls-item.on svg.si.si-fav .si-a { fill: #f3b4e3; stroke: none; opacity: 1; }
+#app .library.v2 .ls-item.on svg.si.si-tray path { fill: #cfb8e6; stroke: #a98bcf; }
+#app .library.v2 .ls-item.on svg.si.si-tray .si-f { fill: #f2e6fb; opacity: 1; }
+#app .library.v2 .ls-item.on svg.si.si-folder path { fill: #3c90d8; stroke: #3a84a1; }
+#app .library.v2 .ls-item.on svg.si.si-folder .si-f { fill: #6cd8f0; opacity: 1; }
