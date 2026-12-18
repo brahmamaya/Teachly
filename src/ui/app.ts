@@ -1319,6 +1319,7 @@ export class App {
     // so the menu grows out of (and shrinks back into) its button although its origin stays at the corner.
     pop.style.setProperty('--pop-ox', `${Math.round(ax - left)}px`);
     pop.style.setProperty('--pop-oy', `${Math.round(edge === 'bottom' ? ph : 0)}px`);
+    pop.dataset.from = edge; // the liquid-glass drop points at the button (styles.css)
   }
 
   private popArrow: HTMLElement | null = null;

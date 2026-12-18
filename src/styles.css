@@ -13251,3 +13251,105 @@ html.pane #app .corner { display: none !important; }
 #app .library.v2 .ls-foot svg { flex: none; opacity: 0.85; }
 @media (max-width: 700px), (max-height: 520px) { #app .library.v2 .ls-foot { display: none; } }
 @media (prefers-reduced-motion: reduce) { #app .library.v2 .ls-folders, #app .library.v2 .ls-fold svg { animation: none; transition: none; } }
+
+/* ======================================================================================================
+   Liquid glass open / close (owner's iPad video, 18 Dec, studied frame by frame at 60 fps).
+   Open: the button becomes a small glass drop; the drop stretches out (taller than wide, narrow end at the button);
+   it swells into a round pill and then into the menu, 1-2 % past full size, settled by ~300 ms; the content is
+   blurred while it grows and comes sharp at the end. Close (~150 ms): the content blurs away first, the menu
+   narrows faster than it shortens and pours back into its button as a drop. Glass: see-through frosted panel with
+   a bright rim. Only scale, translate, radius, blur and opacity of the one window; classroom boards (.lite) keep
+   the plain fade and a solid panel (frosting costs too much there); reduced motion keeps no animation.
+   ====================================================================================================== */
+html:not(.lite) #app .popover.pop-menu.gn,
+html:not(.lite) #app .popover.pop-list {
+  background: rgba(242, 242, 246, 0.76);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(0, 0, 0, 0.08), 0 18px 48px rgba(0, 0, 0, 0.18);
+}
+html:not(.lite) #app[data-board='dark'] .popover.pop-menu.gn,
+html:not(.lite) #app[data-board='dark'] .popover.pop-list {
+  background: rgba(28, 28, 31, 0.7);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.3), 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+html:not(.lite) #app .library.v2 .nb-menu,
+html:not(.lite) #app .library.v2 .lib-addmenu {
+  background: color-mix(in srgb, var(--m-card) 80%, transparent) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+}
+
+/* menus from the toolbar: origin stays at the corner, so each scale is paired with a move that keeps the button
+   point still (translate = button point x (1 - scale)); data-from says which side the button is on */
+html:not(.lite) .popover:not(.pop-tray) {
+  animation: liquid-open 0.3s linear;
+}
+html:not(.lite) .popover[data-from='bottom']:not(.pop-tray) { animation-name: liquid-open-up; }
+@keyframes liquid-open {
+  0% { scale: 0.14 0.14; translate: calc(var(--pop-ox, 0px) * 0.86) calc(var(--pop-oy, 0px) * 0.86); border-radius: 50%; filter: blur(6px); opacity: 0.6; }
+  11% { scale: 0.22 0.34; translate: calc(var(--pop-ox, 0px) * 0.78) calc(var(--pop-oy, 0px) * 0.66); border-radius: 50% / 70% 70% 30% 30%; opacity: 1; }
+  22% { scale: 0.38 0.58; translate: calc(var(--pop-ox, 0px) * 0.62) calc(var(--pop-oy, 0px) * 0.42); border-radius: 50% / 62% 62% 38% 38%; filter: blur(5px); }
+  33% { scale: 0.62 0.82; translate: calc(var(--pop-ox, 0px) * 0.38) calc(var(--pop-oy, 0px) * 0.18); border-radius: 44% / 40%; filter: blur(3.5px); }
+  44% { scale: 0.84 0.97; translate: calc(var(--pop-ox, 0px) * 0.16) calc(var(--pop-oy, 0px) * 0.03); border-radius: 64px; filter: blur(2px); }
+  56% { scale: 0.97 1.025; translate: calc(var(--pop-ox, 0px) * 0.03) calc(var(--pop-oy, 0px) * -0.025); border-radius: 40px; filter: blur(0.8px); }
+  67% { scale: 1.012 1.018; translate: calc(var(--pop-ox, 0px) * -0.012) calc(var(--pop-oy, 0px) * -0.018); filter: blur(0); }
+  82% { scale: 1.004 1.004; translate: calc(var(--pop-ox, 0px) * -0.004) calc(var(--pop-oy, 0px) * -0.004); }
+  100% { scale: 1 1; translate: 0 0; }
+}
+/* the same, opening upward from a bottom toolbar: the narrow end of the drop points down at the button */
+@keyframes liquid-open-up {
+  0% { scale: 0.14 0.14; translate: calc(var(--pop-ox, 0px) * 0.86) calc(var(--pop-oy, 0px) * 0.86); border-radius: 50%; filter: blur(6px); opacity: 0.6; }
+  11% { scale: 0.22 0.34; translate: calc(var(--pop-ox, 0px) * 0.78) calc(var(--pop-oy, 0px) * 0.66); border-radius: 50% / 30% 30% 70% 70%; opacity: 1; }
+  22% { scale: 0.38 0.58; translate: calc(var(--pop-ox, 0px) * 0.62) calc(var(--pop-oy, 0px) * 0.42); border-radius: 50% / 38% 38% 62% 62%; filter: blur(5px); }
+  33% { scale: 0.62 0.82; translate: calc(var(--pop-ox, 0px) * 0.38) calc(var(--pop-oy, 0px) * 0.18); border-radius: 44% / 40%; filter: blur(3.5px); }
+  44% { scale: 0.84 0.97; translate: calc(var(--pop-ox, 0px) * 0.16) calc(var(--pop-oy, 0px) * 0.03); border-radius: 64px; filter: blur(2px); }
+  56% { scale: 0.97 1.025; translate: calc(var(--pop-ox, 0px) * 0.03) calc(var(--pop-oy, 0px) * -0.025); border-radius: 40px; filter: blur(0.8px); }
+  67% { scale: 1.012 1.018; translate: calc(var(--pop-ox, 0px) * -0.012) calc(var(--pop-oy, 0px) * -0.018); filter: blur(0); }
+  82% { scale: 1.004 1.004; translate: calc(var(--pop-ox, 0px) * -0.004) calc(var(--pop-oy, 0px) * -0.004); }
+  100% { scale: 1 1; translate: 0 0; }
+}
+/* close: pours back into the button (opacity is forced to 0 by .leaving !important, so it fades by a transition) */
+html:not(.lite) .popover.leaving:not(.pop-tray) {
+  animation: liquid-close 0.15s cubic-bezier(0.4, 0, 0.9, 0.6) forwards !important;
+  transition: opacity 0.07s ease-in 0.08s !important;
+}
+@keyframes liquid-close {
+  0% { scale: 1 1; translate: 0 0; filter: blur(0); }
+  35% { scale: 0.72 0.86; translate: calc(var(--pop-ox, 0px) * 0.28) calc(var(--pop-oy, 0px) * 0.14); border-radius: 48px; filter: blur(3px); }
+  70% { scale: 0.32 0.5; translate: calc(var(--pop-ox, 0px) * 0.68) calc(var(--pop-oy, 0px) * 0.5); border-radius: 50%; filter: blur(5px); }
+  100% { scale: 0.12 0.14; translate: calc(var(--pop-ox, 0px) * 0.88) calc(var(--pop-oy, 0px) * 0.86); border-radius: 50%; filter: blur(6px); }
+}
+/* the little arrow joins once the drop has become the menu */
+html:not(.lite) .pop-arrow { animation: fade-in 0.12s ease-out 0.17s backwards; }
+
+/* Notebooks screen menus: their origin is their own corner (transform-origin), so scale alone keeps the button still */
+html:not(.lite) #app .library.v2 .nb-menu,
+html:not(.lite) #app .library.v2 .lib-addmenu { animation: liquid-open-o 0.3s linear; }
+@keyframes liquid-open-o {
+  0% { scale: 0.14 0.14; border-radius: 50%; filter: blur(6px); opacity: 0.6; }
+  11% { scale: 0.22 0.34; border-radius: 50% / 70% 70% 30% 30%; opacity: 1; }
+  22% { scale: 0.38 0.58; border-radius: 50% / 62% 62% 38% 38%; filter: blur(5px); }
+  33% { scale: 0.62 0.82; border-radius: 44% / 40%; filter: blur(3.5px); }
+  44% { scale: 0.84 0.97; border-radius: 48px; filter: blur(2px); }
+  56% { scale: 0.97 1.025; border-radius: 30px; filter: blur(0.8px); }
+  67% { scale: 1.012 1.018; filter: blur(0); }
+  82% { scale: 1.004 1.004; }
+  100% { scale: 1 1; }
+}
+html:not(.lite) #app .library.v2 .lib-addmenu.leaving {
+  animation: liquid-close-o 0.14s cubic-bezier(0.4, 0, 0.9, 0.6) forwards !important;
+  transition: opacity 0.07s ease-in 0.07s !important;
+}
+@keyframes liquid-close-o {
+  35% { scale: 0.72 0.86; border-radius: 40px; filter: blur(3px); }
+  70% { scale: 0.32 0.5; border-radius: 50%; filter: blur(5px); }
+  100% { scale: 0.12 0.14; border-radius: 50%; filter: blur(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.lite) .popover:not(.pop-tray), html:not(.lite) .popover.leaving:not(.pop-tray), html:not(.lite) .pop-arrow,
+  html:not(.lite) #app .library.v2 .nb-menu, html:not(.lite) #app .library.v2 .lib-addmenu { animation: none !important; }
+}
+.no-anim .popover, .no-anim .popover.leaving, .no-anim .pop-arrow, .no-anim .library.v2 .nb-menu, .no-anim .library.v2 .lib-addmenu { animation: none !important; }
