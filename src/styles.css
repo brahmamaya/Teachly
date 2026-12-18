@@ -12945,23 +12945,26 @@ html.pane #app .corner { display: none !important; }
    ====================================================================================================== */
 html:not(.lite) #app .popover.pop-menu.gn,
 html:not(.lite) #app .popover.pop-list {
-  background: rgba(242, 242, 246, 0.76);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
+  background: rgba(242, 242, 246, 0.52);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
   border-color: rgba(255, 255, 255, 0.55);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(0, 0, 0, 0.08), 0 18px 48px rgba(0, 0, 0, 0.18);
 }
 html:not(.lite) #app[data-board='dark'] .popover.pop-menu.gn,
 html:not(.lite) #app[data-board='dark'] .popover.pop-list {
-  background: rgba(28, 28, 31, 0.7);
+  background: rgba(28, 28, 31, 0.46);
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.3), 0 18px 48px rgba(0, 0, 0, 0.45);
 }
+/* the cards inside see-through too (owner, 18 Dec: "glass thoda aur transparent") */
+html:not(.lite) #app .popover.pop-menu.gn, html:not(.lite) #app .popover.pop-list { --gn-card: rgba(255, 255, 255, 0.5); }
+html:not(.lite) #app[data-board='dark'] .popover.pop-menu.gn, html:not(.lite) #app[data-board='dark'] .popover.pop-list { --gn-card: rgba(70, 70, 76, 0.36); }
 html:not(.lite) #app .library.v2 .nb-menu,
 html:not(.lite) #app .library.v2 .lib-addmenu {
-  background: color-mix(in srgb, var(--m-card) 80%, transparent) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
+  background: color-mix(in srgb, var(--m-card) 58%, transparent) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
 }
 
 /* menus from the toolbar: origin stays at the corner, so each scale is paired with a move that keeps the button
