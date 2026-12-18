@@ -61,7 +61,7 @@ import { Library, saveNotebookDialog } from './library';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
-import { calmMotion, esc, fadeOut, toast, trackTaps } from './panel';
+import { calmMotion, esc, fadeOut, liquidWindows, toast, trackTaps } from './panel';
 import { showLegal } from './legal';
 import { Split } from './split';
 import { IS_PANE, splitHost } from '../pane';
@@ -340,6 +340,7 @@ export class App {
     this.root = root;
     applyMotion();
     trackTaps(); // windows grow out of the button that opened them
+    liquidWindows(); // ...as a liquid-glass drop
     // The whole teaching surface is one landmark (the canvas has no text for a screen reader; see docs/redesign/DESIGN-SPEC.md).
     root.setAttribute('role', 'main');
     root.setAttribute('aria-label', 'Physica Notes whiteboard');
@@ -1196,7 +1197,7 @@ export class App {
     // the pen tray closes in steps (colours, then pens, then the strip): the opening animation must not hold them
     const tray = this.popover.classList.contains('pop-tray');
     this.popover.classList.remove('pt-open');
-    fadeOut(this.popover, tray ? 340 : 180);
+    fadeOut(this.popover, tray && document.documentElement.classList.contains('lite') ? 340 : 180); // the tray's staged close runs only on classroom boards; elsewhere it pours back like a menu
     this.popover = null;
     this.root.classList.remove('pop-open');
     if (this.popArrow) fadeOut(this.popArrow);
