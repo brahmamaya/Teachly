@@ -220,3 +220,43 @@ export function trackTaps(): void {
     { capture: true, passive: true },
   );
 }
+
+/** Windows that open from a button and take the liquid-glass open/close (styles.css "Liquid glass everywhere"). */
+const LIQUID = '.library, .legal, .guide, .sv-box, .dl-box, .dl-card, .wn-card, .panel, .pages-panel, .pgs, .subj-panel, .speed-card, .slot-pick';
+
+/**
+ * Every window in LIQUID that appears grows out of the button last tapped, as a glass drop (owner, 18 Dec: "har
+ * jagah"). It is tagged `data-lq` in the same task it is added (before the first paint), and in the next frame, once the
+ * window has its place, --pop-ox / --pop-oy are set to the tapped point as seen from the window's transform origin,
+ * so the keyframes' scale + matching move keep that point still. A window that uses `translate` for its own
+ * placement keeps its old animation (the move would undo it). Nothing on classroom boards or with calm motion.
+ */
+export function liquidWindows(): void {
+  if (document.documentElement.classList.contains('lite')) return;
+  const place = (el: HTMLElement) => {
+    const cs = getComputedStyle(el);
+    if (cs.translate.split(' ').some((v) => v !== 'none' && parseFloat(v) !== 0) || !el.offsetWidth) return el.removeAttribute('data-lq');
+    el.style.setProperty('animation', 'none', 'important'); // measure the window at rest (still before its first paint), then start again
+    const r = el.getBoundingClientRect();
+    el.style.removeProperty('animation');
+    const k = r.width / el.offsetWidth || 1; // the window may be scaled for the screen (--ui)
+    const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat);
+    const root = document.documentElement.style;
+    const tx = parseFloat(root.getPropertyValue('--tap-x')) || r.left + r.width / 2;
+    const ty = parseFloat(root.getPropertyValue('--tap-y')) || r.top + r.height / 2;
+    el.style.setProperty('--pop-ox', `${Math.round((tx - r.left) / k - ox)}px`);
+    el.style.setProperty('--pop-oy', `${Math.round((ty - r.top) / k - oy)}px`);
+  };
+  new MutationObserver((list) => {
+    if (calmMotion()) return;
+    for (const m of list)
+      for (const n of m.addedNodes) {
+        if (!(n instanceof HTMLElement)) continue;
+        const found = [...(n.matches(LIQUID) ? [n] : []), ...n.querySelectorAll<HTMLElement>(LIQUID)];
+        for (const el of found) {
+          el.setAttribute('data-lq', ''); // an attribute: some windows rewrite their class on every render
+          requestAnimationFrame(() => place(el));
+        }
+      }
+  }).observe(document.body, { childList: true, subtree: true });
+}
