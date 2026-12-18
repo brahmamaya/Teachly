@@ -1,5 +1,5 @@
 // Made by tools/covers/import_covers.py: do not edit by hand.
-// Per subject: [id, name, first colour, base colour, spine colour]; the picture is coverart/<id>.svg.
+// Per subject: [id, name, first colour, base colour, spine colour]; the picture is in coverpack.bin.
 export const COVER_SUBJECTS: { id: string; name: string; covers: [string, string, string, string, string][] }[] = [
   { id: 'phy', name: 'Physics', covers: [
     ["physics_01", "Laws of Motion", "#1B4579", "#143359", "#0E223C"],

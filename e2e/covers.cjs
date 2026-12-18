@@ -12,7 +12,15 @@ const { check, finish } = require('./lib.cjs');
   const info = await page.evaluate(async () => {
     const m = await import('/src/ui/covers.ts');
     const all = m.COVER_GROUPS.flatMap((g) => g.covers);
-    const pic = await Promise.all(all.map((c) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth > 0); i.onerror = () => ok(false); i.src = c.url; })));
+    // every cover is put back together from the pack and loads as a picture
+    const box = document.createElement('div');
+    box.style.display = 'none';
+    box.innerHTML = all.map((c) => m.coverHTML(c, 'x', false)).join('');
+    document.body.append(box);
+    for (let t = 0; t < 50 && box.querySelector('img:not([src])'); t++) await new Promise((r) => setTimeout(r, 100));
+    const srcs = [...box.querySelectorAll('img')].map((i) => i.getAttribute('src'));
+    box.remove();
+    const pic = await Promise.all(srcs.map((src) => new Promise((ok) => { if (!src) return ok(false); const i = new Image(); i.onload = () => ok(i.naturalWidth > 0); i.onerror = () => ok(false); i.src = src; })));
     return {
       subjects: m.COVER_GROUPS.map((g) => g.name),
       counts: m.COVER_GROUPS.map((g) => g.covers.length),
@@ -81,7 +89,7 @@ const { check, finish } = require('./lib.cjs');
   check('and shows that subject\'s covers', (await page.$$('.sv-box .cv-opt[data-v^="chemistry_"]')).length === 30);
   await page.click('.sv-box .cv-opt[data-v="chemistry_09"]');
   await page.waitForTimeout(700);
-  check('a cover picked there is applied', (await page.$$('.lib-grid .nbc img[src*="chemistry_09"]')).length >= 1);
+  check('a cover picked there is applied', (await page.$$('.lib-grid .nbc img[data-cover="chemistry_09"][src]')).length >= 1);
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();

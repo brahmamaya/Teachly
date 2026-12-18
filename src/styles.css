@@ -12937,7 +12937,9 @@ html.pane #app .corner { display: none !important; }
    written in the picture's empty lower left (x 128-740, y 560-1110). A tall notebook shows the drawing (picture
    x 770-1560) over the cover colour, the name below it, and a binding on the left. ---- */
 .nbc.nbc-pic { background: var(--cv); color: #fff; }
-.nbc-pic .nbc-img { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; max-width: none; margin: 0; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.nbc-pic .nbc-img { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; max-width: none; margin: 0; pointer-events: none; user-select: none; -webkit-user-drag: none; transition: opacity 0.15s ease-out; }
+/* the picture fades in once the cover pack is open (the cover colour shows meanwhile) */
+.nbc-pic .nbc-img:not([src]) { opacity: 0; }
 .nbc-pic .nbc-tw { z-index: 1; top: auto; }
 .nbc-pic .nbc-t { color: #fff; font-weight: 800; line-height: 1.06; letter-spacing: -0.015em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
 .nbc-pic[data-o='l'] .nbc-tw { left: 8cqw; right: 53.75cqw; bottom: 5.6cqw; }
@@ -12949,4 +12951,4 @@ html.pane #app .corner { display: none !important; }
 .nbc-pic[data-o='p'] .nbc-t { font-size: 10px; font-size: 9.5cqw; -webkit-line-clamp: 3; }
 /* the picker: a subject's covers fade in when its tab opens */
 .cv-grid .cv-opt { animation: fade-in 0.15s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .cv-grid .cv-opt { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cv-grid .cv-opt { animation: none; } .nbc-pic .nbc-img { transition: none; } }
