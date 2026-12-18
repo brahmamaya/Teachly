@@ -1,7 +1,8 @@
-"""Turn the <text> of the physics cover SVGs into <path> outlines, so they look the same on every device
+"""Turn the <text> of the physics cover SVGs into letter shapes, so they look the same on every device
 (Inter and Liberation Serif are not on phones or boards, and an SVG shown as a picture cannot load fonts).
 
-python3 text2path.py <in-dir> <out-dir>
+Like the other covers, each letter is drawn once (GLYPHS: its outline, 100 units to the em) and placed with
+<use>, so a letter that repeats costs a few bytes.
 """
 import re
 import sys
@@ -17,6 +18,7 @@ FILES = {
     ('Liberation Serif', '400', 'normal'): '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',
 }
 _cache = {}
+GLYPHS = {}  # '@<font>:<glyph>' -> outline (100 units to the em, y down)
 
 
 def font(key):
@@ -26,8 +28,8 @@ def font(key):
     return _cache[key]
 
 
-def fmt(v):
-    s = f'{v:.2f}'.rstrip('0').rstrip('.')
+def fmt(v, n=2):
+    s = f'{v:.{n}f}'.rstrip('0').rstrip('.')
     return '0' if s in ('-0', '') else s
 
 
@@ -74,26 +76,15 @@ def convert(el):
             x += hmtx[name][0] / upm * sz + ls
     width = x - ls if glyphs else 0.0  # no spacing after the last letter (as the reference renders)
     shift = {'start': 0.0, 'middle': -width / 2, 'end': -width}[anchor]
-    d = []
+    uses = []
     for name, gx, gy, sz in glyphs:
-        k = sz / upm
-        pen = SVGPathPen(gs, fmt)
-        gs[name].draw(TransformPen(pen, (k, 0, 0, -k, x0 + shift + gx, y0 + gy)))
-        d.append(pen.getCommands())
+        ref = f'@{key[0]}{key[1]}{key[2]}:{name}'.replace(' ', '')
+        if ref not in GLYPHS:
+            pen = SVGPathPen(gs, lambda v: fmt(v, 1))
+            gs[name].draw(TransformPen(pen, (100 / upm, 0, 0, -100 / upm, 0, 0)))
+            GLYPHS[ref] = pen.getCommands()
+        if GLYPHS[ref]:
+            k = fmt(sz / 100, 4)
+            uses.append(f'<use xlink:href="#{ref}" transform="matrix({k} 0 0 {k} {fmt(x0 + shift + gx)} {fmt(y0 + gy)})"/>')
     paint = ''.join(f' {a}="{attr(head, a)}"' for a in ('fill', 'fill-opacity') if attr(head, a) is not None)
-    return f'<path d="{"".join(d)}"{paint}/>'
-
-
-def main(src, dst):
-    Path(dst).mkdir(parents=True, exist_ok=True)
-    for f in sorted(Path(src).glob('*.svg')):
-        s = f.read_text()
-        n = len(re.findall(r'<text[\s>]', s))
-        s = re.sub(r'<text[\s>].*?</text>', lambda m: convert(m.group(0)), s, flags=re.S)
-        assert '<text' not in s and '<tspan' not in s
-        (Path(dst) / f.name).write_text(s)
-        print(f.name, n)
-
-
-if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    return f'<g{paint}>{"".join(uses)}</g>'

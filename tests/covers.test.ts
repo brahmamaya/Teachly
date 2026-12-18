@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { gunzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { COVER_GROUPS, coverById, coverHTML, groupOfCover } from '../src/ui/covers';
+import { COVER_GROUPS, coverById, coverHTML, coverSVG, groupOfCover } from '../src/ui/covers';
 
 const all = COVER_GROUPS.flatMap((g) => g.covers);
 
@@ -9,14 +10,21 @@ describe('notebook covers', () => {
     expect(COVER_GROUPS.map((g) => g.name)).toEqual(['Physics', 'Chemistry', 'Maths', 'History', 'Geography', 'Social science', 'Drawing', 'Zoology', 'Botany', 'English', 'Computer', 'Economics']);
     expect(COVER_GROUPS.every((g) => g.covers.length === 30)).toBe(true);
     expect(new Set(all.map((c) => c.id)).size).toBe(360);
-    expect(all.every((c) => c.url.endsWith(`${c.id}.svg`))).toBe(true);
   });
 
-  it('pictures are self-contained: no text needing fonts, nothing from other sites', () => {
+  it('packs every picture, self-contained: no text needing fonts, nothing from other sites', () => {
+    const [g, ...rows] = strFromU8(gunzipSync(readFileSync('src/ui/coverpack.bin'))).split('\n');
+    const glyphs = g.split('\t');
+    const drawings = new Map(rows.map((r) => [r.slice(0, r.indexOf('\t')), r.slice(r.indexOf('\t') + 1)]));
+    expect([...drawings.keys()].sort()).toEqual(all.map((c) => c.id).sort());
     for (const c of all) {
-      const svg = readFileSync(`src/ui/coverart/${c.id}.svg`, 'utf8');
+      const svg = coverSVG(drawings.get(c.id)!, glyphs);
       expect(svg).toMatch(/viewBox="0 0 1600 1200"/);
-      expect(svg).not.toMatch(/<text|<image|<script|<foreignObject|@import|url\(\s*['"]?http|href="http/);
+      expect(svg).not.toMatch(/<text|<image|<script|<foreignObject|@import|url\(\s*['"]?http|href="http|undefined|[{}]/);
+      // every letter placed has its shape
+      const placed = new Set(svg.match(/#g\d+(?=")/g));
+      const defined = new Set([...svg.matchAll(/<path id="(g\d+)"/g)].map((m) => `#${m[1]}`));
+      expect([...placed].every((r) => defined.has(r))).toBe(true);
     }
   });
 

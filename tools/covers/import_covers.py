@@ -2,21 +2,28 @@
 
     python3 tools/covers/import_covers.py <folder that holds physica-covers, physica-covers-chemistry, ...>
 
-For each of the 12 subject folders it reads covers.json, copies svg/<name>.svg to src/ui/coverart/<id>.svg and
-writes src/ui/coverlist.ts (names and colours, in picker order). The physics pictures still have live <text>
+For each of the 12 subject folders it reads covers.json and the svg/ pictures, and writes
+src/ui/coverlist.ts (names and colours, in picker order) and src/ui/coverpack.bin (all 360 pictures, gzip of
+one line of letter shapes joined by tabs, then one line per cover: <id><tab><drawing>):
+- every letter shape is kept once for all covers ("g"), and the covers point to it (#g<n>);
+- a run of letters on one line, `<use>` after `<use>`, is written as {size y|n x,n x,...};
+- the hidden metadata and titles are left out (they are not drawn).
+covers.ts turns a cover back into the same SVG (coverSVG). The physics pictures still have live <text>
 (Inter / Liberation Serif, which phones and boards do not have, and a picture cannot load fonts), so their text
-is turned into outlines first (text2path.py, needs fonttools and those fonts).
+is turned into letter shapes first (text2path.py, needs fonttools and those fonts).
 """
+import gzip
 import json
+from itertools import groupby
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from text2path import convert  # noqa: E402
+from text2path import GLYPHS, convert  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'src/ui/coverart'
+PACK = ROOT / 'src/ui/coverpack.bin'
 LIST = ROOT / 'src/ui/coverlist.ts'
 
 # tab id, tab name, folder (in picker order)
@@ -43,12 +50,41 @@ def mix(a, b, t):
     return '#' + ''.join(f'{round(x + (y - x) * t):02x}' for x, y in zip(pa, pb))
 
 
+GLYPH = {}  # outline -> its number in the pack
+USE = re.compile(r'<use xlink:href="#g(\d+)" transform="matrix\(([-\d.]+) 0 0 \2 ([-\d.]+) ([-\d.]+)\)"/>')
+
+
+def pack(svg):
+    """The cover's drawing, with shared letter shapes and short letter runs (see the top of this file)."""
+    svg = re.sub(r'<metadata>.*?</metadata>|<title>.*?</title>', '', svg, flags=re.S)
+    local = {}
+    def keep(m):
+        local[m.group(1)] = GLYPH.setdefault(m.group(2), len(GLYPH))
+        return ''
+    svg = re.sub(r'<path id="([^"]+)" d="([^"]*)"/>', keep, svg)
+    for ref, d in GLYPHS.items():
+        local[ref] = GLYPH.setdefault(d, len(GLYPH))
+    svg = re.sub(r'xlink:href="#([^"]+)"', lambda m: f'xlink:href="#g{local[m.group(1)]}"' if m.group(1) in local else m.group(0), svg)
+    svg = re.sub(r'transform="translate\(([-\d.]+) ([-\d.]+)\)scale\(([-\d.]+)\)"', r'transform="matrix(\3 0 0 \3 \1 \2)"', svg)
+    body = re.match(r'\s*<svg [^>]*>(.*)</svg>\s*$', svg, re.S).group(1).replace('<defs></defs>', '').replace('<defs/>', '')
+    body = re.sub(r'>\s+<', '><', body).strip()
+    assert not re.search(r'[{}\t\n]', body) and not re.search(r'id="g\d', body)
+    def run(m):
+        out, uses = [], USE.findall(m.group(0))
+        for _, same in groupby(uses, key=lambda u: (u[1], u[3])):
+            same = list(same)
+            if len(same) == 1:
+                n, k, x, y = same[0]
+                out.append(f'<use xlink:href="#g{n}" transform="matrix({k} 0 0 {k} {x} {y})"/>')
+            else:
+                out.append('{%s %s|%s}' % (same[0][1], same[0][3], ','.join(f'{n} {x}' for n, _, x, _ in same)))
+        return ''.join(out)
+    return re.sub(rf'(?:{USE.pattern})+', run, body)
+
+
 def main(src):
     src = Path(src)
-    OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob('*.svg'):
-        old.unlink()
-    groups = []
+    groups, covers = [], {}
     for gid, gname, folder in SUBJECTS:
         man = json.loads((src / folder / 'covers.json').read_text())
         assert man['size'] == [1600, 1200] and man['title_zone'] == {'x0': 128, 'y0': 560, 'x1': 740, 'y1': 1110}, folder
@@ -57,7 +93,8 @@ def main(src):
             svg = (src / folder / c['files']['svg']).read_text()
             svg = re.sub(r'<text[\s>].*?</text>', lambda m: convert(m.group(0)), svg, flags=re.S)
             assert '<text' not in svg and '<image' not in svg and '<script' not in svg and 'href="http' not in svg, c['id']
-            (OUT / f"{c['id']}.svg").write_text(svg)
+            covers[c['id']] = pack(svg)
+            GLYPHS.clear()
             g0, g1 = c['gradient']
             # base: the colour the picture's gradient has near its lower right (under a tall cover's fade)
             rows.append([c['id'], c['name'], g0, mix(g0, g1, 0.8), c['spine']])
@@ -71,12 +108,14 @@ def main(src):
     )
     LIST.write_text(
         '// Made by tools/covers/import_covers.py: do not edit by hand.\n'
-        '// Per subject: [id, name, first colour, base colour, spine colour]; the picture is coverart/<id>.svg.\n'
+        '// Per subject: [id, name, first colour, base colour, spine colour]; the picture is in coverpack.bin.\n'
         'export const COVER_SUBJECTS: { id: string; name: string; covers: [string, string, string, string, string][] }[] = [\n'
         + body
         + ',\n];\n'
     )
-    print('covers:', sum(len(r) for _, _, r in groups))
+    text = '\n'.join(['\t'.join(GLYPH)] + [f'{i}\t{b}' for i, b in covers.items()])
+    PACK.write_bytes(gzip.compress(text.encode(), 9, mtime=0))
+    print('covers:', len(covers), 'letter shapes:', len(GLYPH), 'bytes:', len(text.encode()), 'packed:', PACK.stat().st_size)
 
 
 if __name__ == '__main__':

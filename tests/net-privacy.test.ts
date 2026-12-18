@@ -5,9 +5,7 @@ import { describe, expect, it } from 'vitest';
 // Privacy guard: the app must not name any other website that it could load something from (fonts, scripts, pictures,
 // analytics). When a visitor's device asks another site for a file, that site learns the device's address.
 // Only these names may appear: XML namespace names (not addresses to visit) and Teachly's own website for links.
-const ALLOWED = [/^https?:\/\/(www\.)?w3\.org\//, /^https?:\/\/schemas\.(openxmlformats|microsoft)\.org\//, /^https?:\/\/purl\.org\//, /^https:\/\/physica\.in\//, /^https:\/\/physica\.in$/,
-  // the content-credentials (C2PA) namespace name inside the cover pictures: a name, never visited
-  /^http:\/\/c2pa\.org\/manifest$/];
+const ALLOWED = [/^https?:\/\/(www\.)?w3\.org\//, /^https?:\/\/schemas\.(openxmlformats|microsoft)\.org\//, /^https?:\/\/purl\.org\//, /^https:\/\/physica\.in\//, /^https:\/\/physica\.in$/];
 
 function files(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(dir)) {
