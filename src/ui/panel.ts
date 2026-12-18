@@ -235,6 +235,7 @@ export function liquidWindows(): void {
   if (document.documentElement.classList.contains('lite')) return;
   const place = (el: HTMLElement) => {
     const cs = getComputedStyle(el);
+    if (cs.animationName === 'lq-phone-in') return; // phones: a big window only fades (styles.css), no origin to measure
     if (cs.translate.split(' ').some((v) => v !== 'none' && parseFloat(v) !== 0) || !el.offsetWidth) return el.removeAttribute('data-lq');
     el.style.setProperty('animation', 'none', 'important'); // measure the window at rest (still before its first paint), then start again
     const r = el.getBoundingClientRect();
