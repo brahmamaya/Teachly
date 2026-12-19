@@ -22,6 +22,8 @@ export interface Settings {
   palmErase: boolean;
   /** Hold the pen still at the end of a line to turn it into a neat shape (off: ink stays exactly as written). */
   holdShapes: boolean;
+  /** Set once the hold-for-a-shape switch was turned on for everyone (2026-12-19). */
+  holdShapesOn?: boolean;
   /** The pen's last three colours, newest first (shown beside the pen button while the pen is chosen). */
   /** The pen's three colour buttons on the toolbar, chosen by the teacher (not the last used ones). */
   penSlots?: string[];
@@ -149,7 +151,7 @@ function loadSettings(): Settings {
   const defaults: Settings = {
     penOnly: false,
     palmErase: true,
-    holdShapes: false,
+    holdShapes: true,
     scribbleErase: true,
     uiSize: 'normal',
     multiWrite: false,
@@ -167,6 +169,11 @@ function loadSettings(): Settings {
     if (raw) {
       const saved = JSON.parse(raw);
       // Once: a toolbar nobody changed becomes the simple one.
+      // Once (2026-12-19): hold-for-a-shape is on for everyone; it can be turned off again in Settings.
+      if (!saved.holdShapesOn) {
+        saved.holdShapesOn = true;
+        saved.holdShapes = true;
+      }
       if (!saved.tbSimpleDone) {
         saved.tbSimpleDone = true;
         if (!saved.tbHidden?.length) saved.tbHidden = [...SIMPLE_HIDDEN];

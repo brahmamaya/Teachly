@@ -43,6 +43,28 @@ describe('shape recognition', () => {
     expect(r.closed).toBe(true);
     expect(r.pts.length).toBe(3);
   });
+  // a rough hand-drawn box (wobbly sides, corners slightly off) as x, y, p triples
+  const box = (w: number, h: number) => {
+    const pts: number[] = [];
+    const c = [[0, 2], [w + 3, 0], [w, h - 2], [2, h], [0, 4]];
+    for (let k = 0; k < 4; k++) {
+      const [ax, ay] = c[k], [bx, by] = c[k + 1];
+      for (let i = 0; i < 25; i++) pts.push(ax + ((bx - ax) * i) / 25 + Math.sin(i) * 1.2, ay + ((by - ay) * i) / 25 + Math.cos(i) * 1.2, 0.5);
+    }
+    return pts;
+  };
+  it('turns a nearly square box into a perfect square', () => {
+    const r = recognize(box(200, 186))!;
+    expect(r.pts.length).toBe(4);
+    const [[ax, ay], [bx], , [, dy]] = r.pts;
+    expect(Math.abs(bx - ax - (dy - ay))).toBeLessThan(0.01);
+  });
+  it('keeps a clearly long box a rectangle', () => {
+    const r = recognize(box(300, 150))!;
+    expect(r.pts.length).toBe(4);
+    const [[ax, ay], [bx], , [, dy]] = r.pts;
+    expect(bx - ax).toBeGreaterThan((dy - ay) * 1.5);
+  });
   it('builds every shape kind', () => {
     for (const kind of ['line', 'rect', 'circle', 'star', 'cube', 'cylinder', 'cone', 'sphere'] as const) {
       expect(buildShape(kind, 0, 0, 200, 150, { color: '#000', size: 3, fill: null }).length).toBeGreaterThan(0);

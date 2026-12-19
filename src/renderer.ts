@@ -29,6 +29,19 @@ export function freehandOptions(el: Pick<PathEl, 'style' | 'size' | 'sim'>, last
         start: { taper: el.size * 6, cap: true },
         end: { taper: el.size * 8, cap: true },
       };
+    case 'inkbrush':
+      // Chinese ink brush: a pointed tip that swells a lot when pressed or slow and goes hair-thin when quick, a sharp
+      // point where it touches down and a long fine tail where it lifts.
+      return {
+        size: el.size * 3.4,
+        thinning: 0.86,
+        smoothing: 0.62,
+        streamline: 0.32,
+        simulatePressure: !!el.sim,
+        last,
+        start: { taper: el.size * 1.2, cap: true },
+        end: { taper: el.size * 14, cap: true },
+      };
     default:
       // Stylus: follows pressure closely. Finger / mouse / board touch: steadier,
       // nearly even width and more streamlining to hide touchscreen jitter.
