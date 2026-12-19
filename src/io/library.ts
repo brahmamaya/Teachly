@@ -170,7 +170,7 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
   const changed = stored.pages.map((p, i) => [keysNow[i], p, doc.pages[i]] as const).filter(([k, , original]) => known?.get(original) !== k);
   const { pages: _pages, ...rest } = stored;
   const head: StoredHead = { ...rest, pages: [], pageKeys: keysNow };
-  const saved = await atomic<boolean>((os, done) => {
+  const write = (pagesNow: (readonly [string, Page, Page])[]) => atomic<boolean>((os, done, guard) => {
     // Only the small revision note is read to detect a newer stored version: reading the whole old
     // notebook back (a structured clone of every page) cost a long stall at every save of a big notebook.
     const gv = os.get(`rv:${id}`);
@@ -178,9 +178,9 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
       // A newer revision is already stored (another window, a slow older save): keep it.
       if (curRev !== undefined && curRev > (stored.rev ?? 0)) return done(false);
       const gi = os.get(INDEX);
-      gi.onsuccess = () => {
+      gi.onsuccess = guard(() => {
         const gr = os.get(SRCREFS);
-        gr.onsuccess = () => {
+        gr.onsuccess = guard(() => {
           const list = (gi.result as NotebookMeta[] | undefined) ?? [];
           const prev = list.find((m) => m.id === id);
           const meta: NotebookMeta = { id, title: doc.title, updated: Date.now(), pages: doc.pages.length, thumb: thumb || prev?.thumb || '', folder: folder ?? prev?.folder ?? '', portrait: isPortrait(doc) };
@@ -191,29 +191,44 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
           for (const k of Object.keys(refs)) refs[k] = refs[k].filter((x) => x !== id);
           for (const k of uses) (refs[k] ??= []).push(id);
           for (const k of Object.keys(refs)) if (!refs[k].length) delete refs[k];
-          for (const [k, page] of changed) os.put(page, k);
+          for (const [k, page] of pagesNow) os.put(page, k);
           // pages taken out of the notebook since the last save are removed
           const gh = os.get(`nb:${id}`);
-          gh.onsuccess = () => {
+          gh.onsuccess = guard(() => {
             const before = (gh.result as StoredHead | undefined)?.pageKeys ?? [];
             const now = new Set(keysNow);
             for (const k of before) if (!now.has(k)) os.delete(k);
             os.put(head, `nb:${id}`);
-          };
+          });
           os.put(stored.rev ?? 0, `rv:${id}`);
           os.put([meta, ...list.filter((m) => m.id !== id)], INDEX);
           os.put(refs, SRCREFS);
           done(true);
-        };
-      };
+        });
+      });
     };
-    gv.onsuccess = () => {
+    gv.onsuccess = guard(() => {
       if (typeof gv.result === 'number') return proceed(gv.result);
       // A notebook saved before revision notes existed: read it once.
       const gd = os.get(`nb:${id}`);
-      gd.onsuccess = () => proceed((gd.result as Doc | undefined)?.rev === undefined ? (gd.result ? 0 : undefined) : (gd.result as Doc).rev);
-    };
+      gd.onsuccess = guard(() => proceed((gd.result as Doc | undefined)?.rev === undefined ? (gd.result ? 0 : undefined) : (gd.result as Doc).rev));
+    });
   });
+  let saved: boolean;
+  try {
+    saved = await write(changed);
+  } catch (e) {
+    // Too much at once for this device (many new pages, e.g. a whole PDF): the pages go in small parts, each its
+    // own write, then the notebook itself. A page written early is harmless: the notebook lists it only once saved.
+    if (changed.length < 2) throw e;
+    for (let i = 0; i < changed.length; i += 4) {
+      const part = changed.slice(i, i + 4);
+      await atomic<void>((os) => {
+        for (const [k, page] of part) os.put(page, k);
+      });
+    }
+    saved = await write([]);
+  }
   if (saved) {
     // these pages are on the device as they are now: the next save skips them while they stay unchanged
     const map = onDevice.get(id) ?? new WeakMap<Page, string>();

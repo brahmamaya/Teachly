@@ -55,16 +55,48 @@ export async function allKeys(): Promise<string[]> {
  * none do. Settles on commit, and rejects on any error or abort (a full
  * disk aborts the transaction; the old data stays as it was).
  */
-export async function atomic<T>(work: (os: IDBObjectStore, done: (v: T) => void) => void): Promise<T> {
-  const d = await db();
+export async function atomic<T>(work: (os: IDBObjectStore, done: (v: T) => void, guard: (fn: () => void) => () => void) => void): Promise<T> {
+  let d: IDBDatabase;
+  try {
+    d = await db();
+    d.transaction(STORE, 'readonly'); // a connection the browser closed throws here: open a fresh one
+  } catch {
+    dropConnection();
+    d = await db();
+  }
   return new Promise<T>((resolve, reject) => {
-    const tx = d.transaction(STORE, 'readwrite');
     let value: T;
-    work(tx.objectStore(STORE), (v) => (value = v));
+    /** The first error thrown by the work itself (inside a request's handler it would only cancel the write). */
+    let thrown: unknown = null;
+    const tx = d.transaction(STORE, 'readwrite');
+    const fail = (e: unknown) => {
+      dropConnection();
+      reject(thrown ?? e);
+    };
+    const guard = (fn: () => void) => () => {
+      try {
+        fn();
+      } catch (e) {
+        thrown ??= e;
+        try {
+          tx.abort();
+        } catch {
+          /* already finished */
+        }
+      }
+    };
     tx.oncomplete = () => resolve(value);
-    tx.onerror = () => reject(tx.error ?? new Error('Storage error'));
-    tx.onabort = () => reject(tx.error ?? new DOMException('Storage write was cancelled', 'AbortError'));
+    tx.onerror = () => fail(tx.error ?? new Error('Storage error'));
+    tx.onabort = () => fail(tx.error ?? new DOMException('Storage write was cancelled', 'AbortError'));
+    guard(() => work(tx.objectStore(STORE), (v) => (value = v), guard))();
   });
+}
+
+/** Forget the open connection after a failed write: the next use opens the database again. */
+function dropConnection(): void {
+  const old = dbp;
+  dbp = null;
+  old?.then((x) => x.close()).catch(() => undefined);
 }
 
 export async function put(entries: [string, unknown][], remove: string[] = []): Promise<void> {
