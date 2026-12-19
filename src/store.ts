@@ -47,6 +47,8 @@ export interface Settings {
   inkPredict?: boolean;
   /** Android app: Android draws the line being written ahead of the page (src/io/fastink.ts). On unless switched off. */
   fastInk?: boolean;
+  /** Board mode (lighter drawing for classroom boards, see liteDevice()) set by hand; missing = decided by the device. */
+  boardMode?: boolean;
   /** A quick scribble over writing erases it. */
   scribbleErase: boolean;
   uiSize: 'xsmall' | 'small' | 'normal' | 'large';
