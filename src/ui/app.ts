@@ -19,7 +19,7 @@ import {
   pickFiles,
   readAsDataURL,
 } from '../io/files';
-import { isDarkColor, measureText } from '../renderer';
+import { drawPathEl, isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { NotebookTabs } from './tabs';
 import { wireScrubber } from './scrubber';
@@ -87,6 +87,7 @@ const PEN_TYPES: [ToolState['penStyle'], string][] = [
   ['marker', 'Marker'],
   ['watercolor', 'Watercolour'],
   ['brush', 'Brush'],
+  ['inkbrush', 'Chinese brush'],
   ['calligraphy', 'Calligraphy'],
   ['highlighter', 'Highlighter'],
 ];
@@ -1799,31 +1800,77 @@ export class App {
   }
 
   /** Marks the quick size that matches the size now in use (none when the slider sits between them). */
-  /** The sample line's look for the pen as it is now (colour, size, kind). */
-  private previewLook(): Record<string, string> {
-    const t = store.tool, hl = t.penStyle === 'highlighter';
-    return {
-      stroke: hl ? t.hlColor : t.color,
-      'stroke-width': String(Math.max(1, Math.min(24, (hl ? t.hlSize : t.size) * 0.8))),
-      'stroke-opacity': String(hl ? 0.45 : t.penStyle === 'marker' ? 0.8 : 1),
-      'stroke-linecap': hl ? 'butt' : 'round',
-      'stroke-dasharray': t.penStyle === 'pencil' ? '0.6 1.4' : 'none',
-    };
-  }
+  /** Points of the sample line (220 x 40 box) with the pressure of a real stroke: light, pressed, light. */
+  private static readonly PREVIEW_PTS = (() => {
+    const out: number[] = [];
+    const bez = (p0: number[], p1: number[], p2: number[], p3: number[], t: number) =>
+      [0, 1].map((k) => (1 - t) ** 3 * p0[k] + 3 * (1 - t) ** 2 * t * p1[k] + 3 * (1 - t) * t * t * p2[k] + t ** 3 * p3[k]);
+    const segs = [[[16, 28], [44, 6], [70, 6], [96, 20]], [[96, 20], [122, 34], [150, 36], [204, 12]]];
+    segs.forEach((sg, si) => {
+      for (let i = si ? 1 : 0; i <= 24; i++) {
+        const t = i / 24, u = (si + t) / 2;
+        const [x, y] = bez(sg[0], sg[1], sg[2], sg[3], t);
+        out.push(x, y, 0.3 + 0.6 * Math.sin(Math.PI * Math.min(1, u * 1.15)));
+      }
+    });
+    return out;
+  })();
 
   /** A sample line in the pen's colour, size and kind, on the page's own colour: how the pen will write. */
   private penPreview(): string {
-    const look = Object.entries(this.previewLook()).map(([k, v]) => `${k}="${v}"`).join(' ');
-    return `<svg class="pt-prev" viewBox="0 0 220 40" aria-hidden="true"><rect width="220" height="40" rx="10" fill="${store.page.bg}"/><path d="M14 28 C44 6 70 6 96 20 S150 36 206 12" fill="none" ${look}/></svg>`;
+    const t = store.tool;
+    const name = PEN_TYPES.find(([k]) => k === t.penStyle)?.[1] ?? '';
+    requestAnimationFrame(() => this.updatePenPreview(this.previewWrite));
+    this.previewWrite = false;
+    return `<div class="pt-prevbox"><canvas class="pt-prev" aria-hidden="true"></canvas><span class="pt-pname">${esc(name)}</span></div>`;
   }
 
-  /** Show the pen as it is now in the sample line (live while the size slider moves or a colour is picked). */
-  private updatePenPreview(): void {
-    const svg = this.popover?.querySelector('.pt-prev');
-    if (!svg) return;
-    svg.querySelector('rect')!.setAttribute('fill', store.page.bg);
-    const path = svg.querySelector('path')!;
-    for (const [k, v] of Object.entries(this.previewLook())) path.setAttribute(k, v);
+  /** True when the next sample line should write itself in (a new pen was picked). */
+  private previewWrite = false;
+  private previewAnim = 0;
+
+  /**
+   * Draw the sample line with the real pen (colour, size, kind; live while the slider moves or a colour is picked).
+   * `write`: the line writes itself in over ~0.25 s, so picking a pen feels like trying it. Only on a pick, never
+   * while writing; plain on classroom boards and with calm motion.
+   */
+  private updatePenPreview(write = false): void {
+    const cv = this.popover?.querySelector<HTMLCanvasElement>('canvas.pt-prev');
+    if (!cv || !cv.clientWidth) return;
+    const t = store.tool, hl = t.penStyle === 'highlighter';
+    const name = cv.parentElement?.querySelector('.pt-pname');
+    if (name) name.textContent = PEN_TYPES.find(([k]) => k === t.penStyle)?.[1] ?? '';
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (cv.width !== w || cv.height !== h) [cv.width, cv.height] = [w, h];
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    // how much wider than its size each pen draws, so even the broad brushes fit the 40 px box
+    const grow: Record<string, number> = { brush: 2.6, inkbrush: 3.4, watercolor: 2.8, marker: 1.9, fountain: 1.3, calligraphy: 1.8, crayon: 1.6 };
+    const size = Math.max(1, Math.min((hl ? t.hlSize : t.size) * 0.8, 26 / (grow[t.penStyle] ?? 1)));
+    const color = hl ? t.hlColor : t.color;
+    cv.dataset.stroke = color;
+    cv.dataset.width = String(size);
+    const all = App.PREVIEW_PTS;
+    const draw = (upto: number) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = store.page.bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.setTransform(w / 220, 0, 0, h / 40, 0, 0);
+      const n = Math.max(2, Math.round(upto * (all.length / 3)));
+      drawPathEl(ctx, { id: '', type: 'path', pts: all.slice(0, n * 3), style: t.penStyle, color, size, opacity: 1 });
+    };
+    cancelAnimationFrame(this.previewAnim);
+    const still = !write || calmMotion() || document.documentElement.classList.contains('lite');
+    if (still) return draw(1);
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / 260);
+      draw(1 - (1 - k) ** 2);
+      if (k < 1) this.previewAnim = requestAnimationFrame(step);
+    };
+    step();
   }
 
   private markSizes(v: number): void {
@@ -2143,6 +2190,7 @@ export class App {
       if (this.penHoldKey === d.style && performance.now() - this.penHoldAt < 700) return; // the click that ends a press-and-hold
       if (d.style === t.penStyle) return;
       const prev = t.penStyle;
+      this.previewWrite = true;
       store.setTool({ penStyle: d.style as ToolState['penStyle'] });
       if (this.pickPenInPlace(prev, d.style)) return;
       this.penLift = d.style;

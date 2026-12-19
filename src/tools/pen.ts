@@ -53,7 +53,7 @@ function lineEnd(P: number[], i: number, n: number): [number, number] {
 }
 
 // Hold still this long at the end of a drawing to snap it into a shape.
-const HOLD_MS = 800;
+const HOLD_MS = 550;
 
 export class PenTool implements Tool {
   cursor = 'crosshair';

@@ -13229,3 +13229,10 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
   to { opacity: 1; scale: 1; }
 }
 @media (prefers-reduced-motion: reduce) { html:not(.lite) [data-lq]:is(.library, .legal, .guide) { animation: none !important; } }
+
+/* ---------- Pen tray sample line (owner, 2026-12-19: "pen selection me feel nahi aya"): drawn by the real pen, so a
+   fountain pen, a brush or a Chinese brush each show their own stroke; the pen's name sits in its corner. ---------- */
+.pop-tray .pt-prevbox { position: relative; margin-bottom: 8px; }
+.pop-tray .pt-prevbox .pt-prev { margin-bottom: 0; }
+.pop-tray .pt-prevbox { display: flex; flex-direction: column; gap: 4px; }
+.pop-tray .pt-pname { order: -1; padding: 0 4px; font-size: 12px; font-weight: 600; line-height: 1.1; letter-spacing: 0.01em; color: var(--gn-sub, rgba(127, 127, 127, 0.95)); pointer-events: none; }
