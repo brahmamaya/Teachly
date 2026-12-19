@@ -512,7 +512,12 @@ export class Library {
         </div>`;
         })
         .join('') +
-      (items.length ? '' : `<p class="lib-empty">${q ? 'No notebook with that name.' : this.view === 'fav' ? 'Tap the star on a notebook to keep it here.' : this.view === 'trash' ? '' : folder ? 'Move a notebook here with its ▾ button.' : 'No notebooks yet. Tap New to start one.'}</p>`);    this.placeCardMenu();
+      (items.length ? '' : `<p class="lib-empty">${q ? 'No notebook with that name.' : this.view === 'fav' ? 'Tap the star on a notebook to keep it here.' : this.view === 'trash' ? '' : folder ? 'Move a notebook here with its ▾ button.' : 'No notebooks yet. Tap New to start one.'}</p>`) +
+      // Almost nothing here (a new device, or notebooks lost with the device's storage): bring them back from a backup
+      // file in one tap (the Android app keeps one by itself in Downloads / Physica Notes).
+      (this.view === 'all' && !q && items.length <= 1
+        ? `<div class="nb-restore"><p>Notebooks missing? A backup file brings them all back.<small>Android: Downloads ▸ Physica Notes ▸ Physica Notes backup</small></p><button data-lib="restore-backup">${icon('download', 20)}<span>Restore a backup</span></button></div>`
+        : '');    this.placeCardMenu();
   }
 
   /** A notebook's ▾ menu opens under its button and stays inside the list: it grows out to whichever side has room. */
