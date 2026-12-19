@@ -69,16 +69,39 @@ const FINGER_TOOLS = new Set<ToolId>(['select', 'text', 'fill', 'tape']);
 /**
  * Android classroom boards (and devices with few cores / little memory)
  * run in "lite" mode: fewer pixels per layer, no blur effects.
+ * Settings ▸ Board mode sets it by hand (on or off, from the next opening); missing = decided by the device.
  */
 export function liteDevice(): boolean {
+  const set = store.settings.boardMode;
+  if (typeof set === 'boolean') return set;
   const nav = navigator as Navigator & { deviceMemory?: number };
+  const mq = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches;
+  return liteFrom({
+    ua: navigator.userAgent,
+    cores: navigator.hardwareConcurrency,
+    memory: nav.deviceMemory,
+    touch: navigator.maxTouchPoints || 0,
+    fine: mq('(any-pointer: fine)'),
+    hover: mq('(any-hover: hover)'),
+    minScreen: Math.min(screen.width, screen.height),
+    robot: navigator.webdriver === true,
+  });
+}
+
+/** The rule behind liteDevice(), from the facts a browser gives. */
+export function liteFrom(d: { ua: string; cores?: number; memory?: number; touch: number; fine: boolean; hover: boolean; minScreen: number; robot?: boolean }): boolean {
   // iPad / iPhone are fast, but Safari reports a small, rounded core count: never take them for a classroom board.
-  const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const apple = /iPad|iPhone/.test(d.ua) || (/Macintosh/.test(d.ua) && d.touch > 1);
   if (apple) return false;
-  const modest = (navigator.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 3;
-  const android = /Android/i.test(navigator.userAgent);
-  const bigScreen = Math.min(screen.width, screen.height) >= 700;
-  return modest || (android && bigScreen);
+  const modest = (d.cores || 8) <= 4 || (d.memory ?? 8) <= 3;
+  const android = /Android/i.test(d.ua);
+  const bigScreen = d.minScreen >= 700;
+  // Chrome on a big Android panel opens sites as on a computer ("desktop site") and then leaves "Android" out of
+  // its name: a big screen that only knows touch (no mouse, trackpad or pen that can hover) is a classroom board too.
+  // (Not in the browser checks under e2e/: their pretend touch screen would look the same, and they pick board mode
+  // themselves with a small core count.)
+  const touchOnly = d.touch > 0 && !d.fine && !d.hover && !d.robot;
+  return modest || (bigScreen && (android || touchOnly));
 }
 
 /** When a finger or pen last touched or moved on the board (background work waits until the teacher pauses). */

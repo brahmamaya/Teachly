@@ -1,6 +1,6 @@
 import { askPdfPlace } from './pdfrange';
 import { colorWheelSvg, EXTRA_COLORS, PEN_DEFS, penSvg } from './pentray';
-import { Board, inputIdleFor, type Tool } from '../board';
+import { Board, inputIdleFor, liteDevice, type Tool } from '../board';
 import { bbox, regroup, resizeEl, similarity, transformEl, translateEl, uid, unionRects } from '../geometry';
 import {
   copySelection,
@@ -1630,6 +1630,7 @@ export class App {
             ${sw('nbTabs', 'Notebook tabs', 'Open notebooks as tabs at the top', s.nbTabs !== false)}
             ${sw('motion', 'Animations', 'Turn off for a projector', s.motion !== false)}
             ${sw('bigControls', 'Large buttons', 'For classroom boards and fingers', !!s.bigControls)}
+            ${sw('boardMode', 'Board mode', 'Lighter, faster writing for classroom boards (from the next opening)', liteDevice())}
           </div>
           <div class="gn-card">${row('speedcheck', 'timer', 'Check writing speed')}</div>`;
         } else
