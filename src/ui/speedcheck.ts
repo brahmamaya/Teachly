@@ -70,7 +70,7 @@ export function speedCheck(host: HTMLElement, board: Board): void {
         ${row('Drawing size', `${board.ink.width} × ${board.ink.height} (${board.dpr.toFixed(2)}×)`)}
         ${'TeachlyAndroid' in window ? row('Fast ink', hasFastInk() ? (store.settings.fastInk === false ? 'off (Settings)' : 'on') : 'needs the newest app') : ''}
         ${row('Browser', chrome ? `Chrome ${chrome}` : safari ? `Safari ${safari}` : 'other')}
-        ${row('Device', `${navigator.hardwareConcurrency || '?'} cores${nav.deviceMemory ? ` · ${nav.deviceMemory} GB` : ''} · ${liteDevice() ? 'board mode' : 'normal mode'}${'TeachlyAndroid' in window ? ' · Android app' : ''}`)}
+        ${row('Device', `${navigator.hardwareConcurrency || '?'} cores${nav.deviceMemory ? ` · ${nav.deviceMemory} GB` : ''} · ${liteDevice() ? 'board mode' : 'normal mode'}${typeof store.settings.boardMode === 'boolean' ? ' (Settings)' : ''}${'TeachlyAndroid' in window ? ' · Android app' : ''}`)}
       </div>
       <span>Nothing is sent: show this card when asking for help.</span>
       <button type="button" class="btn" data-sp-close>Close</button>`);
