@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bbox, hitTest, insideLasso, pathFromPoints, similarity, transformEl } from '../src/geometry';
 import { buildShape, recognize } from '../src/shapes';
+import { backupAllowed } from '../src/io/backuprule';
 import { splitPath } from '../src/tools/eraser';
 import type { PathEl } from '../src/types';
 
@@ -192,5 +193,28 @@ describe('graph helpers', () => {
     expect(usedParams('abs(x) + cos(x)')).toEqual([]);
     expect(prettyExpr('x^2 - 3*x + sqrt(x)')).toBe('x² - 3·x + √(x)');
     expect(() => compile('a x')).toThrow();
+  });
+});
+
+describe('daily backup file', () => {
+  const day = 86_400_000;
+  it('is never rewritten with far fewer notebooks than the fullest backup', () => {
+    expect(backupAllowed({ day: 'x', max: 20 }, 1)).toBe(false);
+    expect(backupAllowed({ day: 'x', max: 20 }, 13)).toBe(false);
+    expect(backupAllowed({ day: 'x', max: 20 }, 19)).toBe(true);
+  });
+  it('takes a smaller library as wanted after two weeks', () => {
+    const now = Date.now();
+    expect(backupAllowed({ day: 'x', max: 20, shrunk: now - 3 * day }, 2, now)).toBe(false);
+    expect(backupAllowed({ day: 'x', max: 20, shrunk: now - 15 * day }, 2, now)).toBe(true);
+  });
+  it('reads the old record (no max) from its list of notebooks', () => {
+    expect(backupAllowed({ day: 'x', sig: 'a:1|b:2|c:3|d:4|e:5' }, 1)).toBe(false);
+    expect(backupAllowed({ day: 'x', sig: 'a:1|b:2|c:3|d:4|e:5' }, 5)).toBe(true);
+  });
+  it('waits three days on a device with no record (new, or its storage was wiped)', () => {
+    const now = Date.now();
+    expect(backupAllowed({ first: now - day }, 1, now)).toBe(false);
+    expect(backupAllowed({ first: now - 4 * day }, 1, now)).toBe(true);
   });
 });

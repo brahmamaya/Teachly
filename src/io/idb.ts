@@ -68,7 +68,7 @@ export async function atomic<T>(work: (os: IDBObjectStore, done: (v: T) => void,
     let value: T;
     /** The first error thrown by the work itself (inside a request's handler it would only cancel the write). */
     let thrown: unknown = null;
-    const tx = d.transaction(STORE, 'readwrite');
+    const tx = d.transaction(STORE, 'readwrite', { durability: 'strict' });
     const fail = (e: unknown) => {
       dropConnection();
       reject(thrown ?? e);

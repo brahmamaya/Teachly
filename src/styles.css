@@ -13236,3 +13236,11 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
 .pop-tray .pt-prevbox .pt-prev { margin-bottom: 0; }
 .pop-tray .pt-prevbox { display: flex; flex-direction: column; gap: 4px; }
 .pop-tray .pt-pname { order: -1; padding: 0 4px; font-size: 12px; font-weight: 600; line-height: 1.1; letter-spacing: 0.01em; color: var(--gn-sub, rgba(127, 127, 127, 0.95)); pointer-events: none; }
+
+/* ---------- An (almost) empty notebooks list offers to bring notebooks back from a backup file (2026-12-19) ---------- */
+#app .library .nb-restore { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 8px; padding: 14px 16px; border-radius: 16px; background: var(--v2-pill, rgba(127, 127, 127, 0.12)); color: var(--v2-text, inherit); animation: fade-in 0.2s ease both; }
+#app .library .nb-restore p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
+#app .library .nb-restore small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--v2-sub, #888); }
+#app .library .nb-restore button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: #0d9488; color: #fff; font: inherit; font-size: 15px; font-weight: 600; transition: transform 0.14s ease; }
+#app .library .nb-restore button:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) { #app .library .nb-restore { animation: none; } }
