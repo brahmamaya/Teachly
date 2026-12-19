@@ -137,6 +137,11 @@ export class Board {
   /** Finished lines just went onto the ink layer: clear the wet layer in the next frame (not the same one). */
   private wetLater = false;
   /**
+   * A see-through line (highlighter, brush, …) just finished: its wet copy goes in the same frame as it appears on the
+   * ink layer (one frame with both showed it twice as dark).
+   */
+  wetWithInk = false;
+  /**
    * A small canvas that follows the pen tip and holds only the last bit of the line being written. Each full-screen
    * canvas that changes in a frame must be copied whole to the screen; with the tip on its own small canvas, writing
    * changes just one big canvas (wet ink) per frame instead of two, which halves the cost of a frame on boards.
@@ -886,10 +891,13 @@ export class Board {
     return ctx;
   }
 
-  /** Clear the wet ink and let the tool redraw what is still being written. */
-  renderWet(): void {
+  /**
+   * Clear the wet ink and let the tool redraw what is still being written. `keepBox`: on classroom boards the wet canvas
+   * stays where and as big as it is (a tool redrawing its line every frame there: no new canvas each frame).
+   */
+  renderWet(keepBox = false): void {
     const ctx = this.wetCtx;
-    if (this.wetFull) {
+    if (this.wetFull || keepBox) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, this.wet.width, this.wet.height);
     } else {
@@ -916,12 +924,13 @@ export class Board {
     if (this.dirty.has('ink')) this.renderInk();
     // The view moved: refresh the wet layer now. A line finished (now on the ink layer, drawn the same): clear the wet
     // layer in the next frame, so one frame never changes both big canvases (a lift stays as quick as writing).
-    if (this.wetDirty && (this.dirty.has('bg') || this.wetLater)) this.renderWet();
+    if (this.wetDirty && (this.dirty.has('bg') || this.wetLater || this.wetWithInk)) this.renderWet();
     else if (this.wetDirty && this.dirty.has('ink')) this.wetLater = true;
     for (const t of this.tools.values()) t.frame?.();
     this.renderTip();
     if (this.dirty.has('overlay') || this.animating) this.renderOverlay();
     this.dirty.clear();
+    this.wetWithInk = false;
     if (this.animating) this.invalidate('overlay');
     if (this.wetLater) this.schedule();
   }
