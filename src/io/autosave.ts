@@ -57,9 +57,25 @@ function adopt(): void {
 
 function describe(e: unknown): string {
   const name = (e as DOMException)?.name ?? '';
-  if (name === 'QuotaExceededError') return 'The device storage is full.';
-  if (name === 'InvalidStateError' || name === 'SecurityError') return 'The browser would not open its storage (private window?).';
-  return 'The notebook could not be written to the device.';
+  const why = String((e as Error)?.message ?? '').slice(0, 70);
+  const code = ` (code: ${name || 'Error'}${why ? ` · ${why}` : ''}${storageNote})`;
+  if (name === 'QuotaExceededError') return 'The device storage is full. Free some space or move old notebooks out.' + code;
+  if (name === 'InvalidStateError' || name === 'SecurityError') return 'The browser would not open its storage (private window?).' + code;
+  if (name === 'UnknownError' || name === 'AbortError') return 'The device storage may be full or busy. Your writing is kept; saving is tried again.' + code;
+  return 'The notebook could not be written to the device.' + code;
+}
+/** How full the browser's storage is (looked up after a failed save, so the code above tells the whole story). */
+let storageNote = '';
+let lastError: unknown = null;
+function noteStorage(): void {
+  navigator.storage
+    ?.estimate?.()
+    .then(({ usage = 0, quota = 0 }) => {
+      const mb = (n: number) => Math.round(n / 1048576);
+      storageNote = quota ? ` · ${mb(usage)} of ${mb(quota)} MB used` : '';
+      if (state.status === 'error') set('error', describe(lastError), state.failures);
+    })
+    .catch(() => undefined);
 }
 
 async function run(): Promise<void> {
@@ -80,7 +96,9 @@ async function run(): Promise<void> {
         failures = 0;
       } catch (e) {
         failures++;
+        lastError = e;
         set('error', describe(e), failures);
+        noteStorage();
         retryLater();
         return;
       }
