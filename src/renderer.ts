@@ -98,8 +98,101 @@ function calligraphyPath(pts: number[], size: number): Path2D {
   return path;
 }
 
+/** Add one closed outline (from getStroke) to a path, smoothed the same way as outlineToPath. */
+function addOutline(path: Path2D, outline: number[][]): void {
+  const n = outline.length;
+  if (n < 3) return;
+  path.moveTo(outline[0][0], outline[0][1]);
+  for (let i = 1; i < n; i++) {
+    const [x0, y0] = outline[i];
+    const [x1, y1] = outline[(i + 1) % n];
+    path.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+  }
+  path.closePath();
+}
+
+/**
+ * Chinese ink brush, finished stroke: a full, wet body, and where the brush left the paper quickly (or lightly) the
+ * ink runs out and the tail splits into the separate hairs of the brush, with streaks of paper between them ("flying
+ * white"), each hair ending at its own length. All vector: sharp at every zoom and in PDFs. Worked out once per stroke
+ * when the pen lifts (the line being written shows the wet body only).
+ */
+function inkBrushPath(pts: number[], el: Pick<PathEl, 'style' | 'size' | 'sim'>): Path2D {
+  const opts = freehandOptions(el, true);
+  const step = Math.max(1.5, el.size * 0.7);
+  const n = pts.length / 3;
+  const whole = () => outlineToPath(getStroke(upsample(pts, step), opts));
+  if (n < 8) return whole();
+  // how dry the brush is at each point: quick movement (finger, mouse, board) or a light touch (stylus)
+  const dry: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const j = Math.max(1, i);
+    const d = Math.hypot(pts[j * 3] - pts[j * 3 - 3], pts[j * 3 + 1] - pts[j * 3 - 2]) / el.size;
+    // (a point where the pen only lifted, almost on the one before, keeps the dryness before it)
+    if (el.sim && i > 1 && d < 0.4) dry.push(dry[i - 1]);
+    else dry.push(el.sim ? Math.min(1, Math.max(0, (d - 1.1) / 2.2)) : Math.min(1, Math.max(0, (0.5 - pts[i * 3 + 2]) / 0.3)));
+  }
+  // the dry tail: from the end back while the brush stays dry (at most the last 55 % of the stroke)
+  let s = n - 1;
+  while (s > n * 0.45 && (dry[s - 1] + dry[s] + dry[Math.min(n - 1, s + 1)]) / 3 > 0.5) s--;
+  let tailLen = 0;
+  for (let i = s + 1; i < n; i++) tailLen += Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]);
+  if (n - 1 - s < 2 || tailLen < el.size * 4) return whole();
+  // the wet body up to the tail, ending round so the hairs grow out of it
+  const body = getStroke(upsample(pts.slice(0, (s + 2) * 3), step), { ...opts, end: { cap: true, taper: el.size * 2.5 } });
+  const path = newPath();
+  addOutline(path, body);
+  // the brush's half-width where the tail starts, measured on the body's outline
+  const sx = pts[s * 3], sy = pts[s * 3 + 1];
+  const near = body.map(([x, y]) => Math.hypot(x - sx, y - sy)).sort((a, b) => a - b).slice(0, 4);
+  const r = Math.max(el.size * 0.4, near.reduce((a, b) => a + b, 0) / Math.max(1, near.length));
+  const hairs = Math.max(4, Math.min(9, Math.round((2 * r) / (el.size * 0.3))));
+  // the tail as a smooth line (a quick flick has only a few touch points)
+  const tail = upsample(pts.slice(Math.max(0, s - 1) * 3), Math.max(1, el.size * 0.35));
+  const m = tail.length;
+  if (m < 4) return whole();
+  // the same hairs for the same stroke every time it is drawn
+  let seed = (Math.round(pts[0] * 7 + pts[1] * 13) ^ n) >>> 0 || 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let h = 0; h < hairs; h++) {
+    const off = ((h + 0.5) / hairs - 0.5) * 2 * r * 0.85;
+    // outer hairs run out of ink first
+    const edge = Math.abs((h + 0.5) / hairs - 0.5) * 2;
+    const end = Math.max(3, Math.round((m - 1) * (0.5 + 0.5 * rnd()) * (1 - 0.25 * edge)));
+    // a hair may break off for a moment (streaks of paper inside the stroke)
+    const gaps: [number, number][] = [];
+    for (let g = 0; g < 3; g++) {
+      if (rnd() < 0.4) continue;
+      const g0 = Math.round(end * (0.25 + 0.6 * rnd()));
+      gaps.push([g0, g0 + Math.max(2, Math.round(m * (0.04 + 0.06 * rnd())))]);
+    }
+    const piece: number[] = [];
+    const flush = () => {
+      if (piece.length >= 9) {
+        addOutline(path, getStroke(piece.reduce<number[][]>((o, v, i) => (i % 3 ? o : [...o, [v, piece[i + 1], piece[i + 2]]]), []), { size: ((2 * r) / hairs) * 1.1, thinning: 0.6, smoothing: 0.5, streamline: 0.2, simulatePressure: false, last: true, start: { cap: true, taper: el.size * 1.2 }, end: { taper: el.size * 3, cap: true } }));
+      }
+      piece.length = 0;
+    };
+    for (let i = 0; i <= end; i++) {
+      if (gaps.some(([a, b]) => i >= a && i < b)) {
+        flush();
+        continue;
+      }
+      const a = tail[Math.max(0, i - 1)], c = tail[Math.min(m - 1, i + 1)];
+      const dx = c[0] - a[0], dy = c[1] - a[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const t = i / Math.max(1, end);
+      const k = off * (1 - 0.3 * t); // the hairs draw together towards the brush's point
+      piece.push(tail[i][0] - (dy / len) * k, tail[i][1] + (dx / len) * k, 0.95 - 0.7 * t);
+    }
+    flush();
+  }
+  return path;
+}
+
 export function freehandPath(pts: number[], el: Pick<PathEl, 'style' | 'size' | 'sim'>, last: boolean): Path2D {
   if (el.style === 'calligraphy') return calligraphyPath(pts, el.size);
+  if (el.style === 'inkbrush' && last) return inkBrushPath(pts, el);
   return outlineToPath(getStroke(upsample(pts, Math.max(1.5, el.size * 0.7)), freehandOptions(el, last)));
 }
 
