@@ -3,6 +3,8 @@ import { androidApp, download, saveInPieces } from './files';
 import { listFolders, listNotebooks, loadNotebook, mergeFolders, saveNotebook, setCover, setFavorite } from './library';
 import type { Folder } from './library';
 import { migrateDoc } from './migrate';
+import { get, put } from './idb';
+import { backupAllowed, type AutoInfo } from './backuprule';
 import type { Doc } from '../types';
 
 // One file with every notebook (pictures and PDF pages inside), so the teacher's work survives an uninstall or a
@@ -78,6 +80,29 @@ export async function backupNow(): Promise<number> {
 }
 
 const AUTO = 'pn.autoBackup';
+/** The same record kept in the notebook storage too, so either one surviving is enough. */
+const AUTO_DB = 'bkinfo';
+
+/** The backup record: the fuller of the two copies (browser storage, notebook storage). */
+async function readAuto(): Promise<AutoInfo> {
+  let a: AutoInfo = {};
+  try {
+    a = JSON.parse(localStorage.getItem(AUTO) ?? '{}') as AutoInfo;
+  } catch {
+    /* none */
+  }
+  const b = ((await get<AutoInfo>(AUTO_DB).catch(() => undefined)) ?? {}) as AutoInfo;
+  return { ...b, ...a, max: Math.max(a.max ?? 0, b.max ?? 0) || undefined, first: Math.min(a.first ?? Infinity, b.first ?? Infinity) < Infinity ? Math.min(a.first ?? Infinity, b.first ?? Infinity) : undefined };
+}
+async function writeAuto(a: AutoInfo): Promise<void> {
+  try {
+    localStorage.setItem(AUTO, JSON.stringify(a));
+  } catch {
+    /* storage full: it simply runs again later */
+  }
+  await put([[AUTO_DB, a]]).catch(() => undefined);
+}
+
 
 /**
  * Android app (version 3+): once a day, when something changed and the board has been quiet for a while, the backup
@@ -95,25 +120,24 @@ export async function autoBackupOnce(quiet: () => boolean): Promise<boolean> {
   const app = androidApp();
   if (!app?.backupEnd || !app.saveBegin || running || !quiet()) return false;
   const day = new Date().toISOString().slice(0, 10);
-  let last: { day?: string; sig?: string } = {};
-  try {
-    last = JSON.parse(localStorage.getItem(AUTO) ?? '{}');
-  } catch {
-    /* first time */
-  }
+  const last = await readAuto();
+  if (!last.day && !last.max && !last.first) await writeAuto({ ...last, first: Date.now() });
   if (last.day === day) return false;
   const list = await listNotebooks(false);
   const sig = list.map((m) => `${m.id}:${m.updated}`).join('|');
   if (!list.length || sig === last.sig) return false;
+  // notebooks in the trash still count (deleting on purpose is not losing them)
+  const count0 = (await listNotebooks(true)).length;
+  const info = await readAuto();
+  if (!backupAllowed(info, count0)) {
+    if (!info.shrunk && (info.max || info.sig)) await writeAuto({ ...info, shrunk: Date.now() });
+    return false;
+  }
   running = true;
   try {
     const { blob, count } = await makeBackup();
     if (!count || !(await saveInPieces(app, blob, BACKUP_NAME, 'application/octet-stream', true))) return false;
-    try {
-      localStorage.setItem(AUTO, JSON.stringify({ day, sig }));
-    } catch {
-      /* storage full: it simply runs again later */
-    }
+    await writeAuto({ ...(await readAuto()), day, sig, max: count0, shrunk: undefined });
     return true;
   } finally {
     running = false;

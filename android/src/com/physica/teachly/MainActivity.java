@@ -457,6 +457,39 @@ public class MainActivity extends Activity {
                         c.close();
                     }
                 }
+                // A backup much smaller than the one already there (notebooks lost from the device): the old file is
+                // kept first under its own dated name, so it can still bring them back.
+                if (uri != null && f.length() > 0) {
+                    long old = 0;
+                    Cursor sc = cr.query(uri, new String[] { MediaStore.MediaColumns.SIZE }, null, null, null);
+                    if (sc != null) {
+                        try {
+                            if (sc.moveToFirst()) old = sc.getLong(0);
+                        } finally {
+                            sc.close();
+                        }
+                    }
+                    if (old > 512 * 1024 && old > f.length() * 3) {
+                        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+                        ContentValues kv = new ContentValues();
+                        kv.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replace(".pnbackup", " (kept " + day + ").pnbackup"));
+                        kv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                        kv.put(MediaStore.MediaColumns.RELATIVE_PATH, dir);
+                        Uri kept = cr.insert(coll, kv);
+                        if (kept == null) return false;
+                        InputStream in = cr.openInputStream(uri);
+                        OutputStream ko = cr.openOutputStream(kept, "wt");
+                        if (in == null || ko == null) return false;
+                        try {
+                            byte[] buf = new byte[1 << 16];
+                            int n;
+                            while ((n = in.read(buf)) > 0) ko.write(buf, 0, n);
+                        } finally {
+                            in.close();
+                            ko.close();
+                        }
+                    }
+                }
                 if (uri == null) {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);

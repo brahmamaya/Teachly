@@ -73,15 +73,29 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
       backupEnd: (id) => { got.push(parts[id]); return true; },
     };
     const { autoBackupOnce } = await import('/src/io/backup.ts');
+    const { put } = await import('/src/io/idb.ts');
+    // a device that has used the app for a while (its last backup was yesterday, with as many notebooks)
+    const n = (await (await import('/src/io/library.ts')).listNotebooks(true)).length;
+    localStorage.setItem('pn.autoBackup', JSON.stringify({ day: '2000-01-01', sig: 'old', max: n }));
     const busy = await autoBackupOnce(() => false);
     const first = await autoBackupOnce(() => true);
     const second = await autoBackupOnce(() => true);
+    // notebooks lost from the device: the backup file holding them must not be replaced by the smaller set
+    localStorage.setItem('pn.autoBackup', JSON.stringify({ day: '2000-01-01', sig: 'old', max: n + 20 }));
+    await put([['bkinfo', {}]]);
+    const shrunk = await autoBackupOnce(() => true);
+    // a device with no record at all (new, or wiped): waits before writing over a file that may hold everything
+    localStorage.removeItem('pn.autoBackup');
+    await put([['bkinfo', {}]]);
+    const fresh = await autoBackupOnce(() => true);
     delete window.TeachlyAndroid;
-    return { busy, first, second, files: got.map((g) => g.name), size: got[0]?.size ?? 0 };
+    return { busy, first, second, shrunk, fresh, files: got.map((g) => g.name), size: got[0]?.size ?? 0 };
   });
   check('Android: no backup while the teacher is writing', auto.busy === false, JSON.stringify(auto));
   check('Android: the backup file is written by itself, into one fixed file', auto.first === true && auto.files[0] === 'Physica Notes backup.pnbackup' && auto.size > 100, JSON.stringify(auto));
   check('Android: only once a day', auto.second === false && auto.files.length === 1, JSON.stringify(auto));
+  check('Android: a library that lost notebooks never replaces the fuller backup', auto.shrunk === false && auto.files.length === 1, JSON.stringify(auto));
+  check('Android: a device with no record waits before writing the backup', auto.fresh === false && auto.files.length === 1, JSON.stringify(auto));
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
   finish();
