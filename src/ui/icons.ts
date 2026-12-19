@@ -133,7 +133,7 @@ const P: Record<string, string> = {
 };
 
 // New pen kinds share the closest drawn icon on the toolbar.
-const ALIAS: Record<string, string> = { fineliner: 'pen', pencil: 'pen', crayon: 'brush', marker: 'highlighter', fountain: 'calligraphy', watercolor: 'brush' };
+const ALIAS: Record<string, string> = { fineliner: 'pen', pencil: 'pen', crayon: 'brush', marker: 'highlighter', fountain: 'calligraphy', watercolor: 'brush', inkbrush: 'brush' };
 export function icon(name: string, size = 22): string {
   return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] ?? P[ALIAS[name]] ?? ''}</svg>`;
 }

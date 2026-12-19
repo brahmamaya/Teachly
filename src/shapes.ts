@@ -338,6 +338,12 @@ export function recognize(flat: number[]): { pts: [number, number][]; closed: bo
       const ang = Math.atan2(simp[1][1] - simp[0][1], simp[1][0] - simp[0][0]);
       const mod = ((ang % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
       if (mod < 0.2 || mod > Math.PI / 2 - 0.2) {
+        // nearly equal sides: a perfect square, kept centred where it was drawn
+        const w = x2 - x1, h = y2 - y1;
+        if (Math.min(w, h) / Math.max(w, h) > 0.82) {
+          const s = (w + h) / 2, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+          return { pts: [[cx - s / 2, cy - s / 2], [cx + s / 2, cy - s / 2], [cx + s / 2, cy + s / 2], [cx - s / 2, cy + s / 2]], closed: true };
+        }
         return { pts: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], closed: true };
       }
     }

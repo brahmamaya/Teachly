@@ -36,11 +36,12 @@ const { check, finish } = require('./lib.cjs');
   await page.click('.toolbars [data-tool=pen]');
   await page.waitForTimeout(250);
   if (!(await page.$('.pt-prev'))) { await page.click('.toolbars [data-tool=pen]'); await page.waitForTimeout(400); }
-  const look = await page.$eval('.pt-prev path', (p) => [p.getAttribute('stroke'), p.getAttribute('stroke-width')]).catch(() => null);
+  await page.waitForTimeout(100);
+  const look = await page.$eval('.pt-prev', (c) => [c.dataset.stroke, c.dataset.width]).catch(() => null);
   check('the pen tray shows a sample line in the pen colour', !!look && look[0] === '#ff0000', JSON.stringify(look));
   await page.$eval('#pen-size', (el) => { el.value = '20'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForTimeout(100);
-  const w2 = await page.$eval('.pt-prev path', (p) => Number(p.getAttribute('stroke-width')));
+  const w2 = await page.$eval('.pt-prev', (c) => Number(c.dataset.width));
   check('…and it follows the size slider live', w2 > 10, String(w2));
   await shot('tray');
 
