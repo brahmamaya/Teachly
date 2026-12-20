@@ -1,5 +1,6 @@
-// Text size while typing (owner, 29 Nov): a small bar above the text being typed; A+ / A− change the size at once,
-// the keyboard stays (typing goes on after the tap), the saved text has the new size, and the next new text keeps it.
+// Text size while typing (owner, 20 Dec): no + / − buttons; a round handle on the text's corner. Dragging it out makes
+// the text bigger at once, dragging in makes it smaller, the keyboard stays (typing goes on), the saved text has the
+// new size, the handle goes when typing ends, and the next new text keeps the size.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
 (async () => {
@@ -12,31 +13,35 @@ const { check, finish } = require('./lib.cjs');
   await p.evaluate(() => { const { store } = window.__teachly; store.commit([{ ...store.page, els: [] }], 0); store.setTool({ tool: 'text' }); });
   await p.mouse.click(400, 300);
   await p.waitForTimeout(300);
-  check('a size bar shows above the text being typed', !!(await p.$('.text-sizebar')));
+  check('no + / − buttons any more', !(await p.$('.text-sizebar')));
+  check('a corner handle shows on the text being typed', !!(await p.$('.text-grip')));
   await p.keyboard.type('F = ma');
-  const s0 = Number(await p.textContent('.text-sizebar [data-tsv]'));
-  const fs0 = await p.$eval('.text-editor', (t) => parseFloat(getComputedStyle(t).fontSize));
-  await p.click('.text-sizebar [data-ts="1"]');
-  await p.click('.text-sizebar [data-ts="1"]');
-  await p.waitForTimeout(150);
-  const s1 = Number(await p.textContent('.text-sizebar [data-tsv]'));
-  const fs1 = await p.$eval('.text-editor', (t) => parseFloat(getComputedStyle(t).fontSize));
-  check('A+ twice makes the text bigger at once', s1 > s0 && fs1 > fs0, JSON.stringify({ s0, s1, fs0, fs1 }));
+  const fs = () => p.$eval('.text-editor', (t) => parseFloat(getComputedStyle(t).fontSize));
+  const grip = async () => { const r = await p.$eval('.text-grip', (g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); return r; };
+  const ta = await p.$eval('.text-editor', (t) => { const r = t.getBoundingClientRect(); return [r.right, r.bottom]; });
+  const g0 = await grip();
+  check('the handle sits on the bottom-right corner', Math.abs(g0[0] - ta[0]) < 6 && Math.abs(g0[1] - ta[1]) < 6, JSON.stringify({ g0, ta }));
+  const fs0 = await fs();
+  const drag = async (dx, dy) => { const [x, y] = await grip(); await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(x + (dx * i) / 8, y + (dy * i) / 8); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForTimeout(80); };
+  await drag(120, 40);
+  const fs1 = await fs();
+  check('dragging the corner out makes the text bigger', fs1 > fs0 * 1.5, JSON.stringify({ fs0, fs1 }));
   check('the text keeps the keyboard (still typing)', await p.evaluate(() => document.activeElement?.classList.contains('text-editor')));
   await p.keyboard.type('!');
-  await p.click('.text-sizebar [data-ts="-1"]');
-  await p.waitForTimeout(100);
-  const s2 = Number(await p.textContent('.text-sizebar [data-tsv]'));
-  check('A− makes it one step smaller', s2 < s1, JSON.stringify({ s1, s2 }));
+  await drag(-60, -20);
+  const fs2 = await fs();
+  check('dragging it in makes it smaller', fs2 < fs1, JSON.stringify({ fs1, fs2 }));
+  const g2 = await grip();
+  const ta2 = await p.$eval('.text-editor', (t) => { const r = t.getBoundingClientRect(); return [r.right, r.bottom]; });
+  check('the handle follows the corner', Math.abs(g2[0] - ta2[0]) < 6 && Math.abs(g2[1] - ta2[1]) < 6);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(200);
-  const el = await p.evaluate(() => { const e = window.__teachly.store.page.els.find((x) => x.type === 'text'); return e && { text: e.text, fs: e.fontSize }; });
-  check('the saved text has the chosen size and all the typing', el && el.text === 'F = ma!' && Math.round(el.fs) === s2, JSON.stringify(el));
-  check('the bar goes away when typing ends', !(await p.$('.text-sizebar')));
-  await p.mouse.click(400, 500);
+  const el = await p.evaluate(() => { const e = window.__teachly.store.page.els.find((x) => x.type === 'text'); return e && { text: e.text, fs: e.fontSize * window.__teachly.store.camera.z }; });
+  check('the saved text has the chosen size and all the typing', el && el.text === 'F = ma!' && Math.abs(el.fs - fs2) < 1, JSON.stringify({ el, fs2 }));
+  check('the handle goes away when typing ends', !(await p.$('.text-grip')));
+  await p.mouse.click(400, 600);
   await p.waitForTimeout(300);
-  const s3 = Number(await p.textContent('.text-sizebar [data-tsv]'));
-  check('new text starts at the size chosen last', s3 === s2, JSON.stringify({ s2, s3 }));
+  check('new text starts at the size chosen last', Math.abs((await fs()) - fs2) < 1);
   await p.keyboard.press('Escape');
   check('no page errors', errs.length === 0, errs.join('|'));
   await b.close();
