@@ -33,10 +33,10 @@ export function newField(ME: typeof MathfieldElement, value: string, placeholder
   return mf;
 }
 
-type Key = [label: string, what: string, cls?: string];
+export type Key = [label: string, what: string, cls?: string];
 // what: "cmd:<command>" runs a MathLive command, anything else is inserted (#0 = the box to fill, #@ = what was just
 // typed, #? = an empty box)
-const BACK = 'cmd:deleteBackward', LEFT = 'cmd:moveToPreviousChar', RIGHT = 'cmd:moveToNextChar';
+export const BACK = 'cmd:deleteBackward', LEFT = 'cmd:moveToPreviousChar', RIGHT = 'cmd:moveToNextChar';
 const PAD: Record<string, Key[]> = {
   '123': [
     ['x', 'x', 'var'], ['y', 'y', 'var'], ['x²', '#@^2', 'fn'], ['xⁿ', '#@^{#?}', 'fn'], ['√', '\\sqrt{#0}', 'fn'], ['a⁄b', '\\frac{#@}{#?}', 'fn'], ['⌫', BACK, 'act'],
@@ -63,18 +63,19 @@ const PAD: Record<string, Key[]> = {
  * The keypad: tabs 123 / f(x) / abc. `field()` gives the box the keys type into; `typed()` runs after each key. Keys
  * never take the focus away from the box (the cursor stays where it was).
  */
-export function mathPad(field: () => MathfieldElement | null | undefined, typed: () => void, extra?: Key[]): HTMLElement {
+export function mathPad(field: () => MathfieldElement | null | undefined, typed: () => void, more?: Record<string, Key[]>): HTMLElement {
+  const tabs: Record<string, Key[]> = { ...PAD, ...more };
   const el = document.createElement('div');
   el.className = 'mpad';
   let tab = '123';
   let caps = false;
   const render = () => {
-    const keys = PAD[tab];
-    el.innerHTML = `<div class="mpad-tabs" role="tablist">${Object.keys(PAD).map((t) => `<button role="tab" aria-selected="${t === tab}" class="${t === tab ? 'on' : ''}" data-tab="${t}">${t}</button>`).join('')}${(extra ?? []).map(([l, w]) => `<button class="mpad-x" data-k="${encodeURIComponent(w)}">${l}</button>`).join('')}</div>
+    const keys = tabs[tab];
+    el.innerHTML = `<div class="mpad-tabs" role="tablist">${Object.keys(tabs).map((t) => `<button type="button" role="tab" aria-selected="${t === tab}" class="${t === tab ? 'on' : ''}" data-tab="${t}">${t}</button>`).join('')}</div>
       <div class="mpad-keys mpad-${tab === 'abc' ? 'abc' : 'grid'} fade-in">${keys
         .map(([l, w, c]) => {
           const up = caps && tab === 'abc' && /^[a-z]$/.test(l);
-          return `<button class="mk2 ${c ?? ''} ${w === 'caps' && caps ? 'on' : ''}" data-k="${encodeURIComponent(up ? l.toUpperCase() : w)}" aria-label="${w === BACK ? 'Delete' : w === LEFT ? 'Left' : w === RIGHT ? 'Right' : l}">${up ? l.toUpperCase() : l}</button>`;
+          return `<button type="button" class="mk2 ${c ?? ''} ${w === 'caps' && caps ? 'on' : ''}" data-k="${encodeURIComponent(up ? l.toUpperCase() : w)}" aria-label="${w === BACK ? 'Delete' : w === LEFT ? 'Left' : w === RIGHT ? 'Right' : l}">${up ? l.toUpperCase() : l}</button>`;
         })
         .join('')}</div>`;
   };
