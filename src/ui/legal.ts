@@ -6,7 +6,7 @@ import { fadeOut } from './panel';
 // what is stored or sent, change these texts in the same commit and update
 // the date.
 
-const UPDATED = '13 December 2026';
+const UPDATED = '20 December 2026';
 
 const PRIVACY = `
 <h1>Privacy policy</h1>
@@ -50,7 +50,7 @@ const PRIVACY = `
 
 <h2>5. Files you save</h2>
 <p>PDFs and pictures you save from Physica Notes are saved on your device (on Android in Downloads / Physica Notes; on iPad through the share menu, for example Save to Files). What happens to them after that is up to you.</p>
-<p><b>Backups.</b> Menu ▸ Backup all makes one file with all your notebooks, saved the same way. In the Android app (Android 10 and newer) this backup file, <i>Physica Notes backup.pnbackup</i>, is also updated by itself about once a day in Downloads / Physica Notes, on your device only. Anyone who can open your device's files can open this file, and it stays there after the app is removed until you delete it.</p>
+<p><b>Backups.</b> Menu ▸ Backup all makes one file with all your notebooks, saved the same way. In the Android app (Android 10 and newer) this backup file, <i>Physica Notes backup.pnbackup</i>, is also updated by itself about once a day in Downloads / Physica Notes, on your device only. If a new backup is suddenly much smaller than the one already there (for example after notebooks were lost), the older file is first kept beside it as <i>Physica Notes backup (kept</i> date<i>).pnbackup</i>. Anyone who can open your device's files can open these files, and they stay there after the app is removed until you delete them.</p>
 
 <h2>6. Keeping and deleting your data</h2>
 <ul>
