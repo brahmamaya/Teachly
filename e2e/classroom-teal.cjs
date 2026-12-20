@@ -16,7 +16,7 @@ const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15
     await p.evaluate((bg) => { const { store } = window.__teachly; store.commit([{ ...store.page, bg }], 0); }, bg);
     const act = (a) => p.evaluate((a) => { const x = document.createElement('button'); x.dataset.act = a; document.querySelector('.tb-left').appendChild(x); x.click(); x.remove(); }, a);
     for (const a of ['timer', 'poll', 'picker', 'score']) await act(a), await p.waitForTimeout(400);
-    const looks = await p.evaluate(() => [...document.querySelectorAll('.qtimer, .panel.cls-panel')].map((e) => getComputedStyle(e).backgroundImage));
+    const looks = await p.evaluate(() => [...document.querySelectorAll('.tmr, .qtimer, .panel.cls-panel')].map((e) => getComputedStyle(e).backgroundImage));
     check(`${bg}: timer, poll, picker and scoreboard all open in teal`, looks.length === 4 && looks.every((x) => teal(x)), JSON.stringify(looks.map((x) => x.slice(0, 60))));
     await act('spotlight');
     await p.waitForTimeout(400);
@@ -31,7 +31,7 @@ const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15
     await p.waitForTimeout(300);
     check(`${bg}: Esc shuts the spotlight`, !(await p.$('.spotlight')));
     // screen cover: teal, the chosen side marked, Close removes it (the open cards are put away first: they sit above it)
-    await p.evaluate(() => document.querySelectorAll('.qtimer, .panel.cls-panel').forEach((e) => e.remove()));
+    await p.evaluate(() => document.querySelectorAll('.tmr, .qtimer, .panel.cls-panel').forEach((e) => e.remove()));
     await act('curtain');
     await p.waitForTimeout(400);
     const cv = await p.evaluate(() => getComputedStyle(document.querySelector('.curtain-shade')).backgroundImage);

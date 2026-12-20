@@ -8,13 +8,12 @@ import type { TextEl } from '../types';
 const STICKY_COLORS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#fed7aa'];
 
 /** In-place text editing using a textarea positioned over the board. */
-/** Text sizes the A− / A+ buttons step through while typing. */
-const SIZES = [14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 128];
 
 export class TextEditor {
   private ta: HTMLTextAreaElement | null = null;
-  /** A small bar above the text being typed: A− · size · A+ (owner, 29 Nov: change the size while typing). */
-  private bar: HTMLDivElement | null = null;
+  /** A round handle on the bottom-right corner of the text being typed: drag it to make the text bigger or smaller
+   *  (owner, 20 Dec: "+ − hatao, corner pakad ke size bada chhota"). It shows the size while it moves. */
+  private grip: HTMLDivElement | null = null;
   private editing: TextEl | null = null;
   private isNew = false;
 
@@ -47,20 +46,15 @@ export class TextEditor {
     ta.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.board.el.appendChild(ta);
     this.ta = ta;
-    const bar = document.createElement('div');
-    bar.className = 'text-sizebar';
-    bar.innerHTML = `<button type="button" data-ts="-1" aria-label="Smaller text" title="Smaller text">A<sup>−</sup></button><b data-tsv></b><button type="button" data-ts="1" aria-label="Bigger text" title="Bigger text">A<sup>+</sup></button>`;
-    // pressing a button must not take the focus from the text (that would end the typing)
-    bar.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-    });
-    bar.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ts]');
-      if (b) this.resize(Number(b.dataset.ts));
-    });
-    this.board.el.appendChild(bar);
-    this.bar = bar;
+    const grip = document.createElement('div');
+    grip.className = 'text-grip';
+    grip.setAttribute('role', 'slider');
+    grip.setAttribute('aria-label', 'Text size: drag the corner');
+    grip.title = 'Drag to make the text bigger or smaller';
+    grip.innerHTML = '<b></b>';
+    grip.addEventListener('pointerdown', (e) => this.dragSize(e));
+    this.board.el.appendChild(grip);
+    this.grip = grip;
     if (!isNew) {
       this.board.hiddenIds.add(el.id);
       this.board.invalidate('ink');
@@ -71,28 +65,49 @@ export class TextEditor {
     if (!isNew) ta.select();
   }
 
-  /** One step bigger (+1) or smaller (−1); new text keeps the size the teacher chose last. */
-  private resize(dir: number): void {
-    const el = this.editing;
-    if (!el) return;
-    const cur = el.fontSize;
-    const next = dir > 0 ? (SIZES.find((v) => v > cur + 0.5) ?? cur) : ([...SIZES].reverse().find((v) => v < cur - 0.5) ?? cur);
-    if (next === cur) return;
-    this.editing = { ...el, fontSize: next };
-    store.setTool({ fontSize: next / inkScale() });
-    this.position();
-    this.ta?.focus();
+  /** Drag the corner: the size follows the distance from the text's top-left corner to the finger, so the text
+   *  grows and shrinks under the finger (8..400 px on the page). The keyboard stays; new text keeps the last size. */
+  private dragSize(e: PointerEvent): void {
+    const el0 = this.editing, ta = this.ta, grip = this.grip;
+    if (!el0 || !ta || !grip) return;
+    e.preventDefault(); // keep the focus (and the keyboard) on the text
+    e.stopPropagation();
+    grip.setPointerCapture(e.pointerId);
+    const r = ta.getBoundingClientRect();
+    const d0 = Math.max(12, Math.hypot(e.clientX - r.left, e.clientY - r.top));
+    const fs0 = el0.fontSize, w0 = el0.w, h0 = el0.h;
+    grip.classList.add('on');
+    let raf = 0, k = 1;
+    const apply = () => {
+      raf = 0;
+      const el = this.editing;
+      if (!el) return;
+      const fs = Math.min(400, Math.max(8, fs0 * k));
+      const f = fs / fs0;
+      this.editing = { ...el, fontSize: fs, ...(el.bg ? { w: w0 * f, h: h0 * f } : {}) };
+      this.position();
+    };
+    const move = (m: PointerEvent) => {
+      k = Math.hypot(m.clientX - r.left, m.clientY - r.top) / d0;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    const up = () => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+      if (raf) cancelAnimationFrame(raf), apply();
+      grip.classList.remove('on');
+      if (this.editing) store.setTool({ fontSize: this.editing.fontSize / inkScale() });
+      this.ta?.focus();
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
   }
 
   private position(): void {
     const ta = this.ta, el = this.editing;
     if (!ta || !el) return;
-    if (this.bar) {
-      const [bx, by] = this.board.toScreen(el.x, el.y);
-      this.bar.style.left = `${bx}px`;
-      this.bar.style.top = `${Math.max(4, by - 46)}px`;
-      (this.bar.querySelector('[data-tsv]') as HTMLElement).textContent = String(Math.round(el.fontSize));
-    }
     const z = this.board.cam.z;
     const [sx, sy] = this.board.toScreen(el.x, el.y);
     const pad = el.bg ? el.fontSize * 0.5 * z : 0;
@@ -118,6 +133,18 @@ export class TextEditor {
     ta.style.width = 'auto';
     ta.style.height = `${ta.scrollHeight + 2}px`;
     ta.style.width = `${Math.min(this.board.w * 0.9, Math.max(ta.scrollWidth + 4, parseFloat(ta.style.minWidth) || 0))}px`;
+    this.placeGrip();
+  }
+
+  /** The handle sits on the text box's bottom-right corner (turned with the text when it is rotated). */
+  private placeGrip(): void {
+    const ta = this.ta, el = this.editing, g = this.grip;
+    if (!ta || !el || !g) return;
+    const [sx, sy] = this.board.toScreen(el.x, el.y);
+    const w = ta.offsetWidth - 2, h = ta.offsetHeight - 2, c = Math.cos(el.rot || 0), s = Math.sin(el.rot || 0);
+    g.style.left = `${sx + w * c - h * s}px`;
+    g.style.top = `${sy + w * s + h * c}px`;
+    (g.firstChild as HTMLElement).textContent = String(Math.round(el.fontSize));
   }
 
   commit(): void {
@@ -127,8 +154,8 @@ export class TextEditor {
     this.editing = null;
     const text = ta.value.replace(/\s+$/, '');
     ta.remove();
-    this.bar?.remove();
-    this.bar = null;
+    this.grip?.remove();
+    this.grip = null;
     this.board.hiddenIds.delete(el.id);
     this.board.invalidate('ink');
     const page = store.page;

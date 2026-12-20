@@ -34,6 +34,8 @@ export interface PathEl {
    */
   region?: boolean;
   rings?: number[][];
+  /** The panel of a graph (Insert ▸ Graph): what it was made from, so "Edit graph" opens it again. */
+  graph?: GraphSave;
   locked?: boolean;
   /** Locked in place by the teacher (the Lock button): it can be chosen, but not moved, resized or turned until unlocked. */
   pinned?: boolean;
@@ -213,4 +215,15 @@ export interface Rect {
   y: number;
   w: number;
   h: number;
+}
+
+/** What a graph on the board was made from (kept on its panel for "Edit graph"). */
+export interface GraphSave {
+  rows: { tex: string; hidden: boolean; prefer?: string }[];
+  view: { x0: number; x1: number; y0: number; y1: number };
+  grid: boolean;
+  marks: boolean;
+  deg: boolean;
+  params: Record<string, number>;
+  theme?: 'dark' | 'light';
 }

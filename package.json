@@ -18,6 +18,7 @@
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "mathjax-full": "^3.2.2",
+    "mathlive": "0.111.4",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.4.299",
     "perfect-freehand": "^1.2.3",

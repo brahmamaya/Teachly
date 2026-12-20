@@ -53,7 +53,7 @@ import { openPoll } from '../widgets/poll';
 import { openTimer } from '../widgets/timer';
 import { isRecording, onRecordingChange, RECORDING_ON, recoverRecordings, toggleRecording } from '../widgets/recorder';
 import { openCalculator, openPicker, openScoreboard } from '../widgets/classroom';
-import { openGraph } from '../widgets/graph';
+import { openGraph } from '../graph/window';
 import { closeMagnifier, toggleMagnifier } from '../widgets/magnifier';
 import { icon } from './icons';
 import { installApp, isAppleTouch, isInstalled, shareApp } from './install';
@@ -2720,6 +2720,7 @@ export class App {
         ${!pinned && this.autoSetBlock() ? act('data-pact="autoset"', 'magic', 'Auto set: lie along the nearest surface and sit on it') : ''}
         ${!pinned && els.length && els.every((e) => e.type === 'path') ? `${act('data-pact="flipx"', 'flipH', 'Flip left-right')}${act('data-pact="flipy"', 'flipV', 'Flip up-down')}` : ''}
         ${!pinned && els.length === 1 && els[0].type === 'image' && els[0].tex ? capt('data-pact="editeq"', 'text', 'Edit', 'Edit equation') : ''}
+        ${!pinned && this.selectedGraph() ? capt('data-pact="editgraph"', 'graph', 'Edit', 'Edit graph: change its equations, sliders or view') : ''}
         ${!pinned && els.length === 1 && els[0].type === 'image' && !els[0].locked && !els[0].pdf && !els[0].tex ? act('data-pact="crop"', 'crop', 'Crop the picture') : ''}
         ${els.length === 1 && store.doc.pages.length > 1 ? `<button class="pv-btn has-cap ${sec === 'link' ? 'on' : ''}" data-sec="link" title="Link to a page" aria-label="Link to a page">${icon('link', 22)}<span class="pv-cap">Link</span></button>` : ''}
         ${capt('data-pact="keep"', 'star', 'Keep', 'Keep in My elements: put it on any page of any notebook later (Insert ▸ My elements)')}
@@ -2804,6 +2805,9 @@ export class App {
       store.setTool({ shapeFill: f });
     } else if (d.trows || d.tcols) {
       store.mapEls(store.selection, (el) => (el.type === 'table' ? resizeTable(el, Number(d.trows ?? 0), Number(d.tcols ?? 0)) : el));
+    } else if (d.pact === 'editgraph') {
+      const g = this.selectedGraph();
+      if (g) openGraph(this.root, this.board, g);
     } else if (d.pact === 'editeq') {
       const one = store.selectedEls()[0];
       if (one?.type === 'image' && one.tex) void import('./equation').then((m) => m.openEquation(this.root, this.board, one));
@@ -2989,6 +2993,13 @@ export class App {
   }
 
   /** The one block (with its label) that Auto set can seat, when exactly that is selected. */
+  /** The panel of the graph chosen (all chosen things are pieces of one graph), for Edit graph. */
+  private selectedGraph(): PathEl | null {
+    const els = store.selectedEls();
+    const panel = els.find((e): e is PathEl => e.type === 'path' && !!e.graph);
+    return panel && panel.group && els.every((e) => e.group === panel.group) ? panel : null;
+  }
+
   private autoSetBlock(): PathEl | null {
     return loneBlockOf(store.selectedEls());
   }

@@ -1,0 +1,95 @@
+// Timer (Dec 2026 redesign): every old function is still there (times, Start / Pause / Resume, Reset, amber in the last
+// 10 s, time's up, small pill, drag, close) and the new ones work (− / + and typed time, +30 s while running,
+// stopwatch, Big). Screenshots go to SHOTS (if set).
+const { chromium } = require('playwright');
+const { check, finish } = require('./lib.cjs');
+const SHOTS = process.env.SHOTS;
+(async () => {
+  const b = await chromium.launch();
+  const page = await (await b.newContext({ viewport: { width: 1280, height: 820 } })).newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.clock.install();
+  await page.goto(process.env.URL || 'http://localhost:5173/');
+  await page.clock.runFor(1500);
+  await page.evaluate(() => localStorage.removeItem('teachly.timer'));
+  const act = (a) => page.evaluate((a) => { const x = document.createElement('button'); x.dataset.act = a; document.querySelector('.tb-left').appendChild(x); x.click(); x.remove(); }, a);
+  await act('timer');
+  await page.clock.runFor(400);
+  const t = () => page.$eval('.tmr [data-t]', (e) => e.textContent);
+  const sub = () => page.$eval('.tmr [data-s]', (e) => e.textContent);
+  check('opens ready at 1:00', (await t()) === '1:00' && (await sub()) === 'Ready');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/timer-ready.png` });
+  await page.click('.tmr [data-p="300"]');
+  check('5 min chip sets 5:00 and is marked', (await t()) === '5:00' && (await page.$eval('.tmr [data-p="300"]', (e) => e.classList.contains('on'))));
+  await page.click('.tmr .tm-step[data-adj="30"]');
+  check('+ adds 30 s', (await t()) === '5:30');
+  await page.click('.tmr .tm-step[data-adj="-30"]');
+  await page.click('.tmr .tm-step[data-adj="-30"]');
+  check('− takes 30 s off', (await t()) === '4:30');
+  await page.fill('.tmr [data-min]', '0');
+  await page.fill('.tmr [data-sec]', '20');
+  await page.press('.tmr [data-sec]', 'Enter');
+  check('typing 0 min 20 sec sets 0:20', (await t()) === '0:20');
+  await page.click('.tmr [data-a="go"]');
+  await page.clock.runFor(5200);
+  check('Start counts down (0:15 after 5 s)', (await t()) === '0:15' && (await sub()) === 'Answer now');
+  check('while running, the setter and the times fade back (no jump)', await page.$eval('.tmr .tm-set', (e) => getComputedStyle(e).pointerEvents === 'none' && e.offsetHeight > 0));
+  await page.click('.tmr .tm-more');
+  check('+30 s while running', (await t()) === '0:45');
+  await page.click('.tmr [data-a="go"]');
+  const p1 = await t();
+  await page.clock.runFor(3000);
+  check('Pause holds the time and says Paused / Resume', (await t()) === p1 && (await sub()) === 'Paused' && (await page.$eval('.tmr [data-go]', (e) => e.textContent)) === 'Resume');
+  await page.click('.tmr [data-a="go"]');
+  await page.clock.runFor(36000);
+  check('last 10 s: amber', await page.$eval('.tmr', (e) => e.classList.contains('warn')));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/timer-warn.png` });
+  await page.clock.runFor(10000);
+  check("time's up: red, says so", (await sub()) === "Time's up!" && (await page.$eval('.tmr', (e) => e.classList.contains('done'))));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/timer-done.png` });
+  await page.click('.tmr [data-a="reset"]');
+  check('Reset brings back the set time', (await t()) === '0:20' && (await sub()) === 'Ready');
+  // small pill and back
+  await page.click('.tmr [data-a="mini"]');
+  check('— makes it a small pill', await page.$eval('.tmr', (e) => e.classList.contains('mini') && e.offsetWidth < 160));
+  await page.click('.tmr .tm-ring');
+  check('tapping the pill opens it again', await page.$eval('.tmr', (e) => !e.classList.contains('mini')));
+  // drag by the ring
+  const r0 = await page.$eval('.tmr', (e) => e.getBoundingClientRect().left);
+  const ring = await page.$eval('.tmr .tm-ring', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(ring.x, ring.y);
+  await page.mouse.down();
+  await page.mouse.move(ring.x - 120, ring.y, { steps: 6 });
+  await page.mouse.up();
+  check('drags by the ring', (await page.$eval('.tmr', (e) => e.getBoundingClientRect().left)) < r0 - 80);
+  // stopwatch
+  await page.click('.tmr [data-mode="up"]');
+  check('Stopwatch starts at 0:00, no time setter', (await t()) === '0:00' && !(await page.isVisible('.tmr .tm-set')));
+  await page.click('.tmr [data-a="go"]');
+  await page.clock.runFor(65000);
+  check('Stopwatch counts up (1:05)', (await t()) === '1:05' && (await sub()) === 'Counting');
+  await page.click('.tmr [data-a="go"]');
+  await page.click('.tmr [data-a="reset"]');
+  check('Stopwatch reset', (await t()) === '0:00');
+  // Big
+  const w0 = await page.$eval('.tmr', (e) => e.getBoundingClientRect().width);
+  await page.click('.tmr [data-a="big"]');
+  const w1 = await page.$eval('.tmr', (e) => e.getBoundingClientRect().width);
+  check('Big makes it larger for the class', w1 > w0 * 1.4, `${w0} → ${w1}`);
+  const rb = await page.$eval('.tmr', (e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  check('Big stays on the screen', rb);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/timer-big.png` });
+  await page.click('.tmr [data-a="close"]');
+  await page.clock.runFor(400);
+  check('close removes it', !(await page.$('.tmr')));
+  await act('timer');
+  await page.clock.runFor(400);
+  check('opens again remembering Stopwatch and Big', await page.$eval('.tmr', (e) => e.dataset.mode === 'up' && e.classList.contains('big')));
+  await act('timer');
+  await page.clock.runFor(400);
+  check('the Timer button closes it too', !(await page.$('.tmr')));
+  check('no page errors', errs.length === 0, errs.join('|'));
+  await b.close();
+  finish();
+})();
