@@ -222,7 +222,7 @@ export function trackTaps(): void {
 }
 
 /** Windows that open from a button and take the liquid-glass open/close (styles.css "Liquid glass everywhere"). */
-const LIQUID = '.library, .legal, .guide, .sv-box, .dl-box, .dl-card, .wn-card, .panel, .pages-panel, .pgs, .subj-panel, .speed-card, .slot-pick';
+const LIQUID = '.library, .legal, .guide, .sv-box, .dl-box, .dl-card, .wn-card, .panel, .pages-panel, .pgs, .subj-panel, .speed-card, .slot-pick, .tmr';
 
 /**
  * Every window in LIQUID that appears grows out of the button last tapped, as a glass drop (owner, 18 Dec: "har

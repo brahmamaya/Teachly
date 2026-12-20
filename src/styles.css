@@ -12688,3 +12688,71 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
 .panel.gr-panel :is(.gr-x, .gr-add, .gr-extabs button:not(.on), .mpad-tabs button:not(.on), .gr-seg button:not(.on)) { background: transparent; }
 .panel.gr-panel .gr-dot { border-width: 2px; }
 .panel.gr-panel .gr-extabs button.on { border-width: 1px; }
+
+/* ---------- Timer v2 (widgets/timer.ts, owner 20 Dec "timer ko v redesign karo"): the same teal card as before, a
+   big ring, Timer / Stopwatch, a time you can set (− mm:ss +), one row of times, Reset · Start · +30 s, and Big for
+   the class board. Small pill while students work. Only the ring and the numbers change while it runs. ---------- */
+.tmr {
+  --t-text: #f0fdfa; --t-soft: rgba(204, 251, 241, 0.75); --t-line: rgba(204, 251, 241, 0.22); --t-fill: rgba(255, 255, 255, 0.08); --t-ring: #5eead4; --t-acc: #ccfbf1; --t-dark: #064e47;
+  position: fixed; z-index: 4700; width: 316px; padding: 12px 16px 16px; border-radius: 30px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  color: var(--t-text); font-family: 'Exo 2', system-ui, sans-serif; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(170deg, rgba(17, 94, 89, 0.97), rgba(12, 60, 56, 0.98));
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: box-shadow 0.3s;
+}
+.tmr.big { zoom: 1.65; }
+.tmr button { border: 0; font-family: inherit; color: inherit; transition: transform 0.12s, background-color 0.2s, color 0.2s, opacity 0.2s; }
+.tmr button:active { transform: scale(0.93); }
+.tm-head { width: 100%; display: flex; align-items: center; gap: 4px; cursor: grab; touch-action: none; }
+.tm-seg { flex: 1; display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--t-fill); justify-self: start; margin-right: auto; max-width: max-content; }
+.tm-seg button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: transparent; font-size: 12.5px; font-weight: 700; color: var(--t-soft); }
+.tm-seg button.on { background: var(--t-acc); color: var(--t-dark); }
+.tm-icon { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--t-fill); display: grid; place-items: center; }
+.tm-ring { position: relative; width: 220px; height: 220px; cursor: grab; touch-action: none; }
+.tm-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tm-track { fill: none; stroke: var(--t-line); stroke-width: 10; }
+.tm-prog { fill: none; stroke: var(--t-ring); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear, stroke 0.3s; }
+.tmr[data-mode='up'] .tm-prog { transition: stroke 0.3s; }
+.tm-time { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 14px; font: 800 62px/1 'Exo 2', system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.tm-time[data-len='5'] { font-size: 56px; }
+.tm-time[data-len='7'] { font-size: 42px; }
+.tm-sub { position: absolute; left: 0; right: 0; bottom: 54px; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: var(--t-soft); }
+.tm-set { display: flex; align-items: center; gap: 6px; }
+.tm-step { width: 40px; height: 40px; border-radius: 50%; background: var(--t-fill); font-size: 22px; line-height: 1; }
+.tm-num { display: flex; flex-direction: column; align-items: center; }
+.tm-num input { width: 52px; padding: 4px 0; border: 1px solid var(--t-line); border-radius: 10px; background: rgba(0, 0, 0, 0.18); color: var(--t-text); font: 800 22px 'Exo 2', system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; }
+.tm-num input:focus { outline: 2px solid var(--t-ring); outline-offset: 1px; }
+.tm-num small { font-size: 10.5px; color: var(--t-soft); margin-top: 2px; }
+.tm-colon { font: 800 22px 'Exo 2', system-ui, sans-serif; margin-bottom: 16px; }
+.tm-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.tm-chip { padding: 7px 11px; border-radius: 999px; background: var(--t-fill); box-shadow: inset 0 0 0 1px var(--t-line); font-size: 13px; font-weight: 700; }
+.tm-chip.on { background: var(--t-acc); color: var(--t-dark); box-shadow: none; }
+.tm-ctrl { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.tm-reset, .tm-more { justify-self: center; padding: 8px 12px; border-radius: 999px; background: transparent; font-size: 13.5px; font-weight: 700; color: var(--t-soft); }
+.tm-more { background: var(--t-fill); color: var(--t-text); }
+.tm-go { min-width: 112px; height: 54px; padding: 0 22px; border-radius: 999px; background: var(--t-acc); color: var(--t-dark) !important; font-size: 18px; font-weight: 800; box-shadow: 0 3px 0 #7fcfc2; }
+.tm-go:active { box-shadow: 0 1px 0 #7fcfc2; }
+/* what each state needs: a fresh timer has nothing to reset; the stopwatch has no time to set; while it runs the
+   time setter and the times fade back (kept in place: the card never jumps) */
+.tmr[data-fresh='true'] .tm-reset { opacity: 0; pointer-events: none; }
+.tmr[data-mode='up'] :is(.tm-set, .tm-presets, .tm-more) { display: none; }
+.tmr.running :is(.tm-set, .tm-presets) { opacity: 0.35; pointer-events: none; transition: opacity 0.2s; }
+.tmr:not(.running):not(.done) .tm-more { opacity: 0; pointer-events: none; }
+/* last 10 seconds: amber; time up: red, a soft glow */
+.tmr.warn { --t-ring: #fbbf24; }
+.tmr.warn .tm-time { color: #fde68a; }
+.tmr.done { --t-ring: #f87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.55), 0 22px 50px rgba(0, 0, 0, 0.42); animation: tm-glow 1s ease-in-out 3; }
+.tmr.done .tm-time { color: #fecaca; }
+@keyframes tm-glow { 50% { box-shadow: 0 0 0 9px rgba(248, 113, 113, 0.25), 0 22px 50px rgba(0, 0, 0, 0.42); } }
+/* the small pill: just the ring and the time; tap it to open again */
+.tmr.mini { width: auto; flex-direction: row; padding: 8px; gap: 0; border-radius: 999px; }
+.tmr.mini > :not(.tm-ring) { display: none; }
+.tmr.mini .tm-ring { width: 108px; height: 108px; cursor: pointer; }
+.tmr.mini .tm-time { font-size: 28px; padding-bottom: 0; }
+.tmr.mini .tm-time[data-len='5'] { font-size: 23px; }
+.tmr.mini .tm-time[data-len='7'] { font-size: 17px; }
+.tmr.mini .tm-sub { display: none; }
+@media (prefers-reduced-motion: reduce) { .tmr, .tmr.done { animation: none; } .tm-prog { transition: none; } }
+@media (max-width: 700px), (max-height: 520px) { .tmr.big { zoom: 1.2; } }
