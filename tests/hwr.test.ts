@@ -62,3 +62,11 @@ describe('handwriting: decoding', () => {
     expect(decodeLine(a.lp, a.T, a.C, lex)).toBe('Newton');
   });
 });
+
+describe('handwriting: flat strokes', () => {
+  it('the long bar of a written T above its word stays on that line', () => {
+    const word = [0, 1, 2, 3].map((i) => st([20 + i * 20, 10], [30 + i * 20, 40]));
+    const bar = st([0, 8], [70, 5]); // the bar of a T, a little above the top of the letters
+    expect(splitLines([bar, ...word]).lines.length).toBe(1);
+  });
+});

@@ -32,6 +32,14 @@ async function write(p, text, x, y, s) {
   p.on('request', (r) => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1'].includes(u.hostname) && !u.protocol.startsWith('data') && !u.protocol.startsWith('blob')) outside.push(r.url()); });
   await p.goto(process.env.URL || 'http://localhost:5173/');
   await p.waitForTimeout(1500);
+  if (process.env.OFFLINE) {
+    // the built app with its service worker: once installed, handwriting is read with the network off
+    await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => p.reload());
+    await p.waitForTimeout(4000);
+    await p.context().setOffline(true);
+    await p.reload();
+    await p.waitForTimeout(1500);
+  }
   await p.evaluate(() => { const { store } = window.__teachly; store.commit([{ ...store.page, els: [] }], 0); store.setTool({ tool: 'text', color: '#ef4444' }); });
   const els = () => p.evaluate(() => window.__teachly.store.page.els.map((e) => ({ type: e.type, text: e.text, x: e.x, y: e.y, color: e.color, fontSize: e.fontSize })));
 

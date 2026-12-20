@@ -28,12 +28,15 @@ function median(a: number[]): number {
 export interface InkLine { idx: number[]; box: Box }
 
 /** Puts strokes into written lines, top to bottom. A stroke joins the line whose middle is nearest its own middle (within
- *  ~0.8 of a usual letter's height); dots and short dashes (i-dots, full stops, the bar of a t) go to the nearest line. */
+ *  ~0.8 of a usual letter's height); dots and short dashes (i-dots, full stops) go to the nearest line. */
 export function splitLines(strokes: Pts[]): { lines: InkLine[]; unit: number } {
   const boxes = strokes.map(strokeBox);
   const hs = boxes.map((b) => b.y1 - b.y0);
   const unit = Math.max(median(hs.filter((h) => h > 0)), 1e-6);
   const small = (b: Box) => b.y1 - b.y0 < unit * 0.45 && b.x1 - b.x0 < unit * 1.2;
+  // how far apart two lines are: measured by the tall letters (capitals, digits, the bar of a T sits a capital's height up)
+  const sorted = hs.filter((h) => h > 0).sort((a, b) => a - b);
+  const tall = Math.max(sorted[Math.floor(sorted.length * 0.85)] ?? unit, unit);
   const order = boxes.map((_, i) => i).filter((i) => !small(boxes[i])).sort((a, b) => (boxes[a].y0 + boxes[a].y1) - (boxes[b].y0 + boxes[b].y1));
   const lines: { idx: number[]; mids: number[] }[] = [];
   for (const i of order) {
@@ -43,7 +46,7 @@ export function splitLines(strokes: Pts[]): { lines: InkLine[]; unit: number } {
       const d = Math.abs(median(l.mids) - m);
       if (d < bd) { bd = d; best = k; }
     });
-    if (best >= 0 && bd < unit * 0.8) { lines[best].idx.push(i); lines[best].mids.push(m); }
+    if (best >= 0 && bd < tall * 0.8) { lines[best].idx.push(i); lines[best].mids.push(m); }
     else lines.push({ idx: [i], mids: [m] });
   }
   // small marks: to the line whose box is nearest (an i-dot sits above, a full stop on the line)
