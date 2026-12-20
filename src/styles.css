@@ -12756,3 +12756,42 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
 .tmr.mini .tm-sub { display: none; }
 @media (prefers-reduced-motion: reduce) { .tmr, .tmr.done { animation: none; } .tm-prog { transition: none; } }
 @media (max-width: 700px), (max-height: 520px) { .tmr.big { zoom: 1.2; } }
+
+/* ---------- Scoreboard v2 (widgets/classroom.ts, owner 20 Dec "team opponents v"): the teams face each other (VS for
+   two), a big score to tap for +1, −1 / +1 / +5 / +10, a line saying who leads, a crown on the leader, Undo, Big. ---------- */
+body .panel.sb2-panel .panel-body { display: flex; flex-direction: column; gap: 12px; }
+.panel.sb2-panel.sb-big { zoom: 1.5; }
+.sb2-status { text-align: center; font: 600 15px 'Exo 2', system-ui, sans-serif; color: rgba(204, 251, 241, 0.85); min-height: 20px; }
+.sb2-status b { color: #fff; }
+.sb2-teams { display: grid; gap: 10px; align-items: stretch; }
+.sb2-teams.two { grid-template-columns: 1fr auto 1fr; }
+.sb2-teams.many { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.sb2-vs { align-self: center; font: 900 20px 'Exo 2', system-ui, sans-serif; letter-spacing: 0.06em; color: rgba(204, 251, 241, 0.55); }
+.sb2-team { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px 10px; border-radius: 18px; background: rgba(0, 0, 0, 0.16); box-shadow: inset 0 3px 0 var(--c); transition: box-shadow 0.25s, background-color 0.25s; }
+.sb2-team.lead { background: color-mix(in srgb, var(--c) 14%, rgba(0, 0, 0, 0.16)); box-shadow: inset 0 3px 0 var(--c), 0 0 0 2px var(--c); }
+.sb2-crown { position: absolute; top: -11px; left: 50%; translate: -50% 0; color: #facc15; opacity: 0; scale: 0.6; transition: opacity 0.2s, scale 0.25s cubic-bezier(0.34, 1.5, 0.64, 1); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+.sb2-team.lead .sb2-crown { opacity: 1; scale: 1; }
+body .panel.cls-panel input.sb2-name { width: 100%; padding: 4px; border-radius: 8px; text-align: center; font: 700 16px 'Exo 2', system-ui, sans-serif; }
+body .panel.cls-panel input.sb2-name:focus { background: rgba(0, 0, 0, 0.2) !important; outline: none; }
+.sb2-score { width: 100%; min-height: 96px; border: 0; border-radius: 14px; background: transparent; color: #f0fdfa; font: 800 76px/1 'Exo 2', system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 0.15s, transform 0.12s; }
+.sb2-teams.many .sb2-score { min-height: 76px; font-size: 58px; }
+.sb2-score:hover { background: rgba(255, 255, 255, 0.05); }
+.sb2-score:active { transform: scale(0.96); background: rgba(255, 255, 255, 0.08); }
+.sb2-score.bump { animation: sb-bump 0.3s cubic-bezier(0.34, 1.5, 0.64, 1); }
+@keyframes sb-bump { 40% { transform: scale(1.14); color: var(--c); } }
+.sb2-btns { display: flex; gap: 4px; width: 100%; }
+.sb2-btns button { flex: 1; padding: 8px 0; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.08); color: #f0fdfa; font: 700 14px 'Exo 2', system-ui, sans-serif; transition: transform 0.12s, background-color 0.15s; }
+.sb2-btns button.on { background: #ccfbf1; color: #064e47; }
+.sb2-btns button:active { transform: scale(0.92); }
+.sb2-bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.sb2-bar button { display: inline-flex; align-items: center; gap: 5px; padding: 8px 13px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #f0fdfa; font: 600 13px 'Exo 2', system-ui, sans-serif; transition: transform 0.12s, background-color 0.15s, opacity 0.2s; }
+.sb2-bar button:active { transform: scale(0.94); }
+.sb2-bar button:disabled { opacity: 0.4; }
+.sb2-bar button[aria-pressed='true'] { background: #ccfbf1; color: #064e47; }
+@media (max-width: 700px), (max-height: 520px) {
+  .panel.sb2-panel.sb-big { zoom: 1.15; }
+  .sb2-score { font-size: 56px; min-height: 72px; }
+  .sb2-teams.two { grid-template-columns: 1fr 1fr; }
+  .sb2-vs { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sb2-score.bump { animation: none; } .sb2-crown { transition: none; } }

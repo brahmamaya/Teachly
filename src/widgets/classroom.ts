@@ -4,6 +4,7 @@ import { compile, fmtNum } from '../mathexpr';
 import { isDarkColor, measureText } from '../renderer';
 import { store } from '../store';
 import type { TextEl } from '../types';
+import { icon } from '../ui/icons';
 import { beep, floatingPanel, toast } from '../ui/panel';
 
 // Classroom tools: random student picker, team scoreboard and calculator.
@@ -116,47 +117,113 @@ interface Team {
   score: number;
 }
 
+const SB_COLORS = ['#38bdf8', '#f472b6', '#facc15', '#4ade80', '#a78bfa', '#fb923c'];
+const CROWN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z"/></svg>';
+
+/**
+ * Team scoreboard (owner, 20 Dec: "team opponents v redesign"): the teams face each other (VS for two), each with a
+ * big score you tap for +1 and −1 / +1 / +5 / +10 under it, a line that says who leads and by how much, a crown on
+ * the leader, Undo for a wrong tap (also after Reset), + Team / − Team (2 to 6, names typed in place) and Big for
+ * the class board. Scores are kept on the device.
+ */
 export function openScoreboard(host: HTMLElement): void {
-  const body = floatingPanel(host, { id: 'score', title: 'Scoreboard', iconName: 'score', width: 420, className: 'cls-panel' });
+  const many = () => teams.length > 2;
+  const body = floatingPanel(host, { id: 'score', title: 'Scoreboard', iconName: 'score', width: 560, className: 'cls-panel sb2-panel' });
   if (!body) return;
   const teams = loadJSON<Team[]>('teachly.score', [
     { name: 'Team A', score: 0 },
     { name: 'Team B', score: 0 },
-  ]);
-  const colors = ['#38bdf8', '#f472b6', '#facc15', '#4ade80', '#a78bfa', '#fb923c'];
-  const render = () => {
+  ]).slice(0, 6);
+  const panel = body.closest('.panel') as HTMLElement;
+  if (loadJSON('teachly.scoreBig', false)) panel.classList.add('sb-big');
+  const undo: string[] = [];
+  const snap = () => {
+    undo.push(JSON.stringify(teams));
+    if (undo.length > 40) undo.shift();
+  };
+  const status = (): string => {
+    const sorted = teams.map((t) => t.score).sort((x, y) => y - x);
+    if (!sorted[0]) return 'Tap a score to give a point';
+    const leaders = teams.filter((t) => t.score === sorted[0]);
+    if (leaders.length > 1) return `Tie at ${sorted[0]}${leaders.length < teams.length ? `: ${leaders.map((t) => esc(t.name)).join(' and ')}` : ''}`;
+    return `<b>${esc(leaders[0].name)}</b> leads by ${sorted[0] - sorted[1]}`;
+  };
+  const render = (bumped = -1) => {
     const top = Math.max(...teams.map((t) => t.score));
     body.innerHTML = `
-      <div class="sb-teams">${teams
+      <div class="sb2-status" aria-live="polite">${status()}</div>
+      <div class="sb2-teams ${many() ? 'many' : 'two'}" data-n="${teams.length}">${teams
         .map(
-          (t, i) => `<div class="sb-team ${t.score === top && top > 0 ? 'lead' : ''}" style="--c:${colors[i % colors.length]}">
-          <input class="sb-name" data-i="${i}" value="${esc(t.name)}" aria-label="Team name">
-          <div class="sb-score">${t.score}</div>
-          <div class="sb-btns"><button class="btn" data-i="${i}" data-d="-1">−1</button><button class="btn primary" data-i="${i}" data-d="1">+1</button><button class="btn" data-i="${i}" data-d="5">+5</button></div>
+          (t, i) => `${i === 1 && !many() ? '<div class="sb2-vs" aria-hidden="true">VS</div>' : ''}<div class="sb2-team ${t.score === top && top > 0 ? 'lead' : ''}" style="--c:${SB_COLORS[i % SB_COLORS.length]}">
+          <span class="sb2-crown">${CROWN}</span>
+          <input class="sb-name sb2-name" data-i="${i}" value="${esc(t.name)}" aria-label="Team ${i + 1} name" maxlength="24">
+          <button class="sb2-score ${i === bumped ? 'bump' : ''}" data-i="${i}" data-d="1" aria-label="${esc(t.name)}: ${t.score}. Tap for one point">${t.score}</button>
+          <div class="sb2-btns"><button data-i="${i}" data-d="-1" aria-label="One point less">−1</button><button data-i="${i}" data-d="1" class="on" aria-label="One point">+1</button><button data-i="${i}" data-d="5" aria-label="Five points">+5</button><button data-i="${i}" data-d="10" aria-label="Ten points">+10</button></div>
         </div>`,
         )
         .join('')}</div>
-      <div class="row gap"><button class="btn grow" data-add ${teams.length >= 6 ? 'disabled' : ''}>+ Team</button><button class="btn grow" data-remove ${teams.length <= 2 ? 'disabled' : ''}>− Team</button><button class="btn grow" data-reset>Reset</button></div>`;
+      <div class="sb2-bar">
+        <button data-add ${teams.length >= 6 ? 'disabled' : ''}>+ Team</button>
+        <button data-remove ${teams.length <= 2 ? 'disabled' : ''}>− Team</button>
+        <button data-undo ${undo.length ? '' : 'disabled'} title="Undo the last change">${icon('undo', 16)} Undo</button>
+        <button data-reset>Reset</button>
+        <button data-big aria-pressed="${panel.classList.contains('sb-big')}" title="Bigger for the class">${icon('fit', 16)} Big</button>
+      </div>`;
     saveJSON('teachly.score', teams);
   };
   body.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
-    if (!b) return;
+    if (!b || b.disabled) return;
+    let bumped = -1;
     if (b.dataset.d) {
-      const t = teams[Number(b.dataset.i)];
-      t.score = Math.max(0, t.score + Number(b.dataset.d));
-      if (Number(b.dataset.d) > 0) beep(660, 90, 1);
-    } else if (b.dataset.add !== undefined) teams.push({ name: `Team ${String.fromCharCode(65 + teams.length)}`, score: 0 });
-    else if (b.dataset.remove !== undefined) teams.pop();
-    else if (b.dataset.reset !== undefined) teams.forEach((t) => (t.score = 0));
-    render();
+      const i = Number(b.dataset.i), d = Number(b.dataset.d);
+      const t = teams[i];
+      if (d < 0 && t.score === 0) return;
+      snap();
+      t.score = Math.max(0, t.score + d);
+      if (d > 0) beep(660, 90, 1);
+      bumped = i;
+    } else if (b.dataset.add !== undefined) {
+      snap();
+      const used = new Set(teams.map((t) => t.name));
+      let k = 0;
+      while (used.has(`Team ${String.fromCharCode(65 + k)}`)) k++;
+      teams.push({ name: `Team ${String.fromCharCode(65 + k)}`, score: 0 });
+    } else if (b.dataset.remove !== undefined) {
+      snap();
+      teams.pop();
+    } else if (b.dataset.reset !== undefined) {
+      if (teams.every((t) => !t.score)) return;
+      snap();
+      teams.forEach((t) => (t.score = 0));
+      toast('Scores back to 0. Undo brings them back.');
+    } else if (b.dataset.undo !== undefined) {
+      const last = undo.pop();
+      if (!last) return;
+      teams.splice(0, teams.length, ...(JSON.parse(last) as Team[]));
+    } else if (b.dataset.big !== undefined) {
+      panel.classList.toggle('sb-big');
+      saveJSON('teachly.scoreBig', panel.classList.contains('sb-big'));
+      // keep it on the screen at its new size
+      const r = panel.getBoundingClientRect();
+      if (r.right > window.innerWidth - 8 || r.bottom > window.innerHeight - 8) {
+        const k = r.width / panel.offsetWidth || 1;
+        panel.style.left = `${Math.max(8, window.innerWidth - r.width - 8) / k}px`;
+        panel.style.top = `${Math.max(8, Math.min(r.top, window.innerHeight - r.height - 8)) / k}px`;
+      }
+    } else return;
+    render(bumped);
   });
   body.addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement;
     if (el.classList.contains('sb-name')) {
-      teams[Number(el.dataset.i)].name = el.value.trim() || 'Team';
+      teams[Number(el.dataset.i)].name = el.value.trim() || `Team ${Number(el.dataset.i) + 1}`;
       saveJSON('teachly.score', teams);
+      (body.querySelector('.sb2-status') as HTMLElement).innerHTML = status();
     }
+  });
+  body.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).classList.contains('sb-name') && e.key === 'Enter') (e.target as HTMLElement).blur();
   });
   render();
 }
