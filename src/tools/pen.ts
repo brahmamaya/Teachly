@@ -43,7 +43,13 @@ interface Live {
   steady: InkFilter | null;
   /** Time of the last pointer event (the samples in between are spread evenly over the gap). */
   lastT: number;
+  /** See-through / swelling pens (not a marker, not along a ruler): drawn whole on the wet layer; how many numbers
+   *  of pts (and guessed points) it showed last frame, so an unchanged line is not drawn again. */
+  wetN?: number;
 }
+
+/** A line drawn whole on the wet-ink layer each frame (the pens whose width or opacity is not even). */
+const solid = (l: Live): boolean => !l.marker && !l.snapper && !l.snapped;
 
 /** Where the line drawn up to point i ends (the end of piece i-1, or the first point). */
 function lineEnd(P: number[], i: number, n: number): [number, number] {
@@ -129,7 +135,7 @@ export class PenTool implements Tool {
         l.snapAt = calmMotion() || document.documentElement.classList.contains('lite') ? 0 : performance.now();
         if (l.fast) fastInkEnd(l.fast[0], l.fast[1], true);
         l.fast = undefined;
-        if (l.marker) this.board.renderWet();
+        if (l.marker || l.wetN !== undefined) this.board.renderWet();
         navigator.vibrate?.(10);
         this.board.invalidate('overlay');
       }
@@ -196,9 +202,20 @@ export class PenTool implements Tool {
     return l.marker && !l.snapped ? l : null;
   }
 
-  /** Once per frame: put what was written since the last frame on the wet layer. */
+  /**
+   * Once per frame: put what was written since the last frame on the wet layer. The pens whose line swells or is
+   * see-through (highlighter, brush, …) are drawn whole there again: on the wet layer, which on classroom boards is
+   * only a box around the writing (they were on the full-screen overlay: a whole-screen copy every frame on a board).
+   */
   frame(): void {
-    for (const l of this.live.values()) if (l.marker && !l.snapped) this.drawWet(l);
+    let redraw = false;
+    for (const l of this.live.values()) {
+      if (l.marker && !l.snapped) this.drawWet(l);
+      else if (solid(l) && l.wetN !== l.pts.length + l.predicted.length) redraw = true;
+    }
+    if (!redraw) return;
+    const b = this.wetBounds();
+    if (!b || !this.board.wetFit(...b)) this.board.renderWet(true);
   }
 
   tipAt(): [number, number] | null {
@@ -249,15 +266,16 @@ export class PenTool implements Tool {
   wetBounds(): [number, number, number, number] | null {
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, pad = 0;
     for (const l of this.live.values()) {
-      if (!l.marker || l.snapped) continue;
-      const P = l.pts;
-      for (let i = 0; i < P.length; i += 3) {
-        if (P[i] < x1) x1 = P[i];
-        if (P[i] > x2) x2 = P[i];
-        if (P[i + 1] < y1) y1 = P[i + 1];
-        if (P[i + 1] > y2) y2 = P[i + 1];
+      if (!(l.marker && !l.snapped) && !solid(l)) continue;
+      for (const P of [l.pts, l.predicted]) {
+        for (let i = 0; i < P.length; i += 3) {
+          if (P[i] < x1) x1 = P[i];
+          if (P[i] > x2) x2 = P[i];
+          if (P[i + 1] < y1) y1 = P[i + 1];
+          if (P[i + 1] > y2) y2 = P[i + 1];
+        }
       }
-      pad = Math.max(pad, this.pad(l));
+      pad = Math.max(pad, l.marker ? this.pad(l) : l.size * 1.8 + 3 * this.board.px);
     }
     return x1 <= x2 ? [x1 - pad, y1 - pad, x2 + pad, y2 + pad] : null;
   }
@@ -279,6 +297,16 @@ export class PenTool implements Tool {
       ctx.stroke(markerPath(l.sm, last));
       l.drawnTo = last;
       [l.midX, l.midY] = lineEnd(l.sm, last, l.sm.length / 3);
+      any = true;
+    }
+    for (const l of this.live.values()) {
+      if (!solid(l)) continue;
+      // exactly what the overlay drew before (and the finished line draws): same path, same opacity
+      ctx.globalAlpha = styleAlpha(l.style);
+      ctx.fillStyle = l.color;
+      ctx.fill(freehandPath(l.predicted.length ? l.pts.concat(l.predicted) : l.pts, { style: l.style, size: l.size, sim: l.sim }, false));
+      ctx.globalAlpha = 1;
+      l.wetN = l.pts.length + l.predicted.length;
       any = true;
     }
     return any;
@@ -374,7 +402,9 @@ export class PenTool implements Tool {
     // Re-arm hold detection only when the pen actually moved noticeably.
     const n = l.pts.length;
     if (n >= 6 && dist(l.pts[n - 3], l.pts[n - 2], l.pts[n - 6], l.pts[n - 5]) > 2 * this.board.px) this.armHold(p.id, l);
-    this.board.invalidate('overlay');
+    // drawn on the wet layer in the next frame (frame()); a line along a ruler stays on the overlay
+    if (solid(l)) this.board.schedule();
+    else this.board.invalidate('overlay');
   }
 
   up(p: Ptr): void {
@@ -389,7 +419,7 @@ export class PenTool implements Tool {
       const t = tapeAt(store.page.els, l.pts[0], l.pts[1], 2 * this.board.px);
       if (t) {
         toggleTape(t);
-        if (l.marker) this.board.renderWet();
+        if (l.marker || l.wetN !== undefined) this.board.renderWet();
         this.board.invalidate('overlay');
         return;
       }
@@ -417,10 +447,12 @@ export class PenTool implements Tool {
     // Scribble to erase: a quick back-and-forth scribble over writing rubs
     // that writing out (and leaves no ink of its own).
     if (!l.snapped && !l.snapper && store.settings.scribbleErase !== false && this.scribbleErase(l)) {
-      if (l.marker) this.board.renderWet();
+      if (l.marker || l.wetN !== undefined) this.board.renderWet();
       this.board.invalidate('overlay');
       return;
     }
+    // a see-through line's wet copy goes in the very frame the finished line shows (never both at once)
+    if (l.wetN !== undefined && !l.snapped) this.board.wetWithInk = true;
     store.addEls([el]);
     this.board.invalidate('overlay');
   }
@@ -547,6 +579,8 @@ export class PenTool implements Tool {
         if (this.tipLine() !== l) this.drawStub(ctx, l);
         continue;
       }
+      // the pens with uneven lines are on the wet layer (redrawWet()); only a line along a ruler is drawn here
+      if (solid(l)) continue;
       const raw = l.predicted.length ? l.pts.concat(l.predicted) : l.pts;
       const pts = raw;
       ctx.globalAlpha = styleAlpha(l.style);

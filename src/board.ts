@@ -69,16 +69,39 @@ const FINGER_TOOLS = new Set<ToolId>(['select', 'text', 'fill', 'tape']);
 /**
  * Android classroom boards (and devices with few cores / little memory)
  * run in "lite" mode: fewer pixels per layer, no blur effects.
+ * Settings ▸ Board mode sets it by hand (on or off, from the next opening); missing = decided by the device.
  */
 export function liteDevice(): boolean {
+  const set = store.settings.boardMode;
+  if (typeof set === 'boolean') return set;
   const nav = navigator as Navigator & { deviceMemory?: number };
+  const mq = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches;
+  return liteFrom({
+    ua: navigator.userAgent,
+    cores: navigator.hardwareConcurrency,
+    memory: nav.deviceMemory,
+    touch: navigator.maxTouchPoints || 0,
+    fine: mq('(any-pointer: fine)'),
+    hover: mq('(any-hover: hover)'),
+    minScreen: Math.min(screen.width, screen.height),
+    robot: navigator.webdriver === true,
+  });
+}
+
+/** The rule behind liteDevice(), from the facts a browser gives. */
+export function liteFrom(d: { ua: string; cores?: number; memory?: number; touch: number; fine: boolean; hover: boolean; minScreen: number; robot?: boolean }): boolean {
   // iPad / iPhone are fast, but Safari reports a small, rounded core count: never take them for a classroom board.
-  const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const apple = /iPad|iPhone/.test(d.ua) || (/Macintosh/.test(d.ua) && d.touch > 1);
   if (apple) return false;
-  const modest = (navigator.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 3;
-  const android = /Android/i.test(navigator.userAgent);
-  const bigScreen = Math.min(screen.width, screen.height) >= 700;
-  return modest || (android && bigScreen);
+  const modest = (d.cores || 8) <= 4 || (d.memory ?? 8) <= 3;
+  const android = /Android/i.test(d.ua);
+  const bigScreen = d.minScreen >= 700;
+  // Chrome on a big Android panel opens sites as on a computer ("desktop site") and then leaves "Android" out of
+  // its name: a big screen that only knows touch (no mouse, trackpad or pen that can hover) is a classroom board too.
+  // (Not in the browser checks under e2e/: their pretend touch screen would look the same, and they pick board mode
+  // themselves with a small core count.)
+  const touchOnly = d.touch > 0 && !d.fine && !d.hover && !d.robot;
+  return modest || (bigScreen && (android || touchOnly));
 }
 
 /** When a finger or pen last touched or moved on the board (background work waits until the teacher pauses). */
@@ -113,6 +136,11 @@ export class Board {
   private wetDirty = false;
   /** Finished lines just went onto the ink layer: clear the wet layer in the next frame (not the same one). */
   private wetLater = false;
+  /**
+   * A see-through line (highlighter, brush, …) just finished: its wet copy goes in the same frame as it appears on the
+   * ink layer (one frame with both showed it twice as dark).
+   */
+  wetWithInk = false;
   /**
    * A small canvas that follows the pen tip and holds only the last bit of the line being written. Each full-screen
    * canvas that changes in a frame must be copied whole to the screen; with the tip on its own small canvas, writing
@@ -863,10 +891,13 @@ export class Board {
     return ctx;
   }
 
-  /** Clear the wet ink and let the tool redraw what is still being written. */
-  renderWet(): void {
+  /**
+   * Clear the wet ink and let the tool redraw what is still being written. `keepBox`: on classroom boards the wet canvas
+   * stays where and as big as it is (a tool redrawing its line every frame there: no new canvas each frame).
+   */
+  renderWet(keepBox = false): void {
     const ctx = this.wetCtx;
-    if (this.wetFull) {
+    if (this.wetFull || keepBox) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, this.wet.width, this.wet.height);
     } else {
@@ -893,12 +924,13 @@ export class Board {
     if (this.dirty.has('ink')) this.renderInk();
     // The view moved: refresh the wet layer now. A line finished (now on the ink layer, drawn the same): clear the wet
     // layer in the next frame, so one frame never changes both big canvases (a lift stays as quick as writing).
-    if (this.wetDirty && (this.dirty.has('bg') || this.wetLater)) this.renderWet();
+    if (this.wetDirty && (this.dirty.has('bg') || this.wetLater || this.wetWithInk)) this.renderWet();
     else if (this.wetDirty && this.dirty.has('ink')) this.wetLater = true;
     for (const t of this.tools.values()) t.frame?.();
     this.renderTip();
     if (this.dirty.has('overlay') || this.animating) this.renderOverlay();
     this.dirty.clear();
+    this.wetWithInk = false;
     if (this.animating) this.invalidate('overlay');
     if (this.wetLater) this.schedule();
   }
