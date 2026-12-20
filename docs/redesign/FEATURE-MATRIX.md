@@ -25,7 +25,7 @@ Built by reading the source (`src/ui/app.ts`, `library.ts`, `pages.ts`, `pagegri
 | 16 | **Large buttons** (bigger toolbar for boards/fingers) | `ui/scale.ts` | none | Menu ▸ Settings ▸ Large buttons (off by default, compact stays) | C | `redesign.cjs` (34 px → 52 px, and back) | new |
 | 17 | Edit toolbar: position top/bottom, height, align, show/hide buttons, Simple toolbar, Show all | `ui/app.ts tbedit` | Menu ▸ Edit toolbar | unchanged | A | `simple-ui.cjs` | kept |
 | 18 | Floating hexagon dock | `ui/app.ts renderHex` | Edit toolbar ▸ Floating hexagon | unchanged (its menus now open at the toolbar) | A | `pages-tap-hex.cjs` | kept |
-| 19 | Subject helper (Physics Class 11 Laws of Motion, 46+ pieces) | `ui/subjectpanel.ts`, `subjects/*` | Menu ▸ Subject | unchanged | A | `subject-nlm.cjs`, `subject-smart.cjs`, `block-magnet.cjs`, `wedge-angle.cjs`, `mirrored-wedge.cjs` | kept |
+| 19 | Subject helper (Physics Class 11 Laws of Motion, 46+ pieces) | `ui/subjectpanel.ts`, `subjects/*` | Menu ▸ Subject | unchanged | A | `subject-nlm.cjs`, `subject-smart.cjs`, `block-magnet.cjs`, `wedge-angle.cjs` | kept |
 | **Core tools (toolbar, left)** |||||||||
 | 20 | Select (tap, lasso, move, resize, rotate, groups) | `tools/select.ts` | toolbar, key V | unchanged | A | `move-pages.cjs`, `persistence.cjs` (every element selectable and movable) | kept |
 | 21 | Slide (hand) mode: move/zoom the board | `board.ts` | toolbar hand | unchanged | A | `friend-requests.cjs` (one finger slides, draws nothing) | kept |
