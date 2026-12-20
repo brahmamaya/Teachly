@@ -32,7 +32,8 @@ const { check, finish } = require('./lib.cjs');
   check('on: the button says "Read only"', (await page.evaluate(() => getComputedStyle(document.querySelector('.tb-ro-label')).opacity)) === '1');
   const left = await page.evaluate(() => [...document.querySelectorAll('.tb-left > *, .tb-right > *')].filter((e) => getComputedStyle(e).display !== 'none' && e.offsetWidth).map((e) => e.dataset.act).join(','));
   check('on: only Read only, Screenshot and Pages stay on the bar (no empty gap)', left === 'readonly,shot,pages', left);
-  check('on: the writing tools fade away', (await page.evaluate(() => getComputedStyle(document.querySelector('.tb-left [data-tool=pen]')).opacity)) === '0');
+  // (the bar now folds the tools away to no width, so they are gone either by fading or by folding; never tappable)
+  check('on: the writing tools fade away', await page.evaluate(() => { const e = document.querySelector('.tb-left [data-tool=pen]'), c = getComputedStyle(e); return (c.opacity === '0' || e.getBoundingClientRect().width < 1) && c.pointerEvents === 'none'; }));
   const cam0 = await page.evaluate(() => JSON.stringify(window.teachly.board.cam));
   await draw(400);
   check('on: the pen writes nothing (it slides the board)', (await n()) === n0 && (await page.evaluate(() => JSON.stringify(window.teachly.board.cam))) !== cam0);
