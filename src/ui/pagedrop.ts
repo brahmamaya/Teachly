@@ -41,12 +41,15 @@ export function dragOver(x: number, y: number, count: number): void {
   const r = list.getBoundingClientRect();
   const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   let el = inside ? (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('.page-thumb') ?? null : null;
-  // Between two thumbnails, or just beside one: the nearest page up or down (forgiving for a pen or a big finger).
+  // Between two thumbnails, or just beside one: the nearest page (forgiving for a pen or a big finger). Measured both
+  // across and down: the list shows the thumbnails in columns, and just below the right one is not the left one's page.
   if (!el && inside) {
     let best = 48;
     for (const t of list.querySelectorAll<HTMLElement>('.page-thumb')) {
       const b = t.getBoundingClientRect();
-      const d = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
+      const dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
+      const dx = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
+      const d = Math.hypot(dx, dy);
       if (d < best) {
         best = d;
         el = t;

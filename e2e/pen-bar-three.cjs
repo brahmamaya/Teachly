@@ -1,4 +1,4 @@
-// The pen strip shows the teacher's three pens and a small arrow (+7); the arrow opens all ten pens. Press and hold a
+// The pen strip shows the teacher's three pens and a small arrow (+8); the arrow opens all eleven pens. Press and hold a
 // pen to make it one of the three (a teal clip marks them; three at most, take one out first; at least one); kept.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
@@ -29,7 +29,7 @@ const { check, finish } = require('./lib.cjs');
   await p.waitForTimeout(400);
   s = await pens();
   const stars = await p.$$eval('.pop-tray .pt-pen', (a) => a.filter((x) => x.querySelector('.pt-clipm')).map((x) => x.dataset.style));
-  check('the arrow opens all ten pens, the three in the bar with the teal clip', s.length === 10 && stars.join() === 'fineliner,pen,highlighter', JSON.stringify({ n: s.length, stars }));
+  check('the arrow opens all eleven pens, the three in the bar with the teal clip', s.length === 11 && stars.join() === 'fineliner,pen,highlighter', JSON.stringify({ n: s.length, stars }));
   await hold('marker');
   check('a fourth star is refused while three are in the bar', !(await p.evaluate(() => window.__teachly.store.settings.favPens)) && !!(await p.$('.toast')));
   const before = await p.evaluate(() => window.__teachly.store.tool.penStyle);
