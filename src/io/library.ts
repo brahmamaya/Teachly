@@ -157,6 +157,9 @@ const backupKey = (id: string, v: number) => `bak:${id}:v${v}`;
  *     transaction, and only if no newer revision of the notebook is already stored.
  * Writes run one after another, so an older save can never finish after a newer one.
  */
+/** Records found unreadable while saving (shown in the save error, so a photo of it says what is wrong). */
+export const unreadable = new Set<string>();
+
 async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; saved: boolean }> {
   const doc = input.id ? input : { ...input, id: uid() };
   const id = doc.id!;
@@ -171,47 +174,53 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
   const { pages: _pages, ...rest } = stored;
   const head: StoredHead = { ...rest, pages: [], pageKeys: keysNow };
   const write = (pagesNow: (readonly [string, Page, Page])[]) => atomic<boolean>((os, done, guard) => {
-    // Only the small revision note is read to detect a newer stored version: reading the whole old
-    // notebook back (a structured clone of every page) cost a long stall at every save of a big notebook.
-    const gv = os.get(`rv:${id}`);
+    // A record the device can no longer read (seen on a classroom board: every save failed with "Storage error")
+    // must not stop the notebook from being saved: it is treated as missing, and a list that could not be read is
+    // left as it is rather than replaced by a shorter one.
+    const read = (key: string, ok: (v: unknown, readable: boolean) => void) => {
+      const r = os.get(key);
+      r.onsuccess = guard(() => ok(r.result, true));
+      r.onerror = (ev) => {
+        ev.preventDefault(); // keep the write going
+        ev.stopPropagation();
+        unreadable.add(`${key} (${r.error?.name ?? 'error'})`);
+        guard(() => ok(undefined, false))();
+      };
+    };
     const proceed = (curRev: number | undefined) => {
       // A newer revision is already stored (another window, a slow older save): keep it.
       if (curRev !== undefined && curRev > (stored.rev ?? 0)) return done(false);
-      const gi = os.get(INDEX);
-      gi.onsuccess = guard(() => {
-        const gr = os.get(SRCREFS);
-        gr.onsuccess = guard(() => {
-          const list = (gi.result as NotebookMeta[] | undefined) ?? [];
+      read(INDEX, (listV, listOk) => {
+        read(SRCREFS, (refsV, refsOk) => {
+          const list = (listV as NotebookMeta[] | undefined) ?? [];
           const prev = list.find((m) => m.id === id);
           const meta: NotebookMeta = { id, title: doc.title, updated: Date.now(), pages: doc.pages.length, thumb: thumb || prev?.thumb || '', folder: folder ?? prev?.folder ?? '', portrait: isPortrait(doc) };
           if (prev?.trashed) meta.trashed = prev.trashed;
           if (prev?.cover) meta.cover = prev.cover;
           if (prev?.fav) meta.fav = true;
-          const refs = (gr.result as Record<string, string[]> | undefined) ?? {};
+          const refs = (refsV as Record<string, string[]> | undefined) ?? {};
           for (const k of Object.keys(refs)) refs[k] = refs[k].filter((x) => x !== id);
           for (const k of uses) (refs[k] ??= []).push(id);
           for (const k of Object.keys(refs)) if (!refs[k].length) delete refs[k];
           for (const [k, page] of pagesNow) os.put(page, k);
           // pages taken out of the notebook since the last save are removed
-          const gh = os.get(`nb:${id}`);
-          gh.onsuccess = guard(() => {
-            const before = (gh.result as StoredHead | undefined)?.pageKeys ?? [];
+          read(`nb:${id}`, (headV) => {
+            const before = (headV as StoredHead | undefined)?.pageKeys ?? [];
             const now = new Set(keysNow);
             for (const k of before) if (!now.has(k)) os.delete(k);
             os.put(head, `nb:${id}`);
           });
           os.put(stored.rev ?? 0, `rv:${id}`);
-          os.put([meta, ...list.filter((m) => m.id !== id)], INDEX);
-          os.put(refs, SRCREFS);
+          if (listOk) os.put([meta, ...list.filter((m) => m.id !== id)], INDEX);
+          if (refsOk) os.put(refs, SRCREFS);
           done(true);
         });
       });
     };
-    gv.onsuccess = guard(() => {
-      if (typeof gv.result === 'number') return proceed(gv.result);
+    read(`rv:${id}`, (rv) => {
+      if (typeof rv === 'number') return proceed(rv);
       // A notebook saved before revision notes existed: read it once.
-      const gd = os.get(`nb:${id}`);
-      gd.onsuccess = guard(() => proceed((gd.result as Doc | undefined)?.rev === undefined ? (gd.result ? 0 : undefined) : (gd.result as Doc).rev));
+      read(`nb:${id}`, (old) => proceed((old as Doc | undefined)?.rev === undefined ? (old ? 0 : undefined) : (old as Doc).rev));
     });
   });
   let saved: boolean;
