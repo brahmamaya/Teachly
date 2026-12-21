@@ -66,6 +66,18 @@ async function write(p, text, x, y, s) {
   check('a formula is read as written (F=ma)', e[0] && e[0].text.replace(/\s/g, '') === 'F=ma', e[0] && e[0].text);
   check('a word with a capital is read (Newton)', e[1] && e[1].text === 'Newton', e[1] && e[1].text);
 
+  // a scribble (a drawing, not writing): the reader is not sure, so it stays as ink instead of turning into wrong text
+  await p.evaluate(() => { const { store } = window.__teachly; store.commit([{ ...store.page, els: [] }], 0); });
+  const zig = [[300, 420], [330, 380], [345, 470], [380, 360], [395, 480], [430, 390], [470, 470], [480, 365]];
+  await p.mouse.move(...zig[0]); await p.mouse.down();
+  for (const [x, y] of zig.slice(1)) await p.mouse.move(x, y, { steps: 6 });
+  await p.mouse.up();
+  await p.mouse.move(520, 400); await p.mouse.down(); await p.mouse.move(600, 460, { steps: 6 }); await p.mouse.move(540, 360, { steps: 6 }); await p.mouse.up();
+  await p.waitForTimeout(3500);
+  e = await els();
+  check('a scribble the reader is not sure of stays as ink', e.length === 2 && e.every((x) => x.type === 'path'), JSON.stringify(e.map((x) => x.type + (x.text ? ':' + x.text : ''))));
+  await p.evaluate(() => { const { store } = window.__teachly; store.commit([{ ...store.page, els: [] }], 0); });
+
   await p.mouse.click(700, 600);
   await p.waitForTimeout(300);
   check('a tap still opens a text box to type', !!(await p.$('.text-editor')));

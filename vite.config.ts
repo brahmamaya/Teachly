@@ -33,11 +33,12 @@ function precacheList(): Plugin {
 
 /**
  * Content-Security-Policy for the web build: only Teachly's own files run,
- * nothing is loaded from or sent to other sites. (Not in the single-file
+ * nothing is loaded from or sent to other sites ('wasm-unsafe-eval' only lets the bundled handwriting reader's
+ * WebAssembly run; it does not allow eval of scripts). (Not in the single-file
  * pen-drive version, which inlines its scripts.)
  */
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
   "media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 /**
  * The PDF library (jsPDF) contains the address of a public CDN for one output mode that Teachly never uses.

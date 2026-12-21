@@ -70,3 +70,32 @@ describe('handwriting: flat strokes', () => {
     expect(splitLines([bar, ...word]).lines.length).toBe(1);
   });
 });
+
+describe('handwriting: unsure lines', () => {
+  it('a line the reader is not sure of comes back empty (it stays as handwriting, not wrong text)', () => {
+    const a = cols('_a~o_r~n_e~c_');
+    expect(decodeLine(a.lp, a.T, a.C, null)).toBe('');
+    const b = cols('_a_r_e_');
+    expect(decodeLine(b.lp, b.T, b.C, null)).toBe('are');
+  });
+});
+
+describe('handwriting: reader', () => {
+  it('the WebAssembly SIMD reader gives the same answer as the plain JavaScript one', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { LineReader } = await import('../src/hwr/net');
+    const b = (readFileSync as unknown as (p: URL) => Uint8Array)(new URL('../public/hwr/line.bin', import.meta.url));
+    const buf = () => b.slice().buffer as ArrayBuffer;
+    const fast = new LineReader(buf()), plain = new LineReader(buf(), false);
+    expect((fast as unknown as { s: unknown }).s).toBeTruthy();
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const w of [8, 124]) {
+      const img = new Float32Array(32 * w).map(() => (rnd() < 0.2 ? rnd() : 0));
+      const a = fast.read(img, w).lp, c = plain.read(img, w).lp;
+      let d = 0;
+      for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - c[i]));
+      expect(d).toBeLessThan(1e-3);
+    }
+  });
+});
