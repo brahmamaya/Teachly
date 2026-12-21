@@ -53,8 +53,10 @@ def main(src):
         man = json.loads((src / folder / 'covers.json').read_text())
         assert man['size'] == [1600, 1200] and man['title_zone'] == {'x0': 128, 'y0': 560, 'x1': 740, 'y1': 1110}, folder
         rows = []
-        for c in sorted(man['covers'], key=lambda c: c['number']):
+        # half of each set (the odd numbers: every topic family keeps a cover; owner, 21 Dec, to halve the app size)
+        for c in sorted((c for c in man['covers'] if c['number'] % 2), key=lambda c: c['number']):
             svg = (src / folder / c['files']['svg']).read_text()
+            svg = re.sub(r'<c2pa:manifest>.*?</c2pa:manifest>', '', svg, flags=re.S).replace(' xmlns:c2pa="http://c2pa.org/manifest"', '')
             svg = re.sub(r'<text[\s>].*?</text>', lambda m: convert(m.group(0)), svg, flags=re.S)
             assert '<text' not in svg and '<image' not in svg and '<script' not in svg and 'href="http' not in svg, c['id']
             (OUT / f"{c['id']}.svg").write_text(svg)

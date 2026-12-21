@@ -1,4 +1,4 @@
-// Notebook covers: 360 pictures, 30 for each of 12 subjects (coverart/<id>.svg, brought in with
+// Notebook covers: 180 pictures, 15 for each of 12 subjects (the odd numbers of the 30 made) (coverart/<id>.svg, brought in with
 // tools/covers/import_covers.py). Each picture is 4 : 3 (1600 x 1200) and keeps its lower left empty (the
 // "title zone", x 128-740, y 560-1110): the notebook's name is written there. A wide notebook shows the whole
 // picture; a tall one shows the drawing (right part) over the cover colour, with the name below it.
@@ -53,11 +53,16 @@ const OLD: Record<string, string> = {
 /** The cover a saved id stands for. Any id that is not one of today's covers still gets a cover (never none). */
 export function coverById(id: string | undefined): Cover | undefined {
   if (!id) return undefined;
-  const now = BY_ID.get(id) ?? BY_ID.get(OLD[id] ?? '');
-  if (now) return now;
   const m = /^([a-z]{3})-(\d{1,2})$/.exec(id);
-  if (m && SUBJECT_ID[m[1]]) return BY_ID.get(`${SUBJECT_ID[m[1]]}_${m[2].padStart(2, '0')}`);
-  return COVER_GROUPS[0].covers[0];
+  const want = BY_ID.has(id) ? id : OLD[id] ?? (m && SUBJECT_ID[m[1]] ? `${SUBJECT_ID[m[1]]}_${m[2].padStart(2, '0')}` : id);
+  return BY_ID.get(want) ?? BY_ID.get(halved(want)) ?? COVER_GROUPS[0].covers[0];
+}
+
+/** Half of the covers were taken out (owner, 21 Dec: the app was too big): a notebook that had an even-numbered one
+ *  gets the one before it, the same kind of picture in the same colours (physics_02 -> physics_01). */
+function halved(id: string): string {
+  const m = /^(.+)_(\d\d)$/.exec(id);
+  return m && +m[2] % 2 === 0 ? `${m[1]}_${String(+m[2] - 1).padStart(2, '0')}` : id;
 }
 
 /** Which tab a cover belongs to. */
