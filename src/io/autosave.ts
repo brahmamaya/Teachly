@@ -112,14 +112,14 @@ async function run(): Promise<void> {
 }
 
 function retryLater(): void {
-  clearTimeout(timer);
-  timer = window.setTimeout(() => void run(), Math.min(30_000, 2000 * 2 ** Math.min(failures, 4)));
+  // through schedule(), so a retry also waits until the pen is lifted
+  schedule(Math.min(30_000, 2000 * 2 ** Math.min(failures, 4)));
 }
 
 /** Save soon (and again a bit later if a pen is down). */
 function schedule(ms = 900): void {
   clearTimeout(timer);
-  ms = Math.min(10_000, Math.max(ms, lastWriteMs * 12));
+  ms = Math.min(30_000, Math.max(ms, Math.min(10_000, lastWriteMs * 12)));
   timer = window.setTimeout(function kick() {
     // Never write in the middle of a line: wait until the pen or finger is lifted (at most 20 s).
     if (busy() && waited < 20_000) {

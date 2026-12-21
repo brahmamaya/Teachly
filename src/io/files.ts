@@ -55,11 +55,12 @@ function base64Of(blob: Blob): Promise<string> {
 }
 
 /** Android app: send a big file in 3 MB pieces, one after another, letting the screen breathe between them. */
-export async function saveInPieces(app: AndroidBridge, blob: Blob, name: string, mime: string, quiet = false): Promise<boolean> {
+export async function saveInPieces(app: AndroidBridge, blob: Blob, name: string, mime: string, quiet = false, pause?: () => Promise<void>): Promise<boolean> {
   const id = app.saveBegin?.(name, mime);
   if (!id) return false;
   const PIECE = 3 * 1024 * 1024;
   for (let at = 0; at < blob.size; at += PIECE) {
+    await pause?.();
     if (!app.saveChunk!(id, await base64Of(blob.slice(at, at + PIECE)))) return false;
     await new Promise((r) => setTimeout(r, 0));
   }

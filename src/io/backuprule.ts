@@ -9,6 +9,8 @@ export interface AutoInfo {
   first?: number;
   /** Since when the backup has been held back because the library shrank (after 14 days the smaller set is taken as wanted). */
   shrunk?: number;
+  /** When an automatic backup was last started (so a failing one is not retried every few minutes). */
+  tried?: number;
 }
 
 /**
