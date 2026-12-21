@@ -17,3 +17,10 @@ How the Text tool's handwriting-to-text reader was made. Nothing here runs in th
 
 Licences: EMNIST is built from NIST Special Database 19; the fonts are only drawn into training pictures (no font
 ships); the word list is SCOWL (notice in `public/hwr/LICENSE.txt`).
+
+## Fast loops (WebAssembly SIMD)
+
+`src/hwr/simd.ts` holds the convolution and dense loops as WebAssembly SIMD (~1.7 KB, made by
+`node tools/hwr/gen-simd.mjs`, which needs the dev-only package `wabt`: `WABT=<path to wabt> node tools/hwr/gen-simd.mjs`).
+Without WebAssembly SIMD the reader uses the same loops in plain JavaScript (same results; tested in tests/hwr.test.ts).
+The page CSP allows `wasm-unsafe-eval` only for this; it does not allow eval of scripts.
