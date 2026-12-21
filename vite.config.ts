@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { readdirSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -70,6 +71,8 @@ export default defineConfig({
     __BUILD__: JSON.stringify(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
   },
   plugins: [precacheList(), csp(), noOutsideAddresses()],
+  // the PDF library's SVG and HTML parts are never used: leave them out (src/io/nothing.ts)
+  resolve: { alias: { canvg: fileURLToPath(new URL('./src/io/nothing.ts', import.meta.url)), dompurify: fileURLToPath(new URL('./src/io/nothing.ts', import.meta.url)) } },
   build: {
     // Older Android boards run older browsers: translate newer syntax.
     target: ['es2019', 'chrome80', 'safari14'],

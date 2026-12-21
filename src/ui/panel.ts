@@ -87,10 +87,6 @@ export function closePanel(id: string): void {
   fadeOut(el, 180);
 }
 
-export function isPanelOpen(id: string): boolean {
-  return open.has(id);
-}
-
 /**
  * Move `el` by dragging `handle`. A drag starts only after the finger has moved a little, so a tap on a button inside
  * the handle still presses that button (and the tap that ended a drag never presses one). Text boxes and sliders keep

@@ -20,7 +20,7 @@ const JSZip = require('../node_modules/jszip');
   await page.waitForTimeout(1500);
   await page.click('[data-pop=menu]');
   await page.waitForTimeout(400);
-  check('the menu has one Open file row for PDF, PowerPoint and Word', !!(await page.$('.gn-row[data-act=open] small')));
+  check('the menu has one Open file row for PDF and Word', !!(await page.$('.gn-row[data-act=open] small')));
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.gn-row[data-act=open]')]);
   check('the file picker takes .docx', /\.docx/.test(await fc.element().getAttribute('accept')));
   await fc.setFiles({ name: 'motion.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: buf });

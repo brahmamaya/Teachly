@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
@@ -45,6 +46,8 @@ export default defineConfig({
   },
   publicDir: false,
   plugins: [inlineEverything()],
+  // the PDF library's SVG and HTML parts are never used: leave them out (src/io/nothing.ts)
+  resolve: { alias: { canvg: fileURLToPath(new URL('./src/io/nothing.ts', import.meta.url)), dompurify: fileURLToPath(new URL('./src/io/nothing.ts', import.meta.url)) } },
   build: {
     outDir: 'dist-single',
     // Older Android boards run older browsers: translate newer syntax.
