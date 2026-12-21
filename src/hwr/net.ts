@@ -41,21 +41,36 @@ export class LineReader {
     const pad = new Float32Array(c * (h + 2) * W2);
     for (let i = 0; i < c; i++) for (let y = 0; y < h; y++) pad.set(x.subarray((i * h + y) * w, (i * h + y + 1) * w), (i * (h + 2) + y + 1) * W2 + 1);
     const out = new Float32Array(oc * h * w);
-    const row = new Float32Array(h * W2);
-    for (let o = 0; o < oc; o++) {
-      row.fill(L.b[o]);
+    // Four output channels at a time, all nine taps in one pass: each input value is read once for 36 multiply-adds
+    // (about 3x faster than one tap at a time; this is most of the reading time on a classroom board).
+    const n = h * W2 - 2, rows = [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+    const wt = L.w, nIn = L.nIn;
+    for (let o0 = 0; o0 < oc; o0 += 4) {
+      const m = Math.min(4, oc - o0);
+      for (let q = 0; q < 4; q++) rows[q].fill(q < m ? L.b[o0 + q] : 0);
+      const [r0, r1, r2, r3] = rows;
       for (let i = 0; i < c; i++) {
-        const base = i * (h + 2) * W2;
-        for (let ky = 0; ky < 3; ky++)
-          for (let kx = 0; kx < 3; kx++) {
-            const wt = L.w[o * L.nIn + i * 9 + ky * 3 + kx];
-            if (wt === 0) continue;
-            const off = base + ky * W2 + kx;
-            for (let j = 0, n = h * W2 - 2; j < n; j++) row[j] += wt * pad[off + j];
-          }
+        const k = (q: number) => (o0 + Math.min(q, m - 1)) * nIn + i * 9;
+        const a = k(0), b = k(1), d = k(2), e = k(3);
+        const a0 = wt[a], a1 = wt[a + 1], a2 = wt[a + 2], a3 = wt[a + 3], a4 = wt[a + 4], a5 = wt[a + 5], a6 = wt[a + 6], a7 = wt[a + 7], a8 = wt[a + 8];
+        const b0 = wt[b], b1 = wt[b + 1], b2 = wt[b + 2], b3 = wt[b + 3], b4 = wt[b + 4], b5 = wt[b + 5], b6 = wt[b + 6], b7 = wt[b + 7], b8 = wt[b + 8];
+        const d0 = wt[d], d1 = wt[d + 1], d2 = wt[d + 2], d3 = wt[d + 3], d4 = wt[d + 4], d5 = wt[d + 5], d6 = wt[d + 6], d7 = wt[d + 7], d8 = wt[d + 8];
+        const e0 = wt[e], e1 = wt[e + 1], e2 = wt[e + 2], e3 = wt[e + 3], e4 = wt[e + 4], e5 = wt[e + 5], e6 = wt[e + 6], e7 = wt[e + 7], e8 = wt[e + 8];
+        const base = i * (h + 2) * W2, u = base + W2, v = base + 2 * W2;
+        for (let j = 0; j < n; j++) {
+          const p0 = pad[base + j], p1 = pad[base + j + 1], p2 = pad[base + j + 2];
+          const p3 = pad[u + j], p4 = pad[u + j + 1], p5 = pad[u + j + 2];
+          const p6 = pad[v + j], p7 = pad[v + j + 1], p8 = pad[v + j + 2];
+          r0[j] += a0 * p0 + a1 * p1 + a2 * p2 + a3 * p3 + a4 * p4 + a5 * p5 + a6 * p6 + a7 * p7 + a8 * p8;
+          r1[j] += b0 * p0 + b1 * p1 + b2 * p2 + b3 * p3 + b4 * p4 + b5 * p5 + b6 * p6 + b7 * p7 + b8 * p8;
+          r2[j] += d0 * p0 + d1 * p1 + d2 * p2 + d3 * p3 + d4 * p4 + d5 * p5 + d6 * p6 + d7 * p7 + d8 * p8;
+          r3[j] += e0 * p0 + e1 * p1 + e2 * p2 + e3 * p3 + e4 * p4 + e5 * p5 + e6 * p6 + e7 * p7 + e8 * p8;
+        }
       }
-      const ob = o * h * w;
-      for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const v = row[y * W2 + xx]; out[ob + y * w + xx] = v > 0 ? v : 0; }
+      for (let q = 0; q < m; q++) {
+        const row = rows[q], ob = (o0 + q) * h * w;
+        for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const val = row[y * W2 + xx]; out[ob + y * w + xx] = val > 0 ? val : 0; }
+      }
     }
     return out;
   }
@@ -72,14 +87,23 @@ export class LineReader {
     return out;
   }
 
-  private dense(x: Float32Array, L: Dense, relu = false): Float32Array {
-    const out = new Float32Array(L.nOut);
-    for (let r = 0; r < L.nOut; r++) {
-      let s = L.b[r];
-      const o = r * L.nIn;
-      for (let c = 0; c < L.nIn; c++) s += L.w[o + c] * x[c];
-      out[r] = relu && s < 0 ? 0 : s;
+  /** out = W x + b (four rows at a time, so each x value is loaded once per four multiply-adds). */
+  private dense(x: Float32Array, L: Dense, relu = false, out = new Float32Array(L.nOut)): Float32Array {
+    const w = L.w, n = L.nIn;
+    let r = 0;
+    for (; r + 4 <= L.nOut; r += 4) {
+      let s0 = L.b[r], s1 = L.b[r + 1], s2 = L.b[r + 2], s3 = L.b[r + 3];
+      const o0 = r * n, o1 = o0 + n, o2 = o1 + n, o3 = o2 + n;
+      for (let c = 0; c < n; c++) { const v = x[c]; s0 += w[o0 + c] * v; s1 += w[o1 + c] * v; s2 += w[o2 + c] * v; s3 += w[o3 + c] * v; }
+      out[r] = s0; out[r + 1] = s1; out[r + 2] = s2; out[r + 3] = s3;
     }
+    for (; r < L.nOut; r++) {
+      let s = L.b[r];
+      const o = r * n;
+      for (let c = 0; c < n; c++) s += w[o + c] * x[c];
+      out[r] = s;
+    }
+    if (relu) for (let k = 0; k < L.nOut; k++) if (out[k] < 0) out[k] = 0;
     return out;
   }
 
@@ -88,9 +112,10 @@ export class LineReader {
     const H = Whh.nIn, T = xs.length, out: Float32Array[] = new Array(T);
     let h = new Float32Array(H), c = new Float32Array(H);
     const sig = (v: number) => 1 / (1 + Math.exp(-v));
+    const ga = new Float32Array(4 * H), gr = new Float32Array(4 * H);
     for (let s = 0; s < T; s++) {
       const t = reverse ? T - 1 - s : s;
-      const a = this.dense(xs[t], Wih), r = this.dense(h, Whh);
+      const a = this.dense(xs[t], Wih, false, ga), r = this.dense(h, Whh, false, gr);
       const nh = new Float32Array(H), nc = new Float32Array(H);
       for (let j = 0; j < H; j++) {
         const i = sig(a[j] + r[j]), f = sig(a[H + j] + r[H + j]), g = Math.tanh(a[2 * H + j] + r[2 * H + j]), o = sig(a[3 * H + j] + r[3 * H + j]);

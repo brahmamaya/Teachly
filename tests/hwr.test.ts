@@ -70,3 +70,12 @@ describe('handwriting: flat strokes', () => {
     expect(splitLines([bar, ...word]).lines.length).toBe(1);
   });
 });
+
+describe('handwriting: unsure lines', () => {
+  it('a line the reader is not sure of comes back empty (it stays as handwriting, not wrong text)', () => {
+    const a = cols('_a~o_r~n_e~c_');
+    expect(decodeLine(a.lp, a.T, a.C, null)).toBe('');
+    const b = cols('_a_r_e_');
+    expect(decodeLine(b.lp, b.T, b.C, null)).toBe('are');
+  });
+});

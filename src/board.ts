@@ -248,10 +248,18 @@ export class Board {
     store.on('doc', () => this.ensureCam());
     store.on('camera', () => this.invalidate('bg', 'ink', 'overlay'));
     store.on('selection', () => this.invalidate('overlay'));
+    let active = store.tool.tool;
     store.on('tool', () => {
+      // the tool changed: the old one finishes up (the Text tool reads its waiting handwriting), the new one gets ready
+      if (store.tool.tool !== active) {
+        this.tools.get(active)?.onDeactivate?.();
+        active = store.tool.tool;
+        this.tools.get(active)?.onActivate?.();
+      }
       this.updateCursor();
       this.invalidate('overlay');
     });
+    queueMicrotask(() => this.tools.get(active)?.onActivate?.());
   }
 
   get tool(): Tool {

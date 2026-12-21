@@ -79,7 +79,7 @@ export function drawLine(strokes: Pts[], box: Box, unit: number): { data: Float3
   const k = 112 / h;
   const oy = 8 + (112 - (box.y1 - box.y0) * k) / 2;
   const W4 = Math.ceil(((box.x1 - box.x0) * k + 16) / 16) * 16;
-  // in the reader's worker there is no document: an OffscreenCanvas does the same drawing
+  // drawn on the page (an OffscreenCanvas where there is one); the worker only gets the pixels
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W4, 128) : Object.assign(document.createElement('canvas'), { width: W4, height: 128 });
   const g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
   g.fillStyle = '#000';

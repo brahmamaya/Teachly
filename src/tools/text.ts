@@ -172,7 +172,7 @@ export class TextEditor {
 }
 
 /** How long after the last stroke the handwriting is read (a teacher's pause between words is shorter). */
-const READ_AFTER = 1500;
+const READ_AFTER = 1100;
 
 export class TextTool implements Tool {
   cursor = 'text';
@@ -181,10 +181,13 @@ export class TextTool implements Tool {
   /** Where the finger or pen went down, until it either moves (handwriting) or lifts (a tap: type there). */
   private start: Ptr | null = null;
   private inking = false;
+  /** Farthest the pointer went from where it came down (screen px): under 6 px it was a tap, not writing. */
+  private travel = 0;
   /** Strokes written with the Text tool, waiting to be read as text (owner, 20 Dec: handwriting becomes typed text). */
   private pending: string[] = [];
   private timer = 0;
   private badge: HTMLElement | null = null;
+  private unsureAt = -Infinity;
 
   constructor(private board: Board, private editor: TextEditor) {
     store.on('leave', () => this.readNow());
@@ -202,12 +205,16 @@ export class TextTool implements Tool {
     clearTimeout(this.timer);
     this.start = p;
     this.inking = false;
-    // a tap close to fresh handwriting is part of it: an i-dot, a full stop
-    if (this.pending.length && this.nearPending(p)) this.beginInk(p);
+    this.travel = 0;
+    // A stylus or mouse writes from the first touch, so ink shows at once (owner, 21 Dec: "screen pe 1 sec late aa
+    // raha hai"); if it lifts without moving, that line is dropped and it is a tap. A finger waits for a small move (it
+    // may be a tap or a resting hand). A tap close to fresh handwriting is part of it: an i-dot, a full stop.
+    if (p.type !== 'touch' || (this.pending.length && this.nearPending(p))) this.beginInk(p);
   }
 
   move(p: Ptr): void {
     if (!this.start) return;
+    this.travel = Math.max(this.travel, Math.hypot(p.sx - this.start.sx, p.sy - this.start.sy));
     if (!this.inking) {
       if (Math.hypot(p.sx - this.start.sx, p.sy - this.start.sy) < 6) return;
       // "stylus only": a finger never writes
@@ -221,6 +228,10 @@ export class TextTool implements Tool {
     const s = this.start;
     this.start = null;
     if (!s) return;
+    if (this.inking && this.travel < 6 && p.type !== 'touch' && !(this.pending.length && this.nearPending(s))) {
+      this.inking = false;
+      this.pen.cancel();
+    }
     if (this.inking) {
       this.inking = false;
       const before = new Set(store.page.els.map((e) => e.id));
@@ -237,6 +248,12 @@ export class TextTool implements Tool {
     if (this.inking) this.pen.cancel();
     this.inking = false;
     this.start = null;
+  }
+
+  onActivate(): void {
+    // load the reader while the teacher gets ready to write: the first words are then read as fast as later ones
+    const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
+    idle(() => void import('../hwr').then((m) => m.warmReader()).catch(() => {}));
   }
 
   onDeactivate(): void {
@@ -302,6 +319,11 @@ export class TextTool implements Tool {
       for (const e of mine) used.add(e.id);
     }
     if (texts.length) store.replaceEls(used, texts);
+    // lines the reader was not sure of stay as handwriting (better than wrong text); say so now and then
+    if (used.size < paths.length && performance.now() - this.unsureAt > 20000) {
+      this.unsureAt = performance.now();
+      toast(texts.length ? 'Part of it was not clear, so it stays as handwriting' : 'Not clear enough to read, so it stays as handwriting', 3000);
+    }
   }
 
   /** A small "Reading…" pill under the writing while it is read. */

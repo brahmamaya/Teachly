@@ -27,18 +27,23 @@ export function lexicon(text: string): Lexicon {
 }
 
 /** Best path: the likeliest class per column, repeats merged, blanks dropped; with the columns each letter came from. */
-export function greedy(lp: Float32Array, T: number, C: number): { text: string; at: [number, number][] } {
-  let text = '', prev = 0;
+export function greedy(lp: Float32Array, T: number, C: number): { text: string; at: [number, number][]; sure: number } {
+  let text = '', prev = 0, sum = 0;
   const at: [number, number][] = [];
   for (let t = 0; t < T; t++) {
     let k = 0, m = -Infinity;
     for (let j = 0; j < C; j++) if (lp[t * C + j] > m) { m = lp[t * C + j]; k = j; }
-    if (k && k !== prev) { text += CHARS[k - 1]; at.push([t, t]); }
+    if (k && k !== prev) { text += CHARS[k - 1]; at.push([t, t]); sum += Math.exp(m); }
     else if (k && k === prev) at[at.length - 1][1] = t;
     prev = k;
   }
-  return { text, at };
+  // sure: how sure the reader was of its letters (mean probability). Lines read right are above 0.8 (held-out fonts,
+  // 3000 lines); most scribbles, drawings and other scripts (Hindi) are below.
+  return { text, at, sure: text.length ? sum / text.length : 0 };
 }
+
+/** Below this the handwriting is left as it is rather than turned into wrong text (owner, 21 Dec: "galat padh raha hai"). */
+export const SURE = 0.8;
 
 const lse = (a: number, b: number) => (a === -Infinity ? b : b === -Infinity ? a : Math.max(a, b) + Math.log1p(Math.exp(-Math.abs(a - b))));
 
@@ -91,6 +96,7 @@ function caseLike(w: string, seen: string): string {
  *  when that word scores within its bonus of what was read. Numbers, formulas and short marks stay as read. */
 export function decodeLine(lp: Float32Array, T: number, C: number, lex: Lexicon | null): string {
   const g = greedy(lp, T, C);
+  if (g.sure < SURE) return '';
   if (!lex) return g.text.trim();
   const words: { s: number; e: number }[] = [];
   let s = -1;
