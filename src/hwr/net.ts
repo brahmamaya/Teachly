@@ -2,9 +2,62 @@
  *  JavaScript on the device. Weights are int8 (public/hwr/line.bin, made by tools/hwr/export_line.py), loaded once,
  *  only when the teacher first writes with the Text tool. Nothing is sent anywhere. */
 
+import { SIMD_WASM } from './simd';
+
 export const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 =+-/().,?!:'";
 
-interface Dense { nOut: number; nIn: number; w: Float32Array; b: Float32Array }
+interface Dense { nOut: number; nIn: number; w: Float32Array; b: Float32Array; wp?: number; bp?: number }
+
+/** The heavy loops in WebAssembly SIMD (four numbers per step, ~3x faster on phones and boards; src/hwr/simd.ts). The
+ *  weights are copied in once; each call puts its input after them. null where the browser has no WebAssembly SIMD
+ *  (plain JavaScript is used then: same results). */
+class Simd {
+  private mem: WebAssembly.Memory;
+  private fconv: (...a: number[]) => void;
+  private fdense: (...a: number[]) => void;
+  private top = 0;
+  static make(t: Dense[]): Simd | null {
+    try {
+      const bin = Uint8Array.from(atob(SIMD_WASM), (ch) => ch.charCodeAt(0));
+      return new Simd(new WebAssembly.Instance(new WebAssembly.Module(bin)), t);
+    } catch {
+      return null;
+    }
+  }
+  private constructor(inst: WebAssembly.Instance, t: Dense[]) {
+    const e = inst.exports as unknown as { mem: WebAssembly.Memory; conv: (...a: number[]) => void; dense: (...a: number[]) => void };
+    this.mem = e.mem; this.fconv = e.conv; this.fdense = e.dense;
+    for (const L of t) { L.wp = this.put(L.w); L.bp = this.put(L.b); }
+  }
+  /** Room for n floats at the top (grows the memory when needed); returns its byte offset. */
+  private room(n: number, at = this.top): number {
+    const end = at + n * 4 + 64;
+    if (end > this.mem.buffer.byteLength) this.mem.grow(Math.ceil((end - this.mem.buffer.byteLength) / 65536));
+    return at;
+  }
+  private put(a: Float32Array): number {
+    const p = this.room(a.length);
+    new Float32Array(this.mem.buffer, p, a.length).set(a);
+    this.top = (p + a.length * 4 + 15) & ~15;
+    return p;
+  }
+  conv(x: Float32Array, c: number, h: number, w: number, L: Dense): Float32Array {
+    const W2 = w + 2, np = c * (h + 2) * W2 + 16, n4 = (h * W2 + 2) & ~3, no = L.nOut * h * w;
+    const pp = this.room(np + 4 * n4 + no + 16);
+    const rp = (pp + np * 4 + 15) & ~15, op = rp + 4 * n4 * 4;
+    const pad = new Float32Array(this.mem.buffer, pp, np);
+    pad.fill(0);
+    for (let i = 0; i < c; i++) for (let y = 0; y < h; y++) pad.set(x.subarray((i * h + y) * w, (i * h + y + 1) * w), (i * (h + 2) + y + 1) * W2 + 1);
+    this.fconv(pp, c, h, W2, L.wp!, L.bp!, L.nOut, op, rp);
+    return new Float32Array(this.mem.buffer, op, no).slice();
+  }
+  dense(x: Float32Array, L: Dense, out: Float32Array): void {
+    const xp = this.room(x.length + L.nOut + 8), op = (xp + x.length * 4 + 15) & ~15;
+    new Float32Array(this.mem.buffer, xp, x.length).set(x);
+    this.fdense(xp, L.nIn, L.wp!, L.bp!, L.nOut, op);
+    out.set(new Float32Array(this.mem.buffer, op, L.nOut));
+  }
+}
 
 /** Reads one int8 tensor: [nOut][nIn] int32s, per-row scales, biases, then the int8 weights (padded to 4 bytes). */
 function readTensors(buf: ArrayBuffer): Dense[] {
@@ -30,13 +83,16 @@ function readTensors(buf: ArrayBuffer): Dense[] {
 
 export class LineReader {
   private t: Dense[];
-  constructor(buf: ArrayBuffer) {
+  private s: Simd | null;
+  constructor(buf: ArrayBuffer, simd = true) {
     this.t = readTensors(buf);
     if (this.t.length !== 15) throw new Error('handwriting model: wrong shape');
+    this.s = simd && this.t.every((L) => L.nIn % 4 === 0 || L.nIn === 9) && this.t.slice(0, 5).every((L) => L.nOut % 4 === 0) ? Simd.make(this.t) : null;
   }
 
   /** 3x3 convolution (padding 1) + ReLU on [c][h][w]. */
   private conv(x: Float32Array, c: number, h: number, w: number, L: Dense): Float32Array {
+    if (this.s) return this.s.conv(x, c, h, w, L);
     const oc = L.nOut, W2 = w + 2;
     const pad = new Float32Array(c * (h + 2) * W2);
     for (let i = 0; i < c; i++) for (let y = 0; y < h; y++) pad.set(x.subarray((i * h + y) * w, (i * h + y + 1) * w), (i * (h + 2) + y + 1) * W2 + 1);
@@ -89,6 +145,11 @@ export class LineReader {
 
   /** out = W x + b (four rows at a time, so each x value is loaded once per four multiply-adds). */
   private dense(x: Float32Array, L: Dense, relu = false, out = new Float32Array(L.nOut)): Float32Array {
+    if (this.s && L.nIn % 4 === 0) {
+      this.s.dense(x, L, out);
+      if (relu) for (let k = 0; k < L.nOut; k++) if (out[k] < 0) out[k] = 0;
+      return out;
+    }
     const w = L.w, n = L.nIn;
     let r = 0;
     for (; r + 4 <= L.nOut; r += 4) {

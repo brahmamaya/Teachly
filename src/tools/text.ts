@@ -172,7 +172,7 @@ export class TextEditor {
 }
 
 /** How long after the last stroke the handwriting is read (a teacher's pause between words is shorter). */
-const READ_AFTER = 1100;
+const READ_AFTER = 1000;
 
 export class TextTool implements Tool {
   cursor = 'text';
