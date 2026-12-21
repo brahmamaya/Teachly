@@ -104,13 +104,40 @@ final class Updater {
             File out = new File(nx, path);
             File dir = out.getParentFile();
             if (dir != null && !dir.exists() && !dir.mkdirs()) throw new IOException("mkdir");
-            // Files with a content hash in their name never change: reuse them.
-            File have = new File(cur, path);
-            if (path.startsWith("assets/") && have.exists()) copy(new FileInputStream(have), out);
-            else write(out, get(BASE + path));
+            // Files with a content hash in their name never change: one already inside the APK is served from there
+            // (nothing to download or write), one from the last update is linked, not copied. Before, every update
+            // wrote the whole app (~30 MB) again a few seconds into a lesson, and slow classroom boards froze.
+            if (path.startsWith("assets/")) {
+                if (inApk(c, path)) continue;
+                File have = new File(cur, path);
+                if (have.isFile()) {
+                    link(have, out);
+                    continue;
+                }
+            }
+            write(out, get(BASE + path));
         }
         write(new File(nx, "app-update.json"), manifest);
         write(new File(nx, ".complete"), new byte[0]);
+    }
+
+    /** The APK has this web file (the page falls back to the APK's copy when the update folder has none). */
+    private static boolean inApk(Context c, String path) {
+        try {
+            c.getAssets().open("www/" + path).close();
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** The same file in a second place without writing it again (a hard link); a copy where links are not allowed. */
+    private static void link(File from, File to) throws IOException {
+        try {
+            android.system.Os.link(from.getPath(), to.getPath());
+        } catch (Exception e) {
+            copy(new FileInputStream(from), to);
+        }
     }
 
     private static byte[] get(String url) throws IOException {

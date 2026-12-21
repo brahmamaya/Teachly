@@ -260,15 +260,3 @@ export async function pageURL(src: string, early?: (url: string) => void): Promi
   const b = await pagePicture(src);
   return b ? URL.createObjectURL(b) : null;
 }
-
-/** The page as a data URL (for a .teachly file that travels to other devices). */
-export async function pageDataURL(src: string): Promise<string | null> {
-  const b = await pagePicture(src);
-  if (!b) return null;
-  return new Promise((ok) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result));
-    r.onerror = () => ok(null);
-    r.readAsDataURL(b);
-  });
-}
