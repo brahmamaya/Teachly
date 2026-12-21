@@ -8,10 +8,11 @@ import * as library from './io/library';
 import * as page from './page';
 import { store } from './store';
 import { calmMotion, toast } from './ui/panel';
-import { liteDevice } from './board';
+import { inputIdleFor, liteDevice } from './board';
 import { imageCacheSize } from './renderer';
 import './ui/install';
 import { IS_PANE } from './pane';
+import { startHangLog } from './hangs';
 
 // Big classroom boards have slow graphics chips: drop costly glass blur there.
 if (liteDevice()) document.documentElement.classList.add('lite');
@@ -95,6 +96,8 @@ function startApp(): void {
     );
   }
   (window as unknown as { teachly: App }).teachly = app;
+  // notes when the app stops answering, and what it was doing then (only on this device; see hangs.ts)
+  startHangLog(() => app.board.busyInput || inputIdleFor() < 300);
   // Android app: the daily backup file in Downloads/Physica Notes (kept when the app is removed); only when the board
   // has been quiet for a while, never while the teacher writes.
   if ('TeachlyAndroid' in window && !IS_PANE)

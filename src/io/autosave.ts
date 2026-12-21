@@ -1,5 +1,7 @@
 import { store } from '../store';
 import { coverMode, coverStale, pendingMigration, saveNotebookChecked, unreadable } from './library';
+import { doing } from '../hangs';
+
 
 // Autosave. Rules:
 //  - a change is saved about half a second after it is made (and never while a
@@ -87,7 +89,7 @@ async function run(): Promise<void> {
       set('saving');
       try {
         const t0 = performance.now();
-        const written = await saveNotebookChecked(doc);
+        const written = await doing('saving', () => saveNotebookChecked(doc));
         lastWriteMs = performance.now() - t0;
         if (!written) {
           set('conflict', 'A newer version of this notebook is already saved (another window?). Reload to see it.');

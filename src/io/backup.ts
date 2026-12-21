@@ -7,6 +7,7 @@ import { get, put } from './idb';
 import { backupAllowed, type AutoInfo } from './backuprule';
 import type { Doc } from '../types';
 import { whenQuiet } from '../board';
+import { doing } from '../hangs';
 
 // One file with every notebook (pictures and PDF pages inside), so the teacher's work survives an uninstall or a
 // new device: Menu ▸ Backup all notebooks makes it; opening it (Open file, or the offer on an empty library) brings
@@ -141,8 +142,8 @@ export async function autoBackupOnce(quiet: () => boolean): Promise<boolean> {
   try {
     await writeAuto({ ...(await readAuto()), tried: Date.now() });
     // made in small steps that wait while the teacher writes, so writing never lags because of it
-    const { blob, count } = await makeBackup(() => whenQuiet(4000));
-    if (!count || !(await saveInPieces(app, blob, BACKUP_NAME, 'application/octet-stream', true, () => whenQuiet(4000)))) return false;
+    const { blob, count } = await doing('backup', () => makeBackup(() => whenQuiet(4000)));
+    if (!count || !(await doing('backup', () => saveInPieces(app, blob, BACKUP_NAME, 'application/octet-stream', true, () => whenQuiet(4000))))) return false;
     await writeAuto({ ...(await readAuto()), day, sig, max: count0, shrunk: undefined });
     return true;
   } finally {
