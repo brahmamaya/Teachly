@@ -111,6 +111,12 @@ export function inputIdleFor(): number {
   return performance.now() - lastInputAt;
 }
 
+/** Waits until the teacher has not touched the board for `ms` (owner, 21 Dec: "jab likhta hoon to poora dhyan likhne
+ *  pe rahe"): background work (backup, retries, loading) calls this between its steps, so it pauses while writing. */
+export async function whenQuiet(ms = 3000): Promise<void> {
+  while (inputIdleFor() < ms) await new Promise((ok) => setTimeout(ok, Math.max(250, ms - inputIdleFor())));
+}
+
 export class Board {
   readonly el: HTMLElement;
   readonly bg: HTMLCanvasElement;

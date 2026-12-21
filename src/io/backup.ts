@@ -6,6 +6,7 @@ import { migrateDoc } from './migrate';
 import { get, put } from './idb';
 import { backupAllowed, type AutoInfo } from './backuprule';
 import type { Doc } from '../types';
+import { whenQuiet } from '../board';
 
 // One file with every notebook (pictures and PDF pages inside), so the teacher's work survives an uninstall or a
 // new device: Menu ▸ Backup all notebooks makes it; opening it (Open file, or the offer on an empty library) brings
@@ -29,11 +30,12 @@ interface BackupFile {
 }
 
 /** Every notebook (not the trash) in one file. Built a notebook at a time, so the board stays smooth meanwhile. */
-export async function makeBackup(): Promise<{ blob: Blob; count: number }> {
+export async function makeBackup(pause: () => Promise<void> = async () => {}): Promise<{ blob: Blob; count: number }> {
   const head = JSON.stringify({ app: 'physica-notes', kind: 'backup', v: 1, made: Date.now(), folders: await listFolders() });
   const parts: BlobPart[] = [head.slice(0, -1) + ',"notebooks":['];
   let count = 0;
   for (const m of await listNotebooks(false)) {
+    await pause();
     const doc = await loadNotebook(m.id);
     if (!doc) continue;
     const item: BackupNotebook = { meta: { id: m.id, title: m.title, folder: m.folder, cover: m.cover, fav: m.fav, updated: m.updated }, doc: { ...doc, pages: await inlinePictures(doc.pages) } };
@@ -123,6 +125,8 @@ export async function autoBackupOnce(quiet: () => boolean): Promise<boolean> {
   const last = await readAuto();
   if (!last.day && !last.max && !last.first) await writeAuto({ ...last, first: Date.now() });
   if (last.day === day) return false;
+  // a backup that could not be finished is tried again after 3 hours, not every 5 minutes (each try reads everything)
+  if (last.tried && Date.now() - last.tried < 3 * 3600_000) return false;
   const list = await listNotebooks(false);
   const sig = list.map((m) => `${m.id}:${m.updated}`).join('|');
   if (!list.length || sig === last.sig) return false;
@@ -135,8 +139,10 @@ export async function autoBackupOnce(quiet: () => boolean): Promise<boolean> {
   }
   running = true;
   try {
-    const { blob, count } = await makeBackup();
-    if (!count || !(await saveInPieces(app, blob, BACKUP_NAME, 'application/octet-stream', true))) return false;
+    await writeAuto({ ...(await readAuto()), tried: Date.now() });
+    // made in small steps that wait while the teacher writes, so writing never lags because of it
+    const { blob, count } = await makeBackup(() => whenQuiet(4000));
+    if (!count || !(await saveInPieces(app, blob, BACKUP_NAME, 'application/octet-stream', true, () => whenQuiet(4000)))) return false;
     await writeAuto({ ...(await readAuto()), day, sig, max: count0, shrunk: undefined });
     return true;
   } finally {

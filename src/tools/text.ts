@@ -1,4 +1,4 @@
-import type { Board, Ptr, Tool } from '../board';
+import { whenQuiet, type Board, type Ptr, type Tool } from '../board';
 import { hitTest, uid } from '../geometry';
 import { measureText, textFont } from '../renderer';
 import { store } from '../store';
@@ -252,8 +252,8 @@ export class TextTool implements Tool {
 
   onActivate(): void {
     // load the reader while the teacher gets ready to write: the first words are then read as fast as later ones
-    const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => void import('../hwr').then((m) => m.warmReader()).catch(() => {}));
+    // (only once the pen has been still for a moment, so it never competes with live writing)
+    void whenQuiet(1500).then(() => import('../hwr')).then((m) => m.warmReader()).catch(() => {});
   }
 
   onDeactivate(): void {
