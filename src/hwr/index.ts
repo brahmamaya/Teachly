@@ -6,6 +6,8 @@
 import { drawLine, splitLines, type Box, type Pts } from './lines';
 import { LineReader } from './net';
 import { decodeLine, lexicon, type Lexicon } from './decode';
+import { doing } from '../hangs';
+
 
 let ready: Promise<{ net: LineReader; lex: Lexicon | null }> | null = null;
 
@@ -79,7 +81,10 @@ export async function warmReader(): Promise<void> {
 }
 
 /** Reads strokes (PathEl.pts) as lines of text, top to bottom, off the page's thread when it can. */
-export async function readInk(strokes: Pts[]): Promise<ReadLine[]> {
+export function readInk(strokes: Pts[]): Promise<ReadLine[]> {
+  return doing('reading handwriting', () => readInkNow(strokes));
+}
+async function readInkNow(strokes: Pts[]): Promise<ReadLine[]> {
   const w = await getWorker();
   if (!w) return readInkHere(strokes);
   const { lines, unit } = splitLines(strokes);

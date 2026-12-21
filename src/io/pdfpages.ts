@@ -1,6 +1,8 @@
 import { inputIdleFor, liteDevice } from '../board';
 import { fitInPage } from '../page';
 import { getPagePicture, loadSourceBlob, putPagePicture } from './library';
+import { doing } from '../hangs';
+
 
 // Pages of an opened PDF, drawn only when they are needed.
 // The original file stays on the device; a page picture is made the first
@@ -137,7 +139,10 @@ async function pump(): Promise<void> {
 }
 
 /** The picture of a PDF page (stored, or drawn now). */
-export async function pagePicture(src: string): Promise<Blob | null> {
+export function pagePicture(src: string): Promise<Blob | null> {
+  return doing('PDF page', () => drawPagePicture(src));
+}
+async function drawPagePicture(src: string): Promise<Blob | null> {
   const at = parse(src);
   if (!at) return null;
   const kept = await getPagePicture(`pimg:${at.key}:${at.page}`);

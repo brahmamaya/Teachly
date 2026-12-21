@@ -3,6 +3,7 @@ import { liteDevice } from '../board';
 import { fadeOut } from './panel';
 import { hasFastInk } from '../io/fastink';
 import { store } from '../store';
+import { clearHangs, hangs } from '../hangs';
 
 // Settings > Check writing speed: the teacher writes for a few seconds and the card shows how smooth it was on this
 // device, with the facts that decide it (screen, drawing size, browser version, cores). Nothing is sent anywhere: the
@@ -72,8 +73,27 @@ export function speedCheck(host: HTMLElement, board: Board): void {
         ${row('Browser', chrome ? `Chrome ${chrome}` : safari ? `Safari ${safari}` : 'other')}
         ${row('Device', `${navigator.hardwareConcurrency || '?'} cores${nav.deviceMemory ? ` · ${nav.deviceMemory} GB` : ''} · ${liteDevice() ? 'board mode' : 'normal mode'}${typeof store.settings.boardMode === 'boolean' ? ' (Settings)' : ''}${'TeachlyAndroid' in window ? ' · Android app' : ''}`)}
       </div>
+      ${hangList()}
       <span>Nothing is sent: show this card when asking for help.</span>
       <button type="button" class="btn" data-sp-close>Close</button>`);
     card.querySelector('[data-sp-close]')?.addEventListener('click', () => fadeOut(card, 180));
   }, SECONDS * 1000 + 50);
+}
+
+/** The app's recent hangs (newest first): when, how long, and what was running then. */
+function hangList(): string {
+  const h = hangs().slice(0, 6);
+  if (!h.length) return '<div class="sp-hangs"><span>Hangs recorded</span><b>none</b></div>';
+  const ago = (t: number) => {
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+  };
+  const rows = h
+    .map((x) => `<li>${ago(x.at)} · <b>${(x.ms / 1000).toFixed(1)} s</b> · ${x.writing ? 'while writing' : 'not writing'}${x.during.length ? ` · ${x.during.join(', ')}` : ''}${x.mb ? ` · ${x.mb} MB` : ''}</li>`)
+    .join('');
+  queueMicrotask(() => document.querySelector('[data-sp-clear]')?.addEventListener('click', (e) => {
+    clearHangs();
+    (e.currentTarget as HTMLElement).closest('.sp-hangs')?.remove();
+  }));
+  return `<div class="sp-hangs"><span>Hangs recorded (${hangs().length})</span><ul>${rows}</ul><button type="button" class="btn" data-sp-clear>Clear list</button></div>`;
 }

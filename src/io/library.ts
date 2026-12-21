@@ -16,6 +16,7 @@ const readSplitOpen = (): boolean => {
   }
 };
 import type { Doc, ImageEl, Page } from '../types';
+import { doing } from '../hangs';
 
 // On-device notebook library (IndexedDB). Unlimited notebooks, each saved
 // on its own, plus a small index with titles and cover pictures so the
@@ -263,7 +264,10 @@ export async function saveNotebookChecked(doc: Doc): Promise<boolean> {
   return (await serial(() => writeNotebook(doc))).saved;
 }
 
-export async function loadNotebook(id: string): Promise<Doc | null> {
+export function loadNotebook(id: string): Promise<Doc | null> {
+  return doing('opening a notebook', () => loadNotebookNow(id));
+}
+async function loadNotebookNow(id: string): Promise<Doc | null> {
   try {
     const read = await readDoc(`nb:${id}`);
     const raw = read?.doc;
