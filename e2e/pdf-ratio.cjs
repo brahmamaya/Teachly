@@ -23,7 +23,12 @@ const makePdf = eval('(' + src.slice(src.indexOf('function makePdf'), src.indexO
     const file = new File([new Uint8Array(bytes)], 'A4.pdf', { type: 'application/pdf' });
     const { importPdf } = await import('/src/io/files.ts');
     const { makePdf } = await import('/src/io/pdfvector.ts');
-    const { firstPageShape } = await import('/src/io/pdfpages.ts');
+    const { pdfjs } = await import('/src/io/pdfpages.ts');
+    // the shape (height / width) of a PDF's first page
+    const firstPageShape = async (blob) => {
+      const v = (await (await (await pdfjs()).getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise).getPage(1)).getViewport({ scale: 1 });
+      return v.height / v.width;
+    };
     const { pageRegion } = await import('/src/renderer.ts');
     const { PAGE } = await import('/src/page.ts');
     const shapeOf = async (pages) => firstPageShape((await makePdf(pages, 1)).blob);
