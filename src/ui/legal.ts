@@ -28,6 +28,7 @@ const PRIVACY = `
   <li>drawings you keep under <b>My elements</b> (Select ▸ Keep), until you remove them there;</li>
   <li>a copy of each PDF file you open, and pictures of its pages (small ones made soon after you open it, for the page list and a quick first view, and full-size ones made when you look at a page), kept with the notebook so that big books open fast and <b>Save as PDF</b> can reuse the real pages (small and sharp); they are removed when the notebooks using them are deleted for good;</li>
   <li>your settings (for example pen colours, recent colours, board colour, graph settings) and the place where you stopped, so Physica Notes can open where you left off;</li>
+  <li>a short list of the last times the app stopped answering (when, for how long, and what it was doing, such as saving or opening a PDF page), shown only on the Check writing speed card so you can show it when asking for help; you can clear it there;</li>
   <li>names you type into the name picker, and team names and scores in the scoreboard.</li>
 </ul>
 <p>None of this is sent to us or to anyone else.</p>

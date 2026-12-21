@@ -4,6 +4,8 @@ import { store } from '../store';
 import { saveNow } from './autosave';
 import { dropUnusedSources, recoverOrphans } from './library';
 import { saveSession } from './session';
+import { doing } from '../hangs';
+
 
 // Housekeeping, so Physica Notes stays light and fast however many days it runs:
 // - asks the device to keep the notebooks (never cleared on its own)
@@ -53,7 +55,7 @@ export function startHousekeeping(board: Board): void {
 
   // 2. Start-up tidy (a little later, never during start).
   window.setTimeout(() => {
-    void recoverOrphans().then(() => dropUnusedSources());
+    void doing('tidying storage', () => recoverOrphans().then(() => dropUnusedSources()));
     // Old website caches from earlier versions (the current one is kept by the service worker).
     void (async () => {
       try {
