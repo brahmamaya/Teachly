@@ -142,17 +142,6 @@ export function insideLasso(el: El, lasso: number[]): boolean {
   return pts.slice(1).filter(([x, y]) => pointInPolygon(x, y, lasso)).length >= 2;
 }
 
-export function matMul(a: Mat, b: Mat): Mat {
-  return [
-    a[0] * b[0] + a[2] * b[1],
-    a[1] * b[0] + a[3] * b[1],
-    a[0] * b[2] + a[2] * b[3],
-    a[1] * b[2] + a[3] * b[3],
-    a[0] * b[4] + a[2] * b[5] + a[4],
-    a[1] * b[4] + a[3] * b[5] + a[5],
-  ];
-}
-
 export function applyMat(m: Mat, x: number, y: number): [number, number] {
   return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 }
@@ -252,10 +241,6 @@ function respring<T extends PathEl>(el: T, pts: number[], ampK: number): T {
   const sp = el.spring!;
   const n = pts.length;
   return { ...el, pts: springPts(pts[0], pts[1], pts[n - 3], pts[n - 2], sp.coils, sp.amp * ampK, sp.lead * ampK), spring: { ...sp, amp: sp.amp * ampK, lead: sp.lead * ampK } };
-}
-
-export function isPath(el: El): el is PathEl {
-  return el.type === 'path';
 }
 
 /**

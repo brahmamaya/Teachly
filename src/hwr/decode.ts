@@ -5,8 +5,7 @@
 import { CHARS } from './net';
 
 /** How much more a listed word is trusted than letters read one by one (nats; tuned on held-out fonts). */
-export let BONUS = 2;
-export function setBonus(b: number): void { BONUS = b; }
+const BONUS = 2;
 
 const IDX = new Map([...CHARS].map((c, i) => [c, i + 1]));
 

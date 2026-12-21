@@ -1,4 +1,4 @@
-// Notebook covers: 12 subjects x 30 pictures, a tab per subject in both pickers, the choice is saved, old covers still show, and every card in My notebooks is the same box.
+// Notebook covers: 12 subjects x 10 pictures (10 of the 30 made; owner, 21 Dec), a tab per subject in both pickers, the choice is saved, old covers still show, and every card in My notebooks is the same box.
 const { chromium } = require('playwright');
 const { check, finish } = require('./lib.cjs');
 (async () => {
@@ -22,9 +22,9 @@ const { check, finish } = require('./lib.cjs');
     };
   });
   check('12 subjects, in order', info.subjects.join(',') === 'Physics,Chemistry,Maths,History,Geography,Social science,Drawing,Zoology,Botany,English,Computer,Economics', info.subjects.join(','));
-  check('30 covers in every subject (360), the old ones are gone', info.counts.every((n) => n === 30) && info.ids === 360, JSON.stringify([info.counts, info.ids]));
-  check('every cover picture loads', info.pictures === 360, String(info.pictures));
-  check('a notebook with an old cover gets the nearest new one', JSON.stringify(info.old) === JSON.stringify(['maths_05', 'history_07', 'social_science_12', 'physics_26', 'drawing_13', 'physics_07', 'physics_01', 'physics_01', null]), JSON.stringify(info.old));
+  check('10 covers in every subject (120), the old ones are gone', info.counts.every((n) => n === 10) && info.ids === 120, JSON.stringify([info.counts, info.ids]));
+  check('every cover picture loads', info.pictures === 120, String(info.pictures));
+  check('a notebook with an old cover gets the nearest new one', JSON.stringify(info.old) === JSON.stringify(['maths_03', 'history_07', 'social_science_09', 'physics_25', 'drawing_13', 'physics_07', 'physics_01', 'physics_01', null]), JSON.stringify(info.old));
 
   // the new-notebook dialog: tabs, a cover from another subject
   await page.click('[data-pop=menu]');
@@ -38,14 +38,14 @@ const { check, finish } = require('./lib.cjs');
   check('the new-notebook dialog has a tab for every subject', (await page.$$('.cv-tab')).length === 12);
   await page.click('.cv-tab[data-cg="zoo"]');
   await page.waitForTimeout(200);
-  check('a subject tab shows its 30 covers', (await page.$$('.cv-opt[data-cv^="zoology_"]')).length === 30 && (await page.$$('.cv-opt[data-cv^="physics_"]')).length === 0);
-  await page.click('.cv-opt[data-cv="zoology_04"]');
-  check('picking a cover marks only it', (await page.$$('.cv-opt.on')).length === 1 && (await page.$$('.cv-opt.on[data-cv="zoology_04"]')).length === 1);
+  check('a subject tab shows its 10 covers', (await page.$$('.cv-opt[data-cv^="zoology_"]')).length === 10 && (await page.$$('.cv-opt[data-cv^="physics_"]')).length === 0);
+  await page.click('.cv-opt[data-cv="zoology_03"]');
+  check('picking a cover marks only it', (await page.$$('.cv-opt.on')).length === 1 && (await page.$$('.cv-opt.on[data-cv="zoology_03"]')).length === 1);
   await page.fill('.nn-box input', 'Animals');
   await page.click('.dl-go');
   await page.waitForTimeout(1200);
   const meta = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const g = r.result.transaction('docs').objectStore('docs').get('library'); g.onsuccess = () => res((g.result || []).map((m) => [m.title, m.cover])); }; }));
-  check('the chosen subject cover is saved with the notebook', meta.some(([t, c]) => t === 'Animals' && c === 'zoology_04'), JSON.stringify(meta));
+  check('the chosen subject cover is saved with the notebook', meta.some(([t, c]) => t === 'Animals' && c === 'zoology_03'), JSON.stringify(meta));
 
   // My notebooks: change a cover from the card menu, with tabs
   await page.click('[data-pop=menu]');
@@ -78,7 +78,7 @@ const { check, finish } = require('./lib.cjs');
   check('the cover chooser in My notebooks has the subject tabs too', (await page.$$('.sv-box .cv-tab')).length === 12);
   await page.click('.sv-box .cv-tab[data-g="che"]');
   await page.waitForTimeout(250);
-  check('and shows that subject\'s covers', (await page.$$('.sv-box .cv-opt[data-v^="chemistry_"]')).length === 30);
+  check('and shows that subject\'s covers', (await page.$$('.sv-box .cv-opt[data-v^="chemistry_"]')).length === 10);
   await page.click('.sv-box .cv-opt[data-v="chemistry_09"]');
   await page.waitForTimeout(700);
   check('a cover picked there is applied', (await page.$$('.lib-grid .nbc img[src*="chemistry_09"]')).length >= 1);

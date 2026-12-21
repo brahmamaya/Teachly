@@ -534,7 +534,7 @@ export class Library {
     }
   }
 
-  /** The + menu: a new notebook, or files (PDF, pictures, slides) that each become a notebook. */
+  /** The + menu: a new notebook, or files (PDF, pictures, Word) that each become a notebook. */
   private addMenu(anchor: HTMLElement): void {
     if (!this.el) return;
     if (this.closeAddMenu()) return;
@@ -542,7 +542,7 @@ export class Library {
     m.className = 'lib-addmenu';
     m.setAttribute('role', 'menu');
     m.innerHTML = `<button role="menuitem" data-lib="new">${icon('notebook', 22)}<span>New notebook</span></button>
-      <button role="menuitem" data-lib="import">${icon('open', 22)}<span>Import files<small>PDF, pictures, PowerPoint, Word</small></span></button>
+      <button role="menuitem" data-lib="import">${icon('open', 22)}<span>Import files<small>PDF, pictures, Word</small></span></button>
       <button role="menuitem" data-lib="restore-backup">${icon('download', 22)}<span>Restore a backup</span></button>`;
     this.el.appendChild(m);
     const r = anchor.getBoundingClientRect(), host = this.el.getBoundingClientRect();
@@ -638,7 +638,7 @@ export class Library {
       case 'import': {
         this.closeAddMenu();
         const { pickFiles } = await import('../io/files');
-        const files = await pickFiles('application/pdf,.pdf,image/*,.pptx,.docx,.teachly,.pnbackup,.json', true);
+        const files = await pickFiles('application/pdf,.pdf,image/*,.docx,.teachly,.pnbackup,.json', true);
         if (!files.length) return;
         if (await this.importFiles(files)) {
           toast(files.length === 1 ? `"${files[0].name.replace(/\.\w+$/, '')}" is now a notebook` : `${files.length} files are now notebooks`, 3500);
