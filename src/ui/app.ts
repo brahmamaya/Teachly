@@ -31,7 +31,6 @@ import { SubjectPanel } from './subjectpanel';
 import { blockInfo, loneBlockOf, nearest, seat, surfaces } from '../subjects/snap';
 import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
-import { importPptx } from '../io/office';
 import { saveNow, startAutosave } from '../io/autosave';
 import { blankNotebook, listNotebooks, loadLastNotebook, saveNotebook, takeMigrationNotes } from '../io/library';
 import { restorePlace, restoreTools, trackSession } from '../io/session';
@@ -120,9 +119,12 @@ const PATTERNS: [BgPattern, string][] = [
   ['music', 'Music'],
   ['cornell', 'Cornell'],
 ];
-/** PowerPoint and Word files (opened as pages to write on), for the file picker and to tell a file's kind. */
-const OFFICE = '.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const OFFICE_RE = /\.(pptx?|docx?)$/i;
+/** Word files (opened as pages to write on), for the file picker and to tell a file's kind. (PowerPoint was taken
+ *  out, owner 21 Dec: the app was too big; save slides as PDF.) */
+const OFFICE = '.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const OFFICE_RE = /\.docx?$/i;
+const PPT_RE = /\.pptx?$/i;
+const NO_PPT = 'PowerPoint files cannot be opened: save the slides as PDF and open that';
 
 const SHAPES: [ShapeKind, string, string][] = [
   ['line', 'Line', '<path d="M4 20L20 4"/>'],
@@ -1153,7 +1155,6 @@ export class App {
         <button class="ps-main" data-ps="open-pdf">${icon('pdf', 26)}<span><b>Open a PDF</b><small>for example the solutions</small></span></button>
         <div class="ps-row">
           <button data-ps="library">${icon('notebook', 20)}<span>My notebooks</span></button>
-          <button data-ps="open-pptx">${icon('slides', 20)}<span>PowerPoint</span></button>
           <button data-ps="blank">${icon('pen', 20)}<span>Just write</span></button>
         </div>
         <div class="ps-hint">or simply start writing anywhere on this side</div>
@@ -1174,7 +1175,7 @@ export class App {
     });
   }
 
-  /** A PDF or PowerPoint opened as a notebook of its own (the one open stays in My notebooks; an empty one is used). */
+  /** A PDF or Word file opened as a notebook of its own (the one open stays in My notebooks; an empty one is used). */
   private async openAsNotebook(f: File, pdf: boolean): Promise<void> {
     const b = this.board;
     // the second side's "what goes here" card is no longer needed
@@ -1188,7 +1189,7 @@ export class App {
     else store.loadDoc(await saveNotebook(blankNotebook(name, store.page.bg)));
     // its pages take the PDF's own shape (each PDF page is a whole page)
     if (pdf) await this.withProgress('Opening PDF', (p) => importPdf(b, f, p, undefined, true));
-    else await this.openSlides(f);
+    else await this.openWord(f);
   }
 
   closePopover(): void {
@@ -1448,7 +1449,6 @@ export class App {
           <div class="pm-list">
             ${this.menuItem('image', 'image', 'Picture')}
             ${this.menuItem('pdf', 'pdf', 'PDF / Book')}
-            ${this.menuItem('pptx', 'slides', 'PowerPoint')}
             ${this.menuItem('table', 'table', 'Table')}
             ${this.menuItem('graph', 'graph', 'Graph y = f(x)')}
             ${this.menuItem('equation', 'calc', 'Equation')}
@@ -1643,7 +1643,7 @@ export class App {
             <div class="mt-patterns">${PATTERNS.map(([k, n]) => `<button class="mt-pat ${p.pattern === k ? 'on' : ''}" data-pattern="${k}" title="${n}" aria-label="${n}">${PATTERN_ICONS[k]}</button>`).join('')}</div>
           </div>
           <div class="gn-card">
-            ${row('open', 'open', 'Open file', { sub: 'PDF, PowerPoint or Word' })}
+            ${row('open', 'open', 'Open file', { sub: 'PDF or Word' })}
             ${row('library', 'notebook', 'Notebooks', { more: true })}
             ${row('save', 'save', 'Save notebook')}
             ${row('backup', 'download', 'Backup all')}
@@ -2431,9 +2431,6 @@ export class App {
           await this.addPdf(f);
         });
         return;
-      case 'pptx':
-        void pickFiles('.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation').then((f) => f[0] && this.openSlides(f[0]));
-        return;
       case 'table':
         return this.togglePopover('table', this.toolbar.querySelector('[data-pop=insert]') as HTMLElement);
       case 'elements':
@@ -2479,11 +2476,8 @@ export class App {
         return toast(on ? 'Group writing on — many students can write at the same time (pinch zoom is off)' : 'Group writing off', 4000);
       }
       case 'open-pdf':
-      case 'open-pptx': {
-        const pdf = act === 'open-pdf';
-        void pickFiles(pdf ? 'application/pdf,.pdf' : '.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation').then((files) => files[0] && this.openAsNotebook(files[0], pdf));
+        void pickFiles('application/pdf,.pdf').then((files) => files[0] && this.openAsNotebook(files[0], true));
         return;
-      }
       case 'split':
         this.closePopover();
         if (IS_PANE) splitHost()?.close();
@@ -2500,13 +2494,14 @@ export class App {
         if (RECORDING_ON || isRecording()) void toggleRecording(this.board, this.root);
         return;
       case 'open':
-        // One button for a PDF, a PowerPoint or a Word file (a backup file opens here too). iPads show every file, so
+        // One button for a PDF or a Word file (a backup file opens here too). iPads show every file, so
         // the kind is told from the file itself.
         void pickFiles(isAppleTouch() ? '' : `.pdf,application/pdf,${OFFICE},.teachly,.pnbackup,.json,application/json,application/octet-stream`).then(async (files) => {
           const f = files[0];
           if (!f) return;
           const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
           const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || String.fromCharCode(...head) === '%PDF';
+          if (PPT_RE.test(f.name)) return void toast(NO_PPT, 5000);
           if (isPdf || OFFICE_RE.test(f.name)) return this.openAsNotebook(f, isPdf);
           return openFile(f);
         });
@@ -2565,16 +2560,16 @@ export class App {
 
   /**
    * My notebooks ▸ + ▸ Import files: every file becomes its own notebook. A PDF or a picture gives the pages its own
-   * shape (an A4 PDF makes A4 pages); slides open as a notebook too; a Physica Notes file opens as it was saved.
+   * shape (an A4 PDF makes A4 pages); a Word file opens as a notebook too; a Physica Notes file opens as it was saved.
    * The last one stays open behind My notebooks. False if nothing could be opened.
    */
   async importAsNotebooks(files: File[]): Promise<boolean> {
     let opened = false;
     for (const f of files) {
       const name = f.name.replace(/\.\w+$/, '') || 'Notebook';
-      const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : OFFICE_RE.test(f.name) ? 'pptx' : /\.(teachly|json|pnbackup)$/i.test(f.name) ? 'nb' : '';
+      const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : OFFICE_RE.test(f.name) ? 'word' : /\.(teachly|json|pnbackup)$/i.test(f.name) ? 'nb' : '';
       if (!kind) {
-        toast(`"${f.name}" cannot be opened here (PDF, pictures, PowerPoint, Word and Physica Notes files can)`, 4500);
+        toast(PPT_RE.test(f.name) ? NO_PPT : `"${f.name}" cannot be opened here (PDF, pictures, Word and Physica Notes files can)`, 4500);
         continue;
       }
       await saveNow();
@@ -2583,7 +2578,7 @@ export class App {
         store.loadDoc(await saveNotebook(blankNotebook(name, '#ffffff')));
         if (kind === 'pdf') await this.withProgress(`Opening ${name}`, (p) => importPdf(this.board, f, p, undefined, true));
         else if (kind === 'img') await importImagePage(this.board, f);
-        else await this.openSlides(f);
+        else await this.openWord(f);
       }
       await saveNow();
       opened = true;
@@ -2591,14 +2586,13 @@ export class App {
     return opened;
   }
 
-  /** A PowerPoint (.pptx) or Word (.docx) file: its slides or pages become pages to write on. */
-  private openSlides(f: File): Promise<void> {
-    if (/\.(ppt|doc)$/i.test(f.name)) {
-      toast(`Old .${f.name.split('.').pop()} files cannot be opened: save it as ${/doc$/i.test(f.name) ? '.docx' : '.pptx'} or PDF first`, 5000);
+  /** A Word (.docx) file: its pages become pages to write on. */
+  private openWord(f: File): Promise<void> {
+    if (/\.doc$/i.test(f.name)) {
+      toast('Old .doc files cannot be opened: save it as .docx or PDF first', 5000);
       return Promise.resolve();
     }
-    if (/\.docx$/i.test(f.name)) return this.withProgress('Opening Word file', (p) => import('../io/word').then((m) => m.importDocx(this.board, f, p)));
-    return this.withProgress('Opening slides', (p) => importPptx(this.board, f, p));
+    return this.withProgress('Opening Word file', (p) => import('../io/word').then((m) => m.importDocx(this.board, f, p)));
   }
 
   /**
@@ -2649,7 +2643,7 @@ export class App {
       bar.style.setProperty('--p', '1');
     } catch (e) {
       // Physica Notes was updated while this page stayed open: the part that opens
-      // PDF / PowerPoint / files is a newer file now. Save, reload once (the
+      // PDF / Word / files is a newer file now. Save, reload once (the
       // lesson comes back as it was), then ask to open the file again.
       if (isStaleCode(e) && reloadForUpdate()) return;
       toast(`Could not finish: ${(e as Error).message}`, 4000);
@@ -3595,7 +3589,8 @@ export class App {
         if (f.type === 'application/pdf') {
           await this.addPdf(f);
         }
-        else if (OFFICE_RE.test(f.name)) await this.openSlides(f);
+        else if (OFFICE_RE.test(f.name)) await this.openWord(f);
+        else if (PPT_RE.test(f.name)) toast(NO_PPT, 5000);
         else if (/\.(teachly|json)$/i.test(f.name)) await openFile(f);
       }
     });

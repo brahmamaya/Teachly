@@ -3,11 +3,10 @@ import { uid } from '../geometry';
 import { pageRectFor } from '../page';
 import { newPage, store } from '../store';
 import type { ImageEl, Page } from '../types';
-import { addPages } from './office';
 
 // Word (.docx) import: the document is laid out on A4 pages here on the device (headings, bold / italic, colours,
 // lists, tables and pictures), and each page becomes a board page with that page as a locked picture, so the teacher
-// writes on it like on a PDF. Read with JSZip (already in the app for PowerPoint); built with createElement and
+// writes on it like on a PDF. Read with JSZip (also used for backups); built with createElement and
 // textContent only, so nothing in the file can run as code.
 
 /** A4 at 96 dpi, and its margin (about 2 cm). */
@@ -266,4 +265,12 @@ function table(t: Element, ctx: Ctx): HTMLTableElement {
     }
   }
   return out;
+}
+
+/** Insert pages after the current one (or replace it when it is empty). */
+export function addPages(pages: Page[]): void {
+  const all = store.doc.pages.slice();
+  const replace = store.page.els.length === 0;
+  all.splice(replace ? store.index : store.index + 1, replace ? 1 : 0, ...pages);
+  store.commit(all, replace ? store.index : store.index + 1);
 }

@@ -73,11 +73,10 @@ const GUIDE: Section[] = [
     ],
   },
   {
-    title: 'PDF, slides and pictures',
+    title: 'PDF, Word and pictures',
     items: [
       { name: 'PDF / Book', keys: 'pdf book chapter import add end', what: 'Open a PDF and write on its pages.', steps: ['Insert ▸ PDF / Book and choose the file.', 'Choose where its pages go: at the end, after this page or at the start.'], tip: 'Add the next chapter at the end of the same notebook, so the whole book and your notes stay in one place.' },
-      { name: 'PowerPoint', keys: 'slides pptx presentation', what: 'Show your slides and write on them.', steps: ['Insert ▸ PowerPoint and choose the file.'], tip: 'Write notes or answers right on the slides.' },
-      { name: 'Open file', keys: 'open pdf powerpoint word docx file document book', what: 'Open a PDF, a PowerPoint or a Word file as a notebook of its own, and write on its pages.', steps: ['Open the Menu (☰).', 'Tap Open file and choose the file.'], tip: 'A Word file is laid out on A4 pages on your device; nothing is uploaded.' },
+      { name: 'Open file', keys: 'open pdf powerpoint slides word docx file document book', what: 'Open a PDF or a Word file as a notebook of its own, and write on its pages. For PowerPoint slides, save them as PDF first.', steps: ['Open the Menu (☰).', 'Tap Open file and choose the file.'], tip: 'A Word file is laid out on A4 pages on your device; nothing is uploaded.' },
       { name: 'Picture and Crop', keys: 'image photo crop cut', what: 'Add a picture and keep only the part you need.', steps: ['Insert ▸ Picture.', 'Select the picture ▸ Crop, drag the corners, Done.'], tip: 'Crop a question from a photo of a book and solve it beside it.' },
     ],
   },
@@ -117,7 +116,7 @@ const GUIDE: Section[] = [
   {
     title: 'Save and share',
     items: [
-      { name: 'Import files', keys: 'pdf picture photo powerpoint open book notebook', what: 'Turn a PDF, a picture or slides into a notebook.', steps: ['My notebooks ▸ the round + at the bottom ▸ Import files.', 'Pick one or more files: each becomes its own notebook.'], tip: 'The pages take the file\'s shape, and even a book of thousands of pages opens in seconds.' },
+      { name: 'Import files', keys: 'pdf picture photo word open book notebook', what: 'Turn a PDF, a picture or a Word file into a notebook.', steps: ['My notebooks ▸ the round + at the bottom ▸ Import files.', 'Pick one or more files: each becomes its own notebook.'], tip: 'The pages take the file\'s shape, and even a book of thousands of pages opens in seconds.' },
       { name: 'List or covers', keys: 'my notebooks rows grid view', what: 'See your notebooks as covers or as a list.', steps: ['My notebooks ▸ tap the list button at the top.'], tip: 'The list shows long names in full.' },
       { name: 'Save PDF', keys: 'export download print whatsapp telegram small send', what: 'Your notes as a sharp PDF.', steps: ['Menu ▸ Save PDF.', 'Choose this page, all pages or a range.', 'Turn on Small file to send it on WhatsApp or Telegram.'], tip: 'Small file makes photos and scanned book pages light; writing stays sharp.' },
       { name: 'Save picture', keys: 'png image export', what: 'The page as a picture.', steps: ['Menu ▸ Save picture.'], tip: 'Good for a single diagram or a homework question.' },
@@ -140,7 +139,7 @@ const ICON: Record<string, string> = {
   'Perfect shapes by hand': 'magic', 'Group writing': 'pen', 'Stylus only': 'pk_pencil', Eraser: 'eraser', 'Undo and Redo': 'undo',
   Shapes: 'shapes', Text: 'text', 'Fill colour': 'bucket', Select: 'select', Table: 'table', 'Pages panel': 'pages',
   'All pages (full screen)': 'expand', 'New page and page arrows': 'plus', 'Board colour and paper': 'background', 'PDF / Book': 'pdf',
-  PowerPoint: 'slides', 'Open file': 'open', 'Picture and Crop': 'crop', 'Laser pointer': 'laser', 'Fading ink': 'pen', Equation: 'calc', Tape: 'tape', 'Spotlight and Screen cover': 'spotlight',
+  'Open file': 'open', 'Picture and Crop': 'crop', 'Laser pointer': 'laser', 'Fading ink': 'pen', Equation: 'calc', Tape: 'tape', 'Spotlight and Screen cover': 'spotlight',
   Magnifier: 'magnifier', 'Ruler, Protractor, Compass': 'ruler', Graph: 'graph', Calculator: 'calc', Timer: 'timer', 'Subject helpers': 'atom',
   'Poll A B C D': 'poll', 'Random picker': 'dice', Scoreboard: 'score', 'Record lesson': 'record', 'Slide mode (hand)': 'pan', 'Read only': 'readonly',
   Screenshot: 'shot', 'Import files': 'download', 'List or covers': 'list', 'Save PDF': 'download', 'Save picture': 'image', 'Share Physica Notes': 'share',

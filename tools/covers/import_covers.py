@@ -18,6 +18,8 @@ from text2path import convert  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'src/ui/coverart'
 LIST = ROOT / 'src/ui/coverlist.ts'
+# the cover numbers kept (also in src/ui/covers.ts, which maps the others to the one before)
+KEEP = {1, 3, 7, 9, 13, 15, 19, 21, 25, 27}
 
 # tab id, tab name, folder (in picker order)
 SUBJECTS = [
@@ -53,8 +55,8 @@ def main(src):
         man = json.loads((src / folder / 'covers.json').read_text())
         assert man['size'] == [1600, 1200] and man['title_zone'] == {'x0': 128, 'y0': 560, 'x1': 740, 'y1': 1110}, folder
         rows = []
-        # half of each set (the odd numbers: every topic family keeps a cover; owner, 21 Dec, to halve the app size)
-        for c in sorted((c for c in man['covers'] if c['number'] % 2), key=lambda c: c['number']):
+        # 10 of each set of 30 (owner, 21 Dec: the app was too big); every topic family keeps a cover
+        for c in sorted((c for c in man['covers'] if c['number'] in KEEP), key=lambda c: c['number']):
             svg = (src / folder / c['files']['svg']).read_text()
             svg = re.sub(r'<c2pa:manifest>.*?</c2pa:manifest>', '', svg, flags=re.S).replace(' xmlns:c2pa="http://c2pa.org/manifest"', '')
             svg = re.sub(r'<text[\s>].*?</text>', lambda m: convert(m.group(0)), svg, flags=re.S)

@@ -1,4 +1,4 @@
-// Notebook covers: 180 pictures, 15 for each of 12 subjects (the odd numbers of the 30 made) (coverart/<id>.svg, brought in with
+// Notebook covers: 120 pictures, 10 for each of 12 subjects (numbers 1 3 7 9 13 15 19 21 25 27 of the 30 made) (coverart/<id>.svg, brought in with
 // tools/covers/import_covers.py). Each picture is 4 : 3 (1600 x 1200) and keeps its lower left empty (the
 // "title zone", x 128-740, y 560-1110): the notebook's name is written there. A wide notebook shows the whole
 // picture; a tall one shows the drawing (right part) over the cover colour, with the name below it.
@@ -58,11 +58,13 @@ export function coverById(id: string | undefined): Cover | undefined {
   return BY_ID.get(want) ?? BY_ID.get(halved(want)) ?? COVER_GROUPS[0].covers[0];
 }
 
-/** Half of the covers were taken out (owner, 21 Dec: the app was too big): a notebook that had an even-numbered one
- *  gets the one before it, the same kind of picture in the same colours (physics_02 -> physics_01). */
+/** Two thirds of the covers were taken out (owner, 21 Dec: the app was too big): a notebook that had one of them
+ *  gets the nearest kept one before it, the same kind of picture in the same colours (physics_05 -> physics_03). */
 function halved(id: string): string {
   const m = /^(.+)_(\d\d)$/.exec(id);
-  return m && +m[2] % 2 === 0 ? `${m[1]}_${String(+m[2] - 1).padStart(2, '0')}` : id;
+  if (!m) return id;
+  for (let n = +m[2]; n > 0; n--) if (BY_ID.has(`${m[1]}_${String(n).padStart(2, '0')}`)) return `${m[1]}_${String(n).padStart(2, '0')}`;
+  return id;
 }
 
 /** Which tab a cover belongs to. */

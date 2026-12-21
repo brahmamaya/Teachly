@@ -6,7 +6,7 @@ import { fadeOut } from './panel';
 // what is stored or sent, change these texts in the same commit and update
 // the date.
 
-const UPDATED = '20 December 2026';
+const UPDATED = '21 December 2026';
 
 const PRIVACY = `
 <h1>Privacy policy</h1>
@@ -23,7 +23,7 @@ const PRIVACY = `
 <p>Everything you make in Physica Notes is saved only on the device you are using, in the storage of your browser or of the Physica Notes Android app:</p>
 <ul>
   <li>notebooks, pages, writing, shapes, graphs, text, folders and the Trash;</li>
-  <li>PDF files, PowerPoint files, Word files and pictures you open in Physica Notes (they are read on your device and are not uploaded);</li>
+  <li>PDF files, Word files and pictures you open in Physica Notes (they are read on your device and are not uploaded);</li>
   <li>each picture on a page is kept on your device as a separate file, and when Physica Notes updates an older notebook to the newest format it keeps an untouched copy of the old version on your device; both are removed when the notebook is deleted for good;</li>
   <li>drawings you keep under <b>My elements</b> (Select ▸ Keep), until you remove them there;</li>
   <li>a copy of each PDF file you open, and pictures of its pages (small ones made soon after you open it, for the page list and a quick first view, and full-size ones made when you look at a page), kept with the notebook so that big books open fast and <b>Save as PDF</b> can reuse the real pages (small and sharp); they are removed when the notebooks using them are deleted for good;</li>
