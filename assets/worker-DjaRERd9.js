@@ -1,0 +1,1 @@
+function e(e){return new Worker(new URL(`worker-bsbcwJeN.js`,import.meta.url).href,{name:e==null?void 0:e.name})}export{e as default};
