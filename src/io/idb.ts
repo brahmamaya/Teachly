@@ -86,7 +86,8 @@ export async function atomic<T>(work: (os: IDBObjectStore, done: (v: T) => void,
       }
     };
     tx.oncomplete = () => resolve(value);
-    tx.onerror = () => fail(tx.error ?? new Error('Storage error'));
+    // the request that failed holds the real reason (tx.error is still empty at this point)
+    tx.onerror = (ev) => fail((ev.target as IDBRequest | null)?.error ?? tx.error ?? new Error('Storage error'));
     tx.onabort = () => fail(tx.error ?? new DOMException('Storage write was cancelled', 'AbortError'));
     guard(() => work(tx.objectStore(STORE), (v) => (value = v), guard))();
   });

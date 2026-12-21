@@ -1,5 +1,5 @@
 import { store } from '../store';
-import { coverMode, coverStale, pendingMigration, saveNotebookChecked } from './library';
+import { coverMode, coverStale, pendingMigration, saveNotebookChecked, unreadable } from './library';
 
 // Autosave. Rules:
 //  - a change is saved about half a second after it is made (and never while a
@@ -58,7 +58,8 @@ function adopt(): void {
 function describe(e: unknown): string {
   const name = (e as DOMException)?.name ?? '';
   const why = String((e as Error)?.message ?? '').slice(0, 70);
-  const code = ` (code: ${name || 'Error'}${why ? ` · ${why}` : ''}${storageNote})`;
+  const bad = unreadable.size ? ` · unreadable: ${[...unreadable].slice(0, 3).join(', ')}` : '';
+  const code = ` (code: ${name || 'Error'}${why ? ` · ${why}` : ''}${bad}${storageNote})`;
   if (name === 'QuotaExceededError') return 'The device storage is full. Free some space or move old notebooks out.' + code;
   if (name === 'InvalidStateError' || name === 'SecurityError') return 'The browser would not open its storage (private window?).' + code;
   if (name === 'UnknownError' || name === 'AbortError') return 'The device storage may be full or busy. Your writing is kept; saving is tried again.' + code;
