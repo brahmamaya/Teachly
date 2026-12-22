@@ -227,8 +227,29 @@ const LIQUID = '.library, .legal, .guide, .sv-box, .dl-box, .dl-card, .wn-card, 
  * so the keyframes' scale + matching move keep that point still. A window that uses `translate` for its own
  * placement keeps its old animation (the move would undo it). Nothing on classroom boards or with calm motion.
  */
-export function liquidWindows(): void {
+export function liquidWindows(onSlow: () => void = () => {}): void {
   if (document.documentElement.classList.contains('lite')) return;
+  // Watch the frames while a window opens: two openings that stutter (owner, 22 Dec: "board pe kholne pe atak rahe
+  // hain, kabhi blank") and this device is too slow for the glass drop: onSlow gives it the light look.
+  let slow = 0, watching = false;
+  const watch = () => {
+    if (watching || document.documentElement.classList.contains('lite')) return;
+    watching = true;
+    const gaps: number[] = [];
+    let last = performance.now();
+    const t0 = last;
+    const tick = (t: number) => {
+      gaps.push(t - last);
+      last = t;
+      if (t - t0 < 400) return void requestAnimationFrame(tick);
+      watching = false;
+      if (document.visibilityState !== 'visible' || gaps.length < 2) return;
+      const g = gaps.slice(1).sort((a, b) => a - b);
+      const bad = g[Math.floor(g.length / 2)] > 30 || g.filter((x) => x > 70).length >= 2;
+      if (bad && ++slow >= 2) onSlow();
+    };
+    requestAnimationFrame(tick);
+  };
   const place = (el: HTMLElement) => {
     const cs = getComputedStyle(el);
     if (cs.animationName === 'lq-phone-in') return; // phones: a big window only fades (styles.css), no origin to measure
@@ -250,6 +271,7 @@ export function liquidWindows(): void {
       for (const n of m.addedNodes) {
         if (!(n instanceof HTMLElement)) continue;
         const found = [...(n.matches(LIQUID) ? [n] : []), ...n.querySelectorAll<HTMLElement>(LIQUID)];
+        if (found.length || n.matches('.popover')) watch();
         for (const el of found) {
           el.setAttribute('data-lq', ''); // an attribute: some windows rewrite their class on every render
           requestAnimationFrame(() => place(el));

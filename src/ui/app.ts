@@ -343,7 +343,12 @@ export class App {
     this.root = root;
     applyMotion();
     trackTaps(); // windows grow out of the button that opened them
-    liquidWindows(); // ...as a liquid-glass drop
+    // ...as a liquid-glass drop; where that drops frames (big 4K boards), the device takes board mode's light look
+    liquidWindows(() => {
+      if (typeof store.settings.boardMode === 'boolean') return; // the teacher chose in Settings
+      store.setSettings({ slowSeen: true });
+      document.documentElement.classList.add('lite');
+    });
     // The whole teaching surface is one landmark (the canvas has no text for a screen reader; see docs/redesign/DESIGN-SPEC.md).
     root.setAttribute('role', 'main');
     root.setAttribute('aria-label', 'Physica Notes whiteboard');
