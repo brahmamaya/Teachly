@@ -1,4 +1,4 @@
-// Notebook covers: 120 pictures, 10 for each of 12 subjects (numbers 1 3 7 9 13 15 19 21 25 27 of the 30 made) (coverart/<id>.svg, brought in with
+// Notebook covers: 120 pictures, 10 for each of 12 subjects (numbers 1 3 7 9 13 15 19 21 25 27 of the 30 made) (coverart/<id>.webp, made from the SVGs by tools/covers/to-webp.cjs; brought in with
 // tools/covers/import_covers.py). Each picture is 4 : 3 (1600 x 1200) and keeps its lower left empty (the
 // "title zone", x 128-740, y 560-1110): the notebook's name is written there. A wide notebook shows the whole
 // picture; a tall one shows the drawing (right part) over the cover colour, with the name below it.
@@ -22,13 +22,13 @@ export interface Cover {
   spine: string;
 }
 
-const PICTURES = import.meta.glob('./coverart/*.svg', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const PICTURES = import.meta.glob('./coverart/*.webp', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 
 /** The covers by subject, for the picker: one tab per subject. */
 export const COVER_GROUPS: { id: string; name: string; covers: Cover[] }[] = COVER_SUBJECTS.map((g) => ({
   id: g.id,
   name: g.name,
-  covers: g.covers.map(([id, name, bg, base, spine]) => ({ id, name, group: g.id, url: PICTURES[`./coverart/${id}.svg`] ?? '', bg, base, spine })),
+  covers: g.covers.map(([id, name, bg, base, spine]) => ({ id, name, group: g.id, url: PICTURES[`./coverart/${id}.webp`] ?? '', bg, base, spine })),
 }));
 
 const BY_ID = new Map<string, Cover>(COVER_GROUPS.flatMap((g) => g.covers).map((c) => [c.id, c]));
