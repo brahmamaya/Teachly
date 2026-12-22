@@ -9,16 +9,23 @@ describe('notebook covers', () => {
     expect(COVER_GROUPS.map((g) => g.name)).toEqual(['Physics', 'Chemistry', 'Maths', 'History', 'Geography', 'Social science', 'Drawing', 'Zoology', 'Botany', 'English', 'Computer', 'Economics']);
     expect(COVER_GROUPS.every((g) => g.covers.length === 10)).toBe(true);
     expect(new Set(all.map((c) => c.id)).size).toBe(120);
-    expect(all.every((c) => c.url.endsWith(`${c.id}.svg`))).toBe(true);
+    expect(all.every((c) => c.url.endsWith(`${c.id}.webp`))).toBe(true);
   });
 
-  it('pictures are self-contained: no text needing fonts, nothing from other sites', () => {
+  it('pictures are small 800 × 600 WebP files with no hidden data (made by tools/covers/to-webp.cjs)', () => {
+    let total = 0;
     for (const c of all) {
-      const svg = readFileSync(`src/ui/coverart/${c.id}.svg`, 'utf8');
-      expect(svg).toMatch(/viewBox="0 0 1600 1200"/);
-      expect(svg).not.toMatch(/c2pa/);
-      expect(svg).not.toMatch(/<text|<image|<script|<foreignObject|@import|url\(\s*['"]?http|href="http/);
+      const b = readFileSync(`src/ui/coverart/${c.id}.webp`, 'latin1'); // one character per byte
+      const u24 = (at: number) => b.charCodeAt(at) | (b.charCodeAt(at + 1) << 8) | (b.charCodeAt(at + 2) << 16);
+      expect(b.slice(0, 4) + b.slice(8, 12)).toBe('RIFFWEBP');
+      // extended header: picture size, and no EXIF / XMP data (flags 0x08 / 0x04)
+      expect(b.slice(12, 16)).toBe('VP8X');
+      expect([u24(24) + 1, u24(27) + 1]).toEqual([800, 600]);
+      expect(b.charCodeAt(20) & 0x0c).toBe(0);
+      expect(b.includes('c2pa')).toBe(false);
+      total += b.length;
     }
+    expect(total).toBeLessThan(2.5 * 1024 * 1024);
   });
 
   it('gives a notebook with an old cover the nearest new one', () => {

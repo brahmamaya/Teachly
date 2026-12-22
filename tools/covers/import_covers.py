@@ -2,7 +2,7 @@
 
     python3 tools/covers/import_covers.py <folder that holds physica-covers, physica-covers-chemistry, ...>
 
-For each of the 12 subject folders it reads covers.json, copies svg/<name>.svg to src/ui/coverart/<id>.svg and
+For each of the 12 subject folders it reads covers.json, copies svg/<name>.svg to src/ui/coverart/<id>.svg (then run tools/covers/to-webp.cjs) and
 writes src/ui/coverlist.ts (names and colours, in picker order). The physics pictures still have live <text>
 (Inter / Liberation Serif, which phones and boards do not have, and a picture cannot load fonts), so their text
 is turned into outlines first (text2path.py, needs fonttools and those fonts).
@@ -48,7 +48,7 @@ def mix(a, b, t):
 def main(src):
     src = Path(src)
     OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob('*.svg'):
+    for old in [*OUT.glob('*.svg'), *OUT.glob('*.webp')]:
         old.unlink()
     groups = []
     for gid, gname, folder in SUBJECTS:
@@ -75,7 +75,7 @@ def main(src):
     )
     LIST.write_text(
         '// Made by tools/covers/import_covers.py: do not edit by hand.\n'
-        '// Per subject: [id, name, first colour, base colour, spine colour]; the picture is coverart/<id>.svg.\n'
+        '// Per subject: [id, name, first colour, base colour, spine colour]; the picture is coverart/<id>.webp.\n'
         'export const COVER_SUBJECTS: { id: string; name: string; covers: [string, string, string, string, string][] }[] = [\n'
         + body
         + ',\n];\n'
