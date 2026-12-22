@@ -74,6 +74,7 @@ const FINGER_TOOLS = new Set<ToolId>(['select', 'text', 'fill', 'tape']);
 export function liteDevice(): boolean {
   const set = store.settings.boardMode;
   if (typeof set === 'boolean') return set;
+  if (store.settings.slowSeen) return true;
   const nav = navigator as Navigator & { deviceMemory?: number };
   const mq = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches;
   return liteFrom({

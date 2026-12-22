@@ -49,6 +49,8 @@ export interface Settings {
   fastInk?: boolean;
   /** Board mode (lighter drawing for classroom boards, see liteDevice()) set by hand; missing = decided by the device. */
   boardMode?: boolean;
+  /** Windows opened slowly here (frames dropped while they animated): this device gets board mode's light look. */
+  slowSeen?: boolean;
   /** A quick scribble over writing erases it. */
   scribbleErase: boolean;
   uiSize: 'xsmall' | 'small' | 'normal' | 'large';

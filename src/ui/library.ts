@@ -286,14 +286,25 @@ export class Library {
 
   async show(): Promise<void> {
     if (this.el) return;
-    // Save what is on the board first so its cover is up to date (the board may change meanwhile: it is never replaced).
-    // The cover picture is drawn now (never while writing): without this the open notebook showed an empty cover.
-    coverMode.final = true;
-    try {
-      await saveNotebook(store.doc);
-    } finally {
-      coverMode.final = false;
+    // Save what is on the board so its cover is up to date, drawing the cover picture now (never while writing).
+    // It runs beside the opening (owner, 22 Dec: "board pe kholne pe atak rahe hain, kabhi blank"): the window no
+    // longer waits for it, and the open notebook's card is refreshed when it is done.
+    const saved = (async () => {
+      coverMode.final = true;
+      try {
+        await saveNotebook(store.doc);
+      } finally {
+        coverMode.final = false;
+      }
+    })();
+    // the list is read before the window appears, so it never opens empty
+    [this.list, this.folders] = await Promise.all([listNotebooks(true), listFolders()]);
+    // a notebook never saved yet has no card: then (only then) the window waits for its first save
+    if (!this.list.some((m) => m.id === store.doc.id)) {
+      await saved.catch(() => undefined);
+      this.list = await listNotebooks(true);
     }
+    if (this.el) return;
     const el = document.createElement('section');
     el.className = 'library v2';
     this.applyTheme(el);
@@ -333,8 +344,19 @@ export class Library {
       this.query = (e.target as HTMLInputElement).value.trim().toLowerCase();
       this.render();
     });
-    await this.refresh();
+    this.render();
     this.backInto();
+    await saved.catch(() => undefined);
+    if (this.el !== el) return;
+    // only the open notebook changed (its cover and date): draw again only if it did, so nothing flickers
+    const fresh = await listNotebooks(true);
+    const key = (l: NotebookMeta[]) => JSON.stringify(l.find((m) => m.id === store.doc.id) ?? null);
+    if (this.el === el && key(fresh) !== key(this.list)) {
+      this.list = fresh;
+      this.render();
+    }
+    // older notebooks that do not know yet if their cover is tall: refresh() looks once
+    if (this.el === el && this.list.some((m) => m.cover && m.portrait === undefined)) await this.refresh();
   }
 
   /**
