@@ -3083,6 +3083,8 @@ export class App {
     // mouse without pointer events) is the fallback and is ignored when already handled.
     // (Matched by what the button DOES, not by the element: the toolbar may be rebuilt in between.)
     let done: { k: string; t: number } | null = null;
+    /** The finger whose landing already did its button's work (its lift, however late, must not do it again). */
+    let downDone = -1;
     const keyOf = (b: HTMLElement): string => b.dataset.tool ?? b.dataset.pop ?? b.dataset.act ?? '';
     const handled = (b: HTMLElement): boolean => !!done && done.k === keyOf(b) && performance.now() - done.t < 900;
     const buttonOf = (e: Event) => (e.target as HTMLElement).closest('button') as HTMLElement | null;
@@ -3107,15 +3109,44 @@ export class App {
       };
       window.addEventListener('pointerup', release, true);
       window.addEventListener('pointercancel', release, true);
-      // Choosing another tool is instant; opening menus and the rest wait for the lift.
-      if (b.dataset.tool && b.dataset.tool !== store.tool.tool) {
+      // Tools and menus react the moment the finger lands (owner, 22 Dec: "window bahut slow khul raha hai, kabhi
+      // khulta hi nahi": classroom boards report the lift late, and sometimes not at all). The rest (Undo, files...)
+      // waits for the lift: a file picker may only open from a lift. A tap the board cancels (the finger shook a
+      // little) still counts if the finger stayed on the button.
+      if (b.dataset.tool || b.dataset.pop || b.dataset.act === 'pages') {
         done = { k: keyOf(b), t: performance.now() };
+        downDone = e.pointerId;
         this.onToolbarClick(b);
+      } else {
+        const id = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+        let far = false; // the finger went off the button: a swipe across the bar, not a tap
+        const move = (m: PointerEvent) => m.pointerId === id && Math.hypot(m.clientX - x0, m.clientY - y0) > 12 && (far = true);
+        const stop = () => {
+          window.removeEventListener('pointermove', move, true);
+          window.removeEventListener('pointercancel', cancel, true);
+          window.removeEventListener('pointerup', stop, true);
+        };
+        const cancel = (c: PointerEvent) => {
+          if (c.pointerId !== id) return;
+          stop();
+          if (far || handled(b) || !b.isConnected) return;
+          done = { k: keyOf(b), t: performance.now() };
+          this.onToolbarClick(b);
+        };
+        window.addEventListener('pointermove', move, true);
+        window.addEventListener('pointercancel', cancel, true);
+        window.addEventListener('pointerup', stop, true);
       }
     });
     this.toolbar.addEventListener('pointerup', (e) => {
       const b = buttonOf(e);
-      if (!b || b.hasAttribute('disabled') || e.button > 0 || handled(b)) return;
+      if (!b || b.hasAttribute('disabled') || e.button > 0) return;
+      // already done when the finger landed: keep the browser's click that follows (even after a long press) from
+      // doing it a second time (which would close the menu just opened)
+      if (handled(b) || e.pointerId === downDone) {
+        downDone = -1;
+        return void (done = { k: keyOf(b), t: performance.now() });
+      }
       done = { k: keyOf(b), t: performance.now() };
       this.onToolbarClick(b);
     });
@@ -3125,7 +3156,25 @@ export class App {
       done = null;
     });
     this.root.querySelector('.zoom-pill')!.addEventListener('click', () => this.action('zoom-reset'));
-    this.root.querySelector('.nb-corner')!.addEventListener('click', () => this.action('library'));
+    // the notebooks button also opens as the finger lands (the board's late click is then not a second press)
+    const corner = this.root.querySelector('.nb-corner') as HTMLElement;
+    let cornerAt = -1e9;
+    corner.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      cornerAt = performance.now();
+      this.action('library');
+      // the click a touch screen sends when the finger lifts would land on the notebooks window now under it
+      const eat = (c: Event) => {
+        window.removeEventListener('click', eat, true);
+        if (performance.now() - cornerAt < 1500) {
+          c.preventDefault();
+          c.stopPropagation();
+        }
+      };
+      window.addEventListener('click', eat, true);
+      window.setTimeout(() => window.removeEventListener('click', eat, true), 1500);
+    });
+    corner.addEventListener('click', () => performance.now() - cornerAt > 900 && this.action('library'));
     this.board.el.addEventListener('pointerdown', () => this.closePopover(), true);
     // A tap anywhere on the board closes the Pages panel (a drag, e.g. carrying things to a page, keeps it).
     let tapAt: { x: number; y: number; t: number } | null = null;
