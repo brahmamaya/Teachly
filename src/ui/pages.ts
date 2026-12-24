@@ -117,8 +117,9 @@ export class PagesPanel {
     const thumb = (k: number) => `<button class="page-thumb ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}" aria-label="Page ${k + 1}">
             <img alt="" draggable="false"><span>${k + 1}</span>${pages[k].tag ? `<em class="pt-tag">${esc(pages[k].tag!)}</em>` : ''}</button>`;
     const cols = this.cols;
+    el.dataset.two = cols === 2 && this.view === 'pages' ? '1' : '';
     const head = `<header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small pg-cols" data-pg="cols" title="${cols === 2 ? 'One page per row' : 'Two pages per row'}" aria-label="${cols === 2 ? 'Show one page per row' : 'Show two pages per row'}">${icon(cols === 2 ? 'list' : 'grid', 18)}</button><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>`;
-    const tabs = `<div class="pg-tabs" role="tablist"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><button role="tab" data-pg="vsearch" aria-selected="${this.view === 'search'}">Search</button><i></i></div>`;
+    const tabs = `<div class="pg-tabs" role="tablist" data-on="${this.view}"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><button role="tab" data-pg="vsearch" aria-selected="${this.view === 'search'}">Search</button><i></i></div>`;
     if (this.view === 'search') {
       el.innerHTML = `
       ${head}

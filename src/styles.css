@@ -6259,7 +6259,7 @@ button,
 }
 
 /* Cover chooser */
-.sv-box:has(.cv-grid) {
+.sv-box.cv-box {
   width: min(620px, 100%);
 }
 .cv-grid {
@@ -7778,7 +7778,7 @@ button,
   background: rgba(127, 127, 127, 0.22);
   font-weight: 600;
 }
-[data-tabs]:has(.cv-tabs) {
+[data-tabs] {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -7818,7 +7818,7 @@ button,
   background: rgba(127, 127, 127, 0.22);
   font-weight: 600;
 }
-[data-tabs]:has(.cv-tabs) {
+[data-tabs] {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -7920,7 +7920,7 @@ button,
   right: 18px;
   top: 18px;
 }
-[data-tabs]:has(.cv-tabs) {
+[data-tabs] {
   flex: none;
 }
 .cv-tabs {
@@ -10005,7 +10005,7 @@ button,
   background: rgba(20, 184, 166, 0.18);
   box-shadow: inset 0 0 0 1.5px #14b8a6;
 }
-.tbe-chip:has(input:disabled) { opacity: 0.35; cursor: default; }
+.tbe-chip.dis { opacity: 0.35; cursor: default; }
 .tbe-chip:focus-within { outline: 2px solid #14b8a6; outline-offset: 2px; }
 
 .pop-tbedit .mt-switch { padding: 0 2px; }
@@ -10039,7 +10039,7 @@ button,
 .speed-card .sp-rows div { display: flex; justify-content: space-between; gap: 12px; }
 .speed-card .sp-rows span { opacity: 0.65; }
 .speed-card .sp-rows b { text-align: right; font-weight: 600; }
-.speed-card { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
+.speed-card { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
 .speed-card .sp-hangs { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(127, 127, 127, 0.2); }
 .speed-card .sp-hangs > span { opacity: 0.65; }
 .speed-card .sp-hangs ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; }
@@ -10818,10 +10818,9 @@ body .panel.cls-panel input.sb-name { color: var(--c) !important; background: tr
   font-size: 0.78em;
   font-weight: 600;
   letter-spacing: 0.02em;
-  opacity: 0.6;
   margin-bottom: -0.3em;
 }
-#app .pages-panel .pages-cur b { color: #0d9488; opacity: 1; }
+#app .pages-panel .pages-cur b { color: #0f766e; }
 #app[data-board='dark'] .pages-panel .pages-cur b { color: #5eead4; }
 #app .pages-panel .pages-actions button { transition: opacity 0.15s ease; }
 #app .pages-panel .pages-actions button .icon { transition: transform 0.12s ease; }
@@ -11254,14 +11253,14 @@ html.pane #app .corner { display: none !important; }
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
 }
 #app[data-board] .library:not([data-theme='light']) .nb-card:not(.nb-new):not(.has-cv) .nb-cover img { background: transparent; }
-.library .nb-card:not(.nb-new):not(.has-cv) .nb-cover:not(:has(img))::before {
+.library .nb-card:not(.nb-new):not(.has-cv) .nb-cover.bare::before {
   content: '';
   position: absolute;
   inset: 22% 14% 18%;
   background: repeating-linear-gradient(180deg, transparent 0 13px, rgba(255, 255, 255, 0.1) 13px 14px);
   pointer-events: none;
 }
-.library[data-theme='light'] .nb-card:not(.nb-new):not(.has-cv) .nb-cover:not(:has(img))::before {
+.library[data-theme='light'] .nb-card:not(.nb-new):not(.has-cv) .nb-cover.bare::before {
   background: repeating-linear-gradient(180deg, transparent 0 13px, rgba(15, 23, 42, 0.1) 13px 14px);
 }
 #app .library .lib-grid:not(.as-list) .nb-card .nb-star { left: 10px; right: auto; }
@@ -11274,7 +11273,7 @@ html.pane #app .corner { display: none !important; }
 #app .pages-panel .pg-tabs button { position: relative; z-index: 1; border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 0; border-radius: 8px; opacity: 0.65; transition: opacity 0.2s ease; }
 #app .pages-panel .pg-tabs button[aria-selected='true'] { opacity: 1; }
 #app .pages-panel .pg-tabs i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); transition: translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-#app .pages-panel .pg-tabs:has([data-pg='voutline'][aria-selected='true']) i { translate: 100% 0; }
+#app .pages-panel .pg-tabs[data-on='outline'] i { translate: 100% 0; }
 #app[data-board='dark'] .pages-panel .pg-tabs i { background: #3a3a40; }
 #app .pages-panel .pg-swap { animation: pg-swap 0.22s ease-out; }
 @keyframes pg-swap { from { opacity: 0; translate: 0 6px; } }
@@ -11289,7 +11288,7 @@ html.pane #app .corner { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #app .pages-panel .pg-swap { animation: none; } #app .pages-panel .pg-tabs i { transition: none; } }
 
 /* Notebook tabs: a slim strip at the top centre with the notebooks opened lately. */
-#app .nb-tabs { position: absolute; z-index: 30; top: max(8px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; gap: 4px; padding: 4px; max-width: min(760px, calc(100% - 32px)); overflow-x: auto; scrollbar-width: none; border-radius: 14px; background: rgba(255, 255, 255, 0.9); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16); backdrop-filter: blur(8px); animation: soft-in 0.25s ease-out; }
+#app .nb-tabs { position: absolute; z-index: 30; top: max(8px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; gap: 4px; padding: 4px; max-width: min(760px, calc(100% - 224px)); overflow-x: auto; scrollbar-width: none; border-radius: 14px; background: rgba(255, 255, 255, 0.9); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16); backdrop-filter: blur(8px); animation: soft-in 0.25s ease-out; }
 #app .nb-tabs[hidden] { display: none; }
 #app[data-board='dark'] .nb-tabs { background: rgba(46, 46, 50, 0.94); color: #e5e7eb; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); }
 #app[data-tb='top'] .nb-tabs { top: calc(max(8px, env(safe-area-inset-top)) + 58px); }
@@ -11304,10 +11303,11 @@ html.pane #app .corner { display: none !important; }
 #app .nb-tabs .nbt-out { opacity: 0; scale: 0.9; }
 @keyframes nbt-in { from { opacity: 0; translate: 0 -4px; } }
 @media (prefers-reduced-motion: reduce) { #app .nb-tabs, #app .nb-tabs .nbt-in { animation: none; } }
-@media (max-width: 700px) { #app .nb-tabs { left: 8px; translate: none; max-width: calc(100% - 112px); } #app .nb-tabs .nbt-go { max-width: 110px; } }
+/* on a phone: between the My notebooks button and the clock (the second side of a split screen has no such button) */
+@media (max-width: 700px) { #app .nb-tabs { left: 64px; translate: none; max-width: calc(100% - 188px); } #app .nb-corner[hidden] ~ .nb-tabs { left: 8px; max-width: calc(100% - 112px); } #app .nb-tabs .nbt { flex: none; } #app .nb-tabs .nbt-go { max-width: 110px; } }
 
 /* Pages panel: two pages per row (the default; the list icon in the header goes back to one per row). */
-#app .pages-panel:has(.pages-list.cols2) { width: calc(340px * var(--ui)); }
+#app .pages-panel[data-two='1'] { width: calc(340px * var(--ui)); }
 #app .pages-panel .pages-list.cols2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; align-content: start; gap: 0.75em 0.6em; }
 #app .pages-panel .pages-list.cols2 .pv-pad { grid-column: 1 / -1; }
 #app .pages-panel .pages-list.cols2 .page-thumb { min-width: 0; }
@@ -11324,7 +11324,7 @@ html.pane #app .corner { display: none !important; }
 @keyframes tb-rise-down { 0% { translate: 0 0; } 45% { translate: 0 4px; scale: 1.12; } 100% { translate: 0 0; scale: 1; } }
 @media (prefers-reduced-motion: reduce) { #app .tb-btn.tb-rise .icon { animation: none; } }
 
-#app .pages-panel .pg-tabs:has([data-pg='vsearch'][aria-selected='true']) i { translate: 200% 0; }
+#app .pages-panel .pg-tabs[data-on='search'] i { translate: 200% 0; }
 /* Search tab: a field, then one row per page with the words around the match */
 #app .pages-panel .ps-box { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 12px; border-radius: 10px; background: rgba(127, 127, 127, 0.12); }
 #app .pages-panel .ps-box .icon { opacity: 0.6; flex: none; }
@@ -11516,7 +11516,7 @@ html.pane #app .corner { display: none !important; }
 
 /* Insert ▸ Equation (ui/equation.ts, owner 20 Dec: "bahut confusing"): one big maths box on the page's own colour,
    ready-made formulas by subject, the shared keypad, colours and the buttons in one row. */
-.eq-box { width: min(640px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; gap: 12px; padding: 18px 18px 16px; }
+.eq-box { width: min(640px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; gap: 12px; padding: 18px 18px 16px; }
 .eq-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .eq-mode { padding: 5px 12px; border-radius: 999px; border: 1px solid #e5e7eb; background: #fff; font: 600 12.5px ui-monospace, Menlo, Consolas, monospace; color: #6b7280; transition: background-color 0.15s, color 0.15s, transform 0.12s; }
 .eq-mode[aria-pressed='true'] { background: #111827; color: #fff; border-color: #111827; }
@@ -11547,7 +11547,7 @@ html.pane #app .corner { display: none !important; }
 .eq-cols .swatch.on { outline: 3px solid #0d9488; outline-offset: 2px; }
 @media (max-width: 700px), (max-height: 520px) {
   .eq-back { padding: 0; place-items: stretch; }
-  .eq-box { width: 100%; max-height: none; height: 100dvh; border-radius: 0; padding: calc(12px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); }
+  .eq-box { width: 100%; max-height: none; height: 100vh; height: 100dvh; border-radius: 0; padding: calc(12px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); }
   .eq-stage math-field { font-size: 28px; }
   .eq-pad { margin-top: auto; }
   .eq-foot .eq-cols { width: 100%; justify-content: center; }
@@ -11734,7 +11734,7 @@ html.pane #app .corner { display: none !important; }
 #app.tb-wait .toolbars { opacity: 0; transition: none; }
 /* A plain notebook's grey card (owner, 2026-12-10): its page sits in the middle with a margin all round (it was
    pinned to the bottom edge); every card keeps the same size */
-.library .lib-grid .nb-card:not(.nb-new):not(.has-cv) .nb-cover:has(img) { padding: 9px; align-items: center; }
+.library .lib-grid .nb-card:not(.nb-new):not(.has-cv) .nb-cover:not(.bare) { padding: 9px; align-items: center; }
 
 /* ---------- Library, plain and quiet like a notes app shelf (owner, 2026-12-11: "AI jaisa lag rha hai") ----------
    No gradients, no glows, no filled circles: header icons stand alone, "Continue" is a quiet row, "New notebook" is
@@ -11919,7 +11919,7 @@ html.pane #app .corner { display: none !important; }
 #app .pop-tbedit.gn .tbe-chip .tbe-ic { color: var(--gn-sub); }
 #app .pop-tbedit.gn .tbe-chip.on { color: var(--text); background: rgba(13, 148, 136, 0.16); box-shadow: inset 0 0 0 1px rgba(13, 148, 136, 0.55); }
 #app .pop-tbedit.gn .tbe-chip.on .tbe-ic { color: var(--gn-ic); }
-#app .pop-tbedit.gn .tbe-chip:has(input:disabled) { opacity: 0.4; }
+#app .pop-tbedit.gn .tbe-chip.dis { opacity: 0.4; }
 .pop-tbedit.mt-fresh > * { animation: mt-row-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
 .pop-tbedit.mt-fresh > :nth-child(2) { animation-delay: 30ms; }
 .pop-tbedit.mt-fresh > :nth-child(3) { animation-delay: 55ms; }
@@ -11939,12 +11939,12 @@ html.pane #app .corner { display: none !important; }
 #app .pop-menu .gn-sw + .gn-sw::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--gn-line); }
 #app .pop-menu .gn-sw input:checked + i { background: #0d9488; }
 /* the page slides in from the side it comes from (a small move and a fade: cheap) */
-.pop-menu.gn-fwd > * { animation: gn-in-fwd 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
-.pop-menu.gn-back > * { animation: gn-in-back 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.pop-menu.gn-to-fwd > * { animation: gn-in-fwd 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.pop-menu.gn-to-back > * { animation: gn-in-back 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
 @keyframes gn-in-fwd { from { opacity: 0; translate: 18px 0; } }
 @keyframes gn-in-back { from { opacity: 0; translate: -18px 0; } }
-.lite .pop-menu.gn-fwd > *, .lite .pop-menu.gn-back > *, .no-anim .pop-menu.gn-fwd > *, .no-anim .pop-menu.gn-back > * { animation: none; }
-@media (prefers-reduced-motion: reduce) { .pop-menu.gn-fwd > *, .pop-menu.gn-back > * { animation: none; } }
+.lite .pop-menu.gn-to-fwd > *, .lite .pop-menu.gn-to-back > *, .no-anim .pop-menu.gn-to-fwd > *, .no-anim .pop-menu.gn-to-back > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pop-menu.gn-to-fwd > *, .pop-menu.gn-to-back > * { animation: none; } }
 
 /* ======================================================================================================
    Windows grow out of the button that opened them (owner, 13 Dec): menus out of their toolbar button, and
@@ -12135,8 +12135,8 @@ html.pane #app .corner { display: none !important; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-card.has-cv .nb-cover::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 5px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.5) 45%, rgba(255, 255, 255, 0.85)); pointer-events: none; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-card.current .nb-cover { outline: 3px solid var(--v2-acc) !important; outline-offset: 3px; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-age { display: none; }
-#app .library.v2 .lib-grid:not(.as-list) .nb-star { top: 6px; right: calc((100cqw - var(--cw-l)) / 2 + 6px); }
-#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-star { right: calc((100cqw - var(--cw-p)) / 2 + 6px); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-star { top: 6px; right: calc((100% - var(--cw-l)) / 2 + 6px); }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-star { right: calc((100% - var(--cw-p)) / 2 + 6px); }
 #app .library.v2 .lib-grid:not(.as-list) .nb-text { min-height: 54px; justify-content: flex-start; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-title { font-size: 14.5px; font-weight: 600; line-height: 18px; white-space: normal; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 #app .library.v2 .lib-grid:not(.as-list) .nb-meta { margin-top: 2px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -12162,8 +12162,8 @@ html.pane #app .corner { display: none !important; }
   #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text .nb-title { font-size: 13px !important; line-height: 16px !important; }
   #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-text .nb-meta { font-size: 11.5px !important; }
 }
-#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover:not(:has(img, .nbc)) { aspect-ratio: 4 / 3; }
-#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover:not(:has(img, .nbc)) { aspect-ratio: 3 / 4; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover.bare { aspect-ratio: 4 / 3; }
+#app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover.bare { aspect-ratio: 3 / 4; }
 /* Board corner (owner, 2026-12-17): one tap from the board straight to My notebooks, top left; the zoom pill moves beside it. */
 #app .nb-corner { position: absolute; z-index: 3998; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #0f766e; box-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.16); transition: opacity 0.25s ease, transform 0.14s ease; }
 #app .nb-corner[hidden] { display: none; }
@@ -12365,12 +12365,12 @@ html:not(.lite) #app .library.v2 .lib-addmenu.leaving {
 .nbc-pic .nbc-img { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; max-width: none; margin: 0; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .nbc-pic .nbc-tw { z-index: 1; top: auto; }
 .nbc-pic .nbc-t { color: #fff; font-weight: 800; line-height: 1.06; letter-spacing: -0.015em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
-.nbc-pic[data-o='l'] .nbc-tw { left: 8cqw; right: 53.75cqw; bottom: 5.6cqw; }
+.nbc-pic[data-o='l'] .nbc-tw { left: 8%; right: 53.75%; bottom: 7.47%; left: 8cqw; right: 53.75cqw; bottom: 5.6cqw; }
 .nbc-pic[data-o='l'] .nbc-t { font-size: 8px; font-size: 7cqw; -webkit-line-clamp: 3; }
 .nbc-pic[data-o='p'] { background: var(--cb); }
-.nbc-pic[data-o='p'] .nbc-img { left: -97.47cqw; top: -19.3cqw; width: 202.53cqw; height: auto; -webkit-mask-image: linear-gradient(#000 72%, transparent 86%); mask-image: linear-gradient(#000 72%, transparent 86%); }
-.nbc-pic[data-o='p']::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 5.3cqw; background: var(--cs); box-shadow: 1px 0 0 rgba(255, 255, 255, 0.08), 4px 0 10px rgba(0, 0, 0, 0.18); }
-.nbc-pic[data-o='p'] .nbc-tw { left: 12cqw; right: 8cqw; bottom: 8cqw; }
+.nbc-pic[data-o='p'] .nbc-img { left: -97.47%; top: -14.48%; width: 202.53%; left: -97.47cqw; top: -19.3cqw; width: 202.53cqw; height: auto; -webkit-mask-image: linear-gradient(#000 72%, transparent 86%); mask-image: linear-gradient(#000 72%, transparent 86%); }
+.nbc-pic[data-o='p']::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 5.3%; width: 5.3cqw; background: var(--cs); box-shadow: 1px 0 0 rgba(255, 255, 255, 0.08), 4px 0 10px rgba(0, 0, 0, 0.18); }
+.nbc-pic[data-o='p'] .nbc-tw { left: 12%; right: 8%; bottom: 6%; left: 12cqw; right: 8cqw; bottom: 8cqw; }
 .nbc-pic[data-o='p'] .nbc-t { font-size: 10px; font-size: 9.5cqw; -webkit-line-clamp: 3; }
 /* the picker: a subject's covers fade in when its tab opens */
 .cv-grid .cv-opt { animation: fade-in 0.15s ease-out both; }
@@ -12504,7 +12504,7 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
     overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
   }
   #app .library.v2 .lib-side::-webkit-scrollbar { display: none; }
-  #app .library.v2 .lib-side > :is(.ls-toggle, .ls-head, .ls-sep, .ls-foot), #app .library.v2 .ls-empty { display: none !important; }
+  #app .library.v2 .lib-side > .ls-toggle, #app .library.v2 .lib-side > .ls-head, #app .library.v2 .lib-side > .ls-sep, #app .library.v2 .lib-side > .ls-foot, #app .library.v2 .ls-empty { display: none !important; }
   #app .library.v2 .ls-folders, #app .library.v2 .ls-folders[hidden] { display: contents !important; }
   #app .library.v2 .ls-item {
     flex: none; width: auto !important; height: 36px !important; min-height: 36px !important; margin: 0 !important;
@@ -12514,7 +12514,7 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
   #app .library.v2 .ls-item.on { background: var(--v2-item) !important; box-shadow: inset 0 0 0 1.5px var(--v2-acc) !important; }
   #app .library.v2 .ls-item svg { width: 18px !important; height: 18px !important; }
   #app .library.v2 .ls-item .ls-n { font-size: 13px !important; margin: 0 !important; padding: 0 !important; }
-  #app .library.v2 :is(.lib-showside, .lib-head > .lib-gap) { display: none !important; }
+  #app .library.v2 .lib-showside, #app .library.v2 .lib-head > .lib-gap { display: none !important; }
   #app[data-board] .library.v2 .lib-main .lib-head { padding-top: 6px; }
   #app .library.v2 .lib-caps { flex: 1; min-width: 0; height: 46px; }
   #app .library.v2 .lib-caps .lib-find { flex: 1; width: auto; min-width: 0; max-width: none; }
@@ -12579,7 +12579,7 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
 }
 .panel.gr-panel .panel-head svg { color: var(--gr-acc); }
 .panel.gr-panel .panel-body { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; overflow: auto; overscroll-behavior: contain; }
-.panel.gr-panel.gr-wide .panel-body { display: grid; grid-template-columns: 370px 1fr; gap: 14px; align-items: stretch; overflow: hidden; height: min(640px, calc((100dvh - 24px) / var(--ui) - 150px)); }
+.panel.gr-panel.gr-wide .panel-body { display: grid; grid-template-columns: 370px 1fr; gap: 14px; align-items: stretch; overflow: hidden; height: min(640px, calc((100vh - 24px) / var(--ui) - 150px)); height: min(640px, calc((100dvh - 24px) / var(--ui) - 150px)); }
 .gr-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
 .gr-wide .gr-side { overflow: auto; overscroll-behavior: contain; padding-right: 2px; }
 .gr-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
@@ -12610,7 +12610,7 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
 .gr-x { width: 30px; height: 30px; margin: auto; border-radius: 8px; color: #9ca3af; font-size: 20px; line-height: 1; transition: background-color 0.15s, color 0.15s, transform 0.12s; }
 .gr-x:active { background: #f3f4f6; color: #374151; transform: scale(0.9); }
 .gr-info { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 8px 6px 6px; font: 500 12px 'Exo 2', system-ui, sans-serif; color: #6b7280; }
-.gr-info:has(.gr-kind:empty):has(.gr-across:empty) { display: none; }
+.gr-info.none { display: none; }
 .gr-kind.bad { color: #b45309; }
 .gr-across { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .gr-across span { margin-right: 2px; }
@@ -12676,7 +12676,7 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
 
 /* phones and small screens: the whole screen, graph on top, keypad at the bottom */
 @media (max-width: 700px), (max-height: 520px) {
-  #app .panel.gr-panel { position: fixed; inset: 0 !important; width: auto !important; max-width: none; max-height: none !important; height: 100dvh; border-radius: 0; transform: none !important; z-index: 6000 !important; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+  #app .panel.gr-panel { position: fixed; inset: 0 !important; width: auto !important; max-width: none; max-height: none !important; height: 100vh; height: 100dvh; border-radius: 0; transform: none !important; z-index: 6000 !important; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
   #app .panel.gr-panel { background: #fff; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .panel.gr-panel:not(.gr-wide) .gr-main, .panel.gr-panel:not(.gr-wide) .gr-side { flex: none; }
   .panel.gr-panel .gr-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -12695,8 +12695,9 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
   .gr-pad { position: sticky; bottom: calc(-8px - env(safe-area-inset-bottom)); padding: 6px 0 8px; margin-top: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .gr-tip { animation: none; } }
-.panel.gr-panel :is(.gr-x, .gr-add, .gr-dot, .gr-extabs button, .mpad-tabs button, .gr-seg button) { border-style: solid; border-width: 0; box-shadow: none; }
-.panel.gr-panel :is(.gr-x, .gr-add, .gr-extabs button:not(.on), .mpad-tabs button:not(.on), .gr-seg button:not(.on)) { background: transparent; }
+.panel.gr-panel .gr-x, .panel.gr-panel .gr-add, .panel.gr-panel .gr-dot, .panel.gr-panel .gr-extabs button, .panel.gr-panel .mpad-tabs button, .panel.gr-panel .gr-seg button { border-style: solid; border-width: 0; box-shadow: none; }
+.panel.gr-panel .gr-x, .panel.gr-panel .gr-add, .panel.gr-panel .gr-extabs button:not(.on), .panel.gr-panel .mpad-tabs button:not(.on), .panel.gr-panel .gr-seg button:not(.on) { background: transparent; }
+.panel.gr-panel .gr-zoom button, .panel.gr-panel .gr-put { border: 0; }
 .panel.gr-panel .gr-dot { border-width: 2px; }
 .panel.gr-panel .gr-extabs button.on { border-width: 1px; }
 
@@ -12748,8 +12749,8 @@ html:not(.lite) #app[data-board='dark'] .pages-panel {
 /* what each state needs: a fresh timer has nothing to reset; the stopwatch has no time to set; while it runs the
    time setter and the times fade back (kept in place: the card never jumps) */
 .tmr[data-fresh='true'] .tm-reset { opacity: 0; pointer-events: none; }
-.tmr[data-mode='up'] :is(.tm-set, .tm-presets, .tm-more) { display: none; }
-.tmr.running :is(.tm-set, .tm-presets) { opacity: 0.35; pointer-events: none; transition: opacity 0.2s; }
+.tmr[data-mode='up'] .tm-set, .tmr[data-mode='up'] .tm-presets, .tmr[data-mode='up'] .tm-more { display: none; }
+.tmr.running .tm-set, .tmr.running .tm-presets { opacity: 0.35; pointer-events: none; transition: opacity 0.2s; }
 .tmr:not(.running):not(.done) .tm-more { opacity: 0; pointer-events: none; }
 /* last 10 seconds: amber; time up: red, a soft glow */
 .tmr.warn { --t-ring: #fbbf24; }
@@ -12829,4 +12830,59 @@ html:not(.lite) .tm-num input { background: rgba(255, 255, 255, 0.1); }
 .sb2-score { transition: background-color 0.15s, transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1); }
 @media (max-width: 700px), (max-height: 520px) {
   html:not(.lite) .tmr, html:not(.lite) body .panel.cls-panel.sb2-panel { -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+}
+
+/* ---------- Older classroom boards ----------
+   A board keeps the Android WebView it was sold with: 83 on many Android 11 boards, 91-103 on Android 12 and 13. Those
+   do not know `translate:` / `scale:` / `rotate:` (104), so what is PLACED with them gets the same place from
+   `transform`; opening and closing movements are simply left out there. Newer browsers skip these blocks.
+   Checked by e2e/old-board.cjs: when something new is placed with `translate`, add its twin here. */
+@supports not (translate: 0) {
+  .subj-picker, .subj-picker.leaving, #app .subj-panel, #app .subj-panel.leaving { transform: translate(-50%, -50%); animation: fade-in 0.2s ease; }
+  .subj-dock { transform: scale(var(--ui, 1)) translateX(-50%); }
+  .curtain .curtain-note { transform: translate(-50%, calc(-50% - 52px)); }
+  .curtain .curtain-bar { transform: translate(-50%, calc(-50% + 22px)); }
+  #app .nb-tabs { transform: translate(-50%, 0); }
+  button.gn-back { transform: translate(0, -50%); }
+  .gr-loading, .text-grip b { transform: translate(-50%, 0); }
+  .sb2-crown { transform: translate(-50%, 0); }
+  #app:not(.split-v) .split-div, #app:not(.split-v) .split-ctl { transform: translate(-50%, 0); }
+  #app.split-v .split-div, #app.split-v .split-ctl { transform: translate(0, -50%); }
+  #app .split-div .sd-arr-b svg { transform: rotate(180deg); }
+  #app.split-v .split-div .sd-arr svg { transform: rotate(90deg); }
+  #app.split-v .split-div .sd-arr-b svg { transform: rotate(270deg); }
+  .pop-tray .pt-pen.on .pt-svg { transform: translate(25px, 0); }
+  .pop-tray .pt-pens.compact .pt-pen.on .pt-svg { transform: translate(20px, 0); }
+  .pop-tray .pt-pens.scroll .pt-pen.on .pt-svg { transform: none; }
+  .qtimer { transform: scale(var(--ui)); }
+  #app .pages-panel .pg-tabs[data-on='outline'] i { transform: translate(100%, 0); }
+  #app .pages-panel .pg-tabs[data-on='search'] i { transform: translate(200%, 0); }
+  .cf-cover { transform: translate(calc(-50% + (var(--i) - 1.5) * 18px), calc(var(--i) * -3px)) rotate(calc((var(--i) - 1.5) * 5deg)); }
+  .hx-0 { transform: translate(calc(var(--W) * var(--g)), 0); }
+  .hx-1 { transform: translate(calc(var(--W) * 0.5 * var(--g)), calc(var(--H) * 0.75 * var(--g))); }
+  .hx-2 { transform: translate(calc(var(--W) * -0.5 * var(--g)), calc(var(--H) * 0.75 * var(--g))); }
+  .hx-3 { transform: translate(calc(var(--W) * -1 * var(--g)), 0); }
+  .hx-4 { transform: translate(calc(var(--W) * -0.5 * var(--g)), calc(var(--H) * -0.75 * var(--g))); }
+  .hx-5 { transform: translate(calc(var(--W) * 0.5 * var(--g)), calc(var(--H) * -0.75 * var(--g))); }
+  @media (max-width: 700px) { #app .nb-tabs { transform: none; } }
+  @media (max-height: 520px) { .curtain .curtain-bar { transform: translate(-50%, -50%); } }
+}
+/* before 88 (no aspect-ratio): notebook cards and covers get their height from their width */
+@supports not (aspect-ratio: 1) {
+  .nbc { height: 0; padding-bottom: 75%; }
+  .nbc[data-o='p'] { padding-bottom: 133.33%; }
+  .cv-none { min-height: 84px; }
+  .cv-none[data-o='p'] { min-height: 132px; }
+  #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover.bare, #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover > img { height: calc(var(--cw-l) * 0.75); }
+  #app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover.bare, #app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover > img { height: calc(var(--cw-p) * 1.3333); }
+  .pgs-grid .pgs-card img { height: auto; min-height: 50px; }
+}
+/* before 84 rows have no gap (`revert` came in the same version): things stand clear of each other */
+@supports not (color: revert) {
+  .gn-row > i + span, .pm-item > svg + span, .ls-item > svg + span, .dl-go > svg + span { margin-left: 12px; }
+  .lib-new > svg + span, .lib-sort > svg + span, .nb-restore button > svg + span, .lib-find > svg + input, .panel-head > svg + span, .gr-add > svg + span, .tm-seg svg + span, .ls-foot > svg + span, .btn > svg + span, .tbe-chip > span + span, .nn-shape > i + span, .pgs button > svg + span { margin-left: 7px; }
+  .mt-wide > svg, .btn > svg:only-child { margin-right: 7px; }
+  .pill-items > * + *, .board-palette > * + *, .pt-sizes > * + *, .eq-cols > * + *, .eq-foot > * + .btn, .gr-bar > * + :not(.gr-put), .gr-bgpick > * + *, .gr-extabs > * + *, .gr-exlist .fade-in > * + *, .eq-list .fade-in > * + *, .tm-set > * + *, .tm-head > * + * { margin-left: 8px; }
+  .tm-presets > *, .tbe-grid > *, .sb2-bar > * { margin: 3px; }
+  .popover.pop-menu > * + *, .popover.pop-tbedit > * + *, .tbe-card > * + *, .gn-board > * + *, .sv-box > * + *, .dl-box > * + *, .gr-side > * + *, .gr-zoom > * + *, .tmr > * + *, .nb-card > .nb-row, .pages-panel > * + * { margin-top: 10px; }
 }

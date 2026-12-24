@@ -8,7 +8,7 @@ const { check, finish } = require('./lib.cjs');
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1500);
   // a tiny real PDF (text, not drawn lines) whose page says "Momentum is conserved"
   const pdfBytes = (() => {

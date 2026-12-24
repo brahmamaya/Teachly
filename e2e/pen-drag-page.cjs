@@ -7,7 +7,7 @@ const { check, finish } = require('./lib.cjs');
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1800);
   await page.evaluate(() => {
     const { store } = window.__teachly;
@@ -37,7 +37,7 @@ const { check, finish } = require('./lib.cjs');
   await page.evaluate(() => { window.__teachly.store.undo(); const { store } = window.__teachly; store.select(['t1', 't2']); });
   await page.waitForTimeout(300);
   const t1 = await (await page.$$('.page-thumb'))[1].boundingBox();
-  const lb = await (await page.$('.pages-list')).boundingBox();
+  const lb = await page.locator('.pages-list').boundingBox();
   await ev('mousePressed', sx, sy);
   for (let i = 1; i <= 16; i++) await ev('mouseMoved', sx + ((tx - sx) * i) / 16, sy + ((t1.y + t1.height + 20 - sy) * i) / 16);
   await ev('mouseReleased', tx, t1.y + t1.height + 20);

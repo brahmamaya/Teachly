@@ -9,7 +9,7 @@ const { check, finish } = require('./lib.cjs');
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1500);
   await page.evaluate(() => { const { store } = window.__teachly; const p = store.doc.pages[0]; store.commit(Array.from({ length: 30 }, (_, i) => ({ ...p, id: 'q' + i, tag: i === 9 ? 'Chapter 2' : undefined, els: [{ id: 't' + i, type: 'text', text: 'Page ' + (i + 1), color: '#fff', fontSize: 120, x: 500, y: 350, w: 600, h: 150, rot: 0 }] })), 0); store.goTo(0); });
   await page.waitForTimeout(400);

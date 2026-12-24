@@ -6,7 +6,10 @@
 // the sides are laid out once on release (a board redraws its canvases when its size changes), settling on a third,
 // a half or two thirds when close to one. Double-tap the divider for half and half.
 import { store, type ToolState } from '../store';
+import * as autosave from '../io/autosave';
+import { unsaved } from '../io/library';
 import type { SplitHost } from '../pane';
+import type { Doc } from '../types';
 import { fadeOut, toast } from './panel';
 
 declare const __BUILD__: string;
@@ -16,7 +19,8 @@ const paneUrl = (fresh = false) => `${location.pathname}?pane=b&v=${encodeURICom
 type Side = 'a' | 'b';
 interface PaneApp {
   store: typeof store;
-  autosave: { saveNow(): Promise<unknown> };
+  autosave: Pick<typeof autosave, 'saveNow' | 'notSaved'>;
+  library: { unsaved: Map<string, Doc> };
 }
 const KEY = 'teachly.split';
 const SNAPS = [1 / 3, 1 / 2, 2 / 3];
@@ -71,6 +75,10 @@ export class Split implements SplitHost {
   /** The notebook open on the other side (one notebook is never open on both sides at once). */
   otherId(from: Side): string | undefined {
     return from === 'b' ? store.doc.id : this.b?.store.doc.id;
+  }
+
+  waiting(from: Side, id: string): Doc | undefined {
+    return (from === 'b' ? unsaved : this.b?.library.unsaved)?.get(id);
   }
 
   /** A button of the first side's own panels (the eraser's "slide to clear") acts on the side in use. */
@@ -182,7 +190,12 @@ export class Split implements SplitHost {
       this.refresh();
     };
     el.classList.add('leaving');
-    void (b?.autosave.saveNow() ?? Promise.resolve()).catch(() => {}).finally(() => window.setTimeout(done, 160));
+    void (b?.autosave.saveNow() ?? Promise.resolve(true)).catch(() => false).then((ok) => {
+      // what that side could not save goes on waiting here, and is tried again
+      for (const d of b && !ok ? b.autosave.notSaved() : []) if (d.id !== store.doc.id && (d.rev ?? 0) > (unsaved.get(d.id!)?.rev ?? -1)) unsaved.set(d.id!, d);
+      if (!ok) void autosave.saveNow();
+      window.setTimeout(done, 160);
+    });
     this.save({ open: false });
   }
 

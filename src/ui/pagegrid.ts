@@ -1,12 +1,12 @@
 import { bbox, similarity, transformEl, uid } from '../geometry';
-import { download } from '../io/files';
+import { download, safeName } from '../io/files';
 import { blankNotebook, saveNotebook } from '../io/library';
 import { PAGE } from '../page';
 import { forgetImage, imagesReady, pageRegion, renderRegion } from '../renderer';
 import { newPage, store, pageRect } from '../store';
 import type { Page } from '../types';
 import { icon } from './icons';
-import { askName } from './library';
+import { askName, notStored } from './library';
 import { fadeOut, toast } from './panel';
 
 // Page grid: every page of the notebook, full screen (like a sorter).
@@ -174,7 +174,7 @@ export class PagesGrid {
     this.multi = false;
     this.fresh = true;
     this.sel = new Set([store.page.id]);
-    el.addEventListener('click', (e) => void this.onClick(e));
+    el.addEventListener('click', (e) => void this.onClick(e).catch(notStored));
     el.addEventListener('dblclick', (e) => {
       const card = (e.target as HTMLElement).closest('.pgs-card') as HTMLElement | null;
       if (card) this.openPage(Number(card.dataset.i));
@@ -461,8 +461,8 @@ export class PagesGrid {
         toast('Making the PDF…', 1500);
         const { makePdf } = await import('../io/pdfvector');
         const { blob } = await makePdf(idx.map((i) => pages[i]), 3);
-        const name = `${store.doc.title.replace(/[^\w\- ]+/g, '').trim() || 'teachly'} ${idx.length === 1 ? `page ${idx[0] + 1}` : `${idx.length} pages`}.pdf`;
-        return download(blob, name);
+        const name = `${safeName(store.doc.title)} ${idx.length === 1 ? `page ${idx[0] + 1}` : `${idx.length} pages`}.pdf`;
+        return void download(blob, name);
       }
     }
   }

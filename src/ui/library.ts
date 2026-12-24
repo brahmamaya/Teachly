@@ -1,6 +1,5 @@
 import { IS_PANE, splitHost } from '../pane';
 import {
-  blankNotebook,
   createFolder,
   deleteFolder,
   deleteNotebook,
@@ -13,6 +12,7 @@ import {
   loadNotebook,
   moveNotebook,
   type NotebookMeta,
+  newNotebook,
   renameFolder,
   renameNotebook,
   restoreNotebook,
@@ -64,7 +64,7 @@ function modal<T>(host: HTMLElement, html: string, read: (box: HTMLElement) => T
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'sv-back';
-    back.innerHTML = `<form class="sv-box" novalidate>${html}</form>`;
+    back.innerHTML = `<form class="sv-box ${html.includes('cv-grid') ? 'cv-box' : ''}" novalidate>${html}</form>`;
     host.appendChild(back);
     const box = back.querySelector('.sv-box') as HTMLFormElement;
     const done = (v: T | null) => {
@@ -89,7 +89,20 @@ function modal<T>(host: HTMLElement, html: string, read: (box: HTMLElement) => T
       if (e.key === 'Escape') done(null);
     });
     (box.querySelector('input') as HTMLInputElement | null)?.select();
+    box.querySelector<HTMLElement>('[autofocus]')?.focus();
   });
+}
+
+/** A question with two answers in the app's own look (the browser's own box shows a web address). False also when it is closed. */
+export async function askYes(title: string, note: string, yes: string, no: string): Promise<boolean> {
+  const v = await modal<string>(
+    document.getElementById('app')!,
+    `<h3>${esc(title)}</h3>
+     <p class="sv-note">${esc(note)}</p>
+     <div class="sv-row"><button type="button" class="btn" data-sv="cancel">${esc(no)}</button><button type="button" class="btn primary" data-sv="pick" data-v="yes" autofocus>${esc(yes)}</button></div>`,
+    () => null,
+  );
+  return v === 'yes';
 }
 
 /** Ask for a folder name. */
@@ -174,6 +187,12 @@ async function confirmForever(host: HTMLElement, items: NotebookMeta[]): Promise
   return v === 'yes';
 }
 
+/** Something the teacher asked for could not be stored (the device is full, or its storage fails): without a word the tap would look dead. */
+export function notStored(e: unknown): void {
+  if (!(e instanceof DOMException)) throw e;
+  toast(`This could not be done: the device storage is full or does not answer (${e.name}). Free some space, then try again.`, 6000);
+}
+
 /**
  * Menu → Save notebook: give it a name (and a folder) and it is kept in
  * My notebooks on this device.
@@ -248,7 +267,7 @@ export class Library {
 
   constructor(
     private host: HTMLElement,
-    private importFiles: (files: File[]) => Promise<boolean> = async () => false,
+    private importFiles: (files: File[]) => Promise<string[]> = async () => [],
   ) {}
 
   get open(): boolean {
@@ -289,19 +308,15 @@ export class Library {
     // Save what is on the board so its cover is up to date, drawing the cover picture now (never while writing).
     // It runs beside the opening (owner, 22 Dec: "board pe kholne pe atak rahe hain, kabhi blank"): the window no
     // longer waits for it, and the open notebook's card is refreshed when it is done.
-    const saved = (async () => {
-      coverMode.final = true;
-      try {
-        await saveNotebook(store.doc);
-      } finally {
-        coverMode.final = false;
-      }
-    })();
+    coverMode.final = true;
+    const saved = saveNotebook(store.doc)
+      .catch(() => undefined) // (the autosave says it, and tries again)
+      .finally(() => (coverMode.final = false));
     // the list is read before the window appears, so it never opens empty
     [this.list, this.folders] = await Promise.all([listNotebooks(true), listFolders()]);
     // a notebook never saved yet has no card: then (only then) the window waits for its first save
     if (!this.list.some((m) => m.id === store.doc.id)) {
-      await saved.catch(() => undefined);
+      await saved;
       this.list = await listNotebooks(true);
     }
     if (this.el) return;
@@ -339,14 +354,14 @@ export class Library {
 `;
     this.host.appendChild(el);
     this.el = el;
-    el.addEventListener('click', (e) => void this.onClick(e));
+    el.addEventListener('click', (e) => void this.onClick(e).catch((err) => (void this.refresh().catch(() => undefined), notStored(err))));
     (el.querySelector('.lib-search') as HTMLInputElement).addEventListener('input', (e) => {
       this.query = (e.target as HTMLInputElement).value.trim().toLowerCase();
       this.render();
     });
     this.render();
     this.backInto();
-    await saved.catch(() => undefined);
+    await saved;
     if (this.el !== el) return;
     // only the open notebook changed (its cover and date): draw again only if it did, so nothing flickers
     const fresh = await listNotebooks(true);
@@ -521,7 +536,7 @@ export class Library {
             : act('rename', 'text', 'Rename') + act('cover', 'palette', 'Cover') + act('move', 'folder', 'Move to folder') + act('copy', 'copy', 'Make a copy') + act('download', 'download', 'Download') + act('delete', 'trash', 'Move to trash');
           return `
         <div class="nb-card ${m.id === store.doc.id && !inTrash ? 'current' : ''} ${this.menuFor === m.id ? 'menu' : ''} ${coverById(m.cover) ? 'has-cv' : ''}" data-o="${m.portrait ? 'p' : 'l'}" data-id="${m.id}" style="--n:${n + 1}">
-          <button class="nb-cover" data-lib="${inTrash ? 'restore' : 'open'}" aria-label="${inTrash ? 'Restore' : 'Open'} ${esc(m.title)}">${coverById(m.cover) ? coverHTML(coverById(m.cover)!, m.title, !!m.portrait) : m.thumb ? `<img src="${m.thumb}" alt="">` : ''}<span class="nb-age">${m.pages}p</span></button>
+          <button class="nb-cover ${coverById(m.cover) || m.thumb ? '' : 'bare'}" data-lib="${inTrash ? 'restore' : 'open'}" aria-label="${inTrash ? 'Restore' : 'Open'} ${esc(m.title)}">${coverById(m.cover) ? coverHTML(coverById(m.cover)!, m.title, !!m.portrait) : m.thumb ? `<img src="${m.thumb}" alt="">` : ''}<span class="nb-age">${m.pages}p</span></button>
           ${inTrash ? '' : `<button class="nb-star ${m.fav ? 'on' : ''}" data-lib="star" aria-label="${m.fav ? 'Remove from' : 'Add to'} Favorites" aria-pressed="${!!m.fav}">${icon('star', 18)}</button>`}
           <span class="nb-row">
             <span class="nb-text">
@@ -662,8 +677,10 @@ export class Library {
         const { pickFiles } = await import('../io/files');
         const files = await pickFiles('application/pdf,.pdf,image/*,.docx,.teachly,.pnbackup,.json', true);
         if (!files.length) return;
-        if (await this.importFiles(files)) {
-          toast(files.length === 1 ? `"${files[0].name.replace(/\.\w+$/, '')}" is now a notebook` : `${files.length} files are now notebooks`, 3500);
+        const bad = await this.importFiles(files), n = files.length - bad.length;
+        if (n && !/\.pnbackup$/i.test(files[0].name)) { // (a backup says itself what came back; a single file that did not open has said why)
+          const made = files.length === 1 ? `"${files[0].name.replace(/\.\w+$/, '')}" is now a notebook` : n === 1 ? 'One file is now a notebook' : `${n} files are now notebooks`;
+          toast(bad.length ? `${made}. Not opened: ${bad.join(', ')}` : made, bad.length ? 9000 : 3500);
         }
         return this.refresh();
       }
@@ -745,9 +762,9 @@ export class Library {
         if (!r) return;
         toast('Making the PDF…', 2500);
         try {
-          const [{ makePdf }, { sendPdf }] = await Promise.all([import('../io/pdfvector'), import('../io/files')]);
+          const [{ makePdf }, { safeName, sendPdf }] = await Promise.all([import('../io/pdfvector'), import('../io/files')]);
           const { blob } = await makePdf(doc.pages.slice(r.from - 1, r.to), liteDevice() ? 2.25 : 3, { small: r.small });
-          const base = m.title.replace(/[^\w\- ]+/g, '').trim() || 'teachly';
+          const base = safeName(m.title);
           sendPdf(blob, r.from === 1 && r.to === total ? `${base}.pdf` : `${base} pages ${r.from}-${r.to}.pdf`, !!r.small);
           const kb = blob.size / 1024;
           toast(`PDF ready (${kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`})`);
@@ -783,7 +800,7 @@ export class Library {
           // The open notebook went to the trash: open the newest other one.
           const rest = await listNotebooks();
           const next = rest.length ? await loadNotebook(rest[0].id) : null;
-          store.loadDoc(next ?? (await saveNotebook(blankNotebook('Notebook 1', store.page.bg))));
+          store.loadDoc(next ?? (await newNotebook('Notebook 1', store.page.bg)));
         }
         toast('Moved to Trash');
         return this.refresh();

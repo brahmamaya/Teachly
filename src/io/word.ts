@@ -1,8 +1,9 @@
 import { type Board, liteDevice } from '../board';
 import { uid } from '../geometry';
 import { pageRectFor } from '../page';
-import { newPage, store } from '../store';
-import type { ImageEl, Page } from '../types';
+import { newPage } from '../store';
+import type { Doc, ImageEl, Page } from '../types';
+import { pagesFor } from './addpages';
 
 // Word (.docx) import: the document is laid out on A4 pages here on the device (headings, bold / italic, colours,
 // lists, tables and pictures), and each page becomes a board page with that page as a locked picture, so the teacher
@@ -29,7 +30,8 @@ interface Ctx {
   counters: Map<string, number[]>;
 }
 
-export async function importDocx(board: Board, file: File, onProgress?: (done: number, total: number) => void): Promise<void> {
+export async function importDocx(board: Board, file: File, onProgress?: (done: number, total: number) => void, into?: Doc): Promise<void> {
+  const book = pagesFor(into);
   const [{ default: JSZip }, { default: html2canvas }] = await Promise.all([import('jszip'), import('html2canvas')]);
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const read = async (path: string) => {
@@ -97,15 +99,14 @@ export async function importDocx(board: Board, file: File, onProgress?: (done: n
       const canvas = await html2canvas(sheets[i], { backgroundColor: '#ffffff', scale: liteDevice() ? 2 : 2.6, logging: false });
       const img: ImageEl = { id: uid(), type: 'image', src: canvas.toDataURL('image/jpeg', 0.9), ...pageRectFor(shape), rot: 0, locked: true };
       canvas.width = canvas.height = 1;
-      const p = newPage(store.page.bg, 'none');
+      const p = newPage(book.bg, 'none');
       p.shape = shape;
       p.els = [img];
       pages.push(p);
       onProgress?.(i + 1, sheets.length);
       await new Promise((r) => setTimeout(r, 0));
     }
-    addPages(pages);
-    board.fitPage();
+    if (await book.add(pages)) board.fitPage();
   } finally {
     host.remove();
   }
@@ -265,12 +266,4 @@ function table(t: Element, ctx: Ctx): HTMLTableElement {
     }
   }
   return out;
-}
-
-/** Insert pages after the current one (or replace it when it is empty). */
-export function addPages(pages: Page[]): void {
-  const all = store.doc.pages.slice();
-  const replace = store.page.els.length === 0;
-  all.splice(replace ? store.index : store.index + 1, replace ? 1 : 0, ...pages);
-  store.commit(all, replace ? store.index : store.index + 1);
 }

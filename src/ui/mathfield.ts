@@ -27,8 +27,16 @@ export function newField(ME: typeof MathfieldElement, value: string, placeholder
   mf.setAttribute('math-virtual-keyboard-policy', 'manual');
   mf.setAttribute('smart-fence', '');
   mf.setAttribute('popover-policy', 'off');
-  mf.addEventListener('mount', () => (mf.menuItems = []), { once: true });
-  if (placeholder) mf.setAttribute('placeholder', placeholder);
+  mf.addEventListener(
+    'mount',
+    () => {
+      mf.menuItems = [];
+      // only now: with a placeholder set earlier MathLive drops the attributes above, and its own big keyboard then
+      // covered half of a touch screen (24 Dec)
+      if (placeholder) mf.setAttribute('placeholder', placeholder);
+    },
+    { once: true },
+  );
   mf.textContent = value; // read when it is put on the page (setting .value before that throws)
   return mf;
 }

@@ -2,7 +2,8 @@ import { inputIdleFor, liteDevice } from '../board';
 import { fitInPage } from '../page';
 import { getPagePicture, loadSourceBlob, putPagePicture } from './library';
 import { doing } from '../hangs';
-
+import { toast } from '../ui/panel';
+import type { ImageEl } from '../types';
 
 // Pages of an opened PDF, drawn only when they are needed.
 // The original file stays on the device; a page picture is made the first
@@ -15,7 +16,7 @@ type PdfLib = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 type PdfDoc = Awaited<ReturnType<PdfLib['getDocument']>['promise']>;
 
 let lib: Promise<PdfLib> | null = null;
-/** pdf.js (the legacy build carries polyfills, so older tablets and boards work too). */
+/** pdf.js. Its "legacy" build still needs a 2024 browser: polyfills.ts brings what older boards lack. */
 export function pdfjs(): Promise<PdfLib> {
   lib ??= (async () => {
     const m = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -23,10 +24,10 @@ export function pdfjs(): Promise<PdfLib> {
     // too: shipped as it is, its newer syntax (class `static {}` blocks, `??=`) made PDFs open to nothing on classroom
     // boards with an older Android WebView. Single-file offline build: the worker travels inside the page.
     if (import.meta.env.MODE === 'single') {
-      const W = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&inline')).default;
+      const W = (await import('./pdfworker?worker&inline')).default;
       m.GlobalWorkerOptions.workerPort = new W();
     } else {
-      m.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url')).default;
+      m.GlobalWorkerOptions.workerSrc = (await import('./pdfworker?worker&url')).default;
     }
     return m;
   })();
@@ -34,30 +35,62 @@ export function pdfjs(): Promise<PdfLib> {
 }
 
 const docs = new Map<string, Promise<PdfDoc>>();
+/** PDFs found missing: the teacher is told once each, not on every page. */
+const told = new Set<string>();
 /**
- * Open a kept PDF. Only the parts a page needs are read from the file, so
+ * Open a PDF file. Only the parts a page needs are read from it, so
  * a huge book never has to fit in memory at once.
  */
+async function openBlob(blob: Blob): Promise<PdfDoc> {
+  const m = await pdfjs();
+  const range = new m.PDFDataRangeTransport(blob.size, null);
+  return new Promise((ok, fail) => {
+    range.requestDataRange = (begin: number, end: number) => {
+      void blob
+        .slice(begin, end)
+        .arrayBuffer()
+        .then((buf) => range.onDataRange(begin, new Uint8Array(buf)))
+        .catch(fail); // (pdf.js itself would wait for ever for a file that cannot be read)
+    };
+    m.getDocument({ range, disableAutoFetch: true, disableStream: true }).promise.then(ok, fail);
+  });
+}
+
+/** Open a kept PDF (`file`: the one just kept under this key). */
 export function openSource(key: string, file?: Blob): Promise<PdfDoc> {
   let d = docs.get(key);
   if (!d) {
     d = (async () => {
       const blob = file ?? (await loadSourceBlob(key));
-      if (!blob) throw new Error('PDF not on this device');
-      const m = await pdfjs();
-      const range = new m.PDFDataRangeTransport(blob.size, null);
-      range.requestDataRange = (begin: number, end: number) => {
-        void blob
-          .slice(begin, end)
-          .arrayBuffer()
-          .then((buf) => range.onDataRange(begin, new Uint8Array(buf)));
-      };
-      return m.getDocument({ range, disableAutoFetch: true, disableStream: true }).promise;
+      if (!blob) {
+        if (!told.has(key)) toast('This page came from a PDF that is not on this device. Open the same PDF again here (☰ → Open file): the page comes back, your writing stays', 9000);
+        told.add(key);
+        throw new Error('PDF not on this device');
+      }
+      return openBlob(blob);
     })();
     docs.set(key, d);
     d.catch(() => docs.delete(key));
   }
   return d;
+}
+
+/** Could these page pictures come from this PDF? (it has all those pages, each of the same shape) */
+export async function fitsPages(file: Blob, els: ImageEl[]): Promise<boolean> {
+  let pdf: PdfDoc | null = null;
+  try {
+    pdf = await openBlob(file);
+    for (const e of els.slice(0, 40)) {
+      if (e.pdf!.page >= pdf.numPages) return false;
+      const v = (await pdf.getPage(e.pdf!.page + 1)).getViewport({ scale: 1 });
+      if (Math.abs(v.width / v.height / (e.w / e.h) - 1) > 0.02) return false;
+    }
+    return true;
+  } catch {
+    return false; // (a file that cannot be opened is reported by the usual opening)
+  } finally {
+    if (import.meta.env.MODE !== 'single') void pdf?.loadingTask.destroy(); // (that build has one worker for all PDFs)
+  }
 }
 
 /** Picture name for page `page` (0-based) of kept file `key`. */

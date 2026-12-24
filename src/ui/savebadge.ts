@@ -1,4 +1,4 @@
-import { onSaveState, retrySave, type SaveState } from '../io/autosave';
+import { notSaved, onSaveState, retrySave, type SaveState } from '../io/autosave';
 
 // A small, quiet note under the clock: Saving… while a save runs (only if it
 // takes a moment), Saved for a second and a half, and a clear red note with
@@ -20,7 +20,7 @@ export class SaveBadge {
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-sv]') as HTMLElement | null;
       if (b?.dataset.sv === 'retry') retrySave();
-      else if (b?.dataset.sv === 'backup') void import('../io/files').then((m) => m.saveFile());
+      else if (b?.dataset.sv === 'backup') void import('../io/files').then(async ({ saveFile }) => { for (const d of notSaved()) await saveFile(d); });
       else if (b?.dataset.sv === 'reload') location.reload();
     });
     onSaveState((s) => this.show(s));
@@ -54,6 +54,8 @@ export class SaveBadge {
 
   private paint(state: string, text: string, actions = ''): void {
     const el = this.el;
+    // the same words again (a retry that failed too): leave its buttons alone, a finger may be on one
+    if (!el.hidden && el.dataset.state === state && el.querySelector('span')?.textContent === text) return el.classList.remove('fading');
     el.dataset.state = state;
     el.hidden = false;
     el.classList.remove('fading');

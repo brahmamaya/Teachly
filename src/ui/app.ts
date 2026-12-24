@@ -10,14 +10,14 @@ import {
   exportPdf,
   exportPng,
   exportScreenshot,
+  bringPdfBack,
   importPdf,
   importImagePage,
   insertImages,
-  insertImageSrc,
   openFile,
+  whyNot,
   pasteElements,
   pickFiles,
-  readAsDataURL,
 } from '../io/files';
 import { drawPathEl, isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
@@ -32,7 +32,7 @@ import { blockInfo, loneBlockOf, nearest, seat, surfaces } from '../subjects/sna
 import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
 import { saveNow, startAutosave } from '../io/autosave';
-import { blankNotebook, listNotebooks, loadLastNotebook, saveNotebook, takeMigrationNotes } from '../io/library';
+import { deleteNotebook, listNotebooks, loadLastNotebook, loadNotebook, newNotebook, takeMigrationNotes } from '../io/library';
 import { restorePlace, restoreTools, trackSession } from '../io/session';
 import { startHousekeeping } from '../io/housekeeping';
 import { EraserTool } from '../tools/eraser';
@@ -46,7 +46,7 @@ import { PenTool } from '../tools/pen';
 import { SelectTool } from '../tools/select';
 import { TextEditor, TextTool } from '../tools/text';
 import type { PenKind } from '../types';
-import type { BgPattern, El, PathEl, ShapeKind, TableEl, TextEl, ToolId } from '../types';
+import type { BgPattern, Doc, El, PathEl, ShapeKind, TableEl, TextEl, ToolId } from '../types';
 import { closeSpotlight, toggleCurtain, toggleSpotlight } from '../widgets/focus';
 import { openPoll } from '../widgets/poll';
 import { openTimer } from '../widgets/timer';
@@ -56,7 +56,7 @@ import { openGraph } from '../graph/window';
 import { closeMagnifier, toggleMagnifier } from '../widgets/magnifier';
 import { icon } from './icons';
 import { installApp, isAppleTouch, isInstalled, shareApp } from './install';
-import { Library, saveNotebookDialog } from './library';
+import { Library, notStored, saveNotebookDialog } from './library';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
@@ -125,6 +125,7 @@ const OFFICE = '.docx,.doc,application/vnd.openxmlformats-officedocument.wordpro
 const OFFICE_RE = /\.docx?$/i;
 const PPT_RE = /\.pptx?$/i;
 const NO_PPT = 'PowerPoint files cannot be opened: save the slides as PDF and open that';
+const notHere = (name: string) => `"${name}" cannot be opened here (PDF, pictures, Word and Physica Notes files can)`;
 
 const SHAPES: [ShapeKind, string, string][] = [
   ['line', 'Line', '<path d="M4 20L20 4"/>'],
@@ -224,7 +225,7 @@ const BTN_LOOK: Record<string, [string, string]> = {
 /** A switch-like chip: the button's coloured icon and its name (teal when on). */
 const chip = (attr: string, key: string, name: string, on: boolean, disabled = false) => {
   const [ic, c] = BTN_LOOK[key] ?? ['plus', '#94a3b8'];
-  return `<label class="tbe-chip ${on ? 'on' : ''}" style="--c:${c}"><input type="checkbox" ${attr} ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="tbe-ic">${icon(ic, 18)}</span><span class="tbe-n">${name}</span></label>`;
+  return `<label class="tbe-chip ${on ? 'on' : ''} ${disabled ? 'dis' : ''}" style="--c:${c}"><input type="checkbox" ${attr} ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="tbe-ic">${icon(ic, 18)}</span><span class="tbe-n">${name}</span></label>`;
 };
 
 /** When this version was built (shown in the menu, to check updates arrived). */
@@ -509,7 +510,7 @@ export class App {
       // the second side of a split screen: never the notebook open on the first side; the first time, a new notebook
       // and the notebooks list to pick the one to open beside the first
       if (IS_PANE && (!doc || doc.id === splitHost()?.otherId('b'))) {
-        doc = await saveNotebook(blankNotebook(`Notebook ${(await listNotebooks()).length + 1}`, store.page.bg));
+        doc = await newNotebook(`Notebook ${(await listNotebooks()).length + 1}`, store.page.bg);
         window.setTimeout(() => this.paneStart(), 250);
       }
       if (doc) {
@@ -1182,19 +1183,44 @@ export class App {
 
   /** A PDF or Word file opened as a notebook of its own (the one open stays in My notebooks; an empty one is used). */
   private async openAsNotebook(f: File, pdf: boolean): Promise<void> {
+    if (pdf && (await bringPdfBack(f))) return;
     const b = this.board;
     // the second side's "what goes here" card is no longer needed
     const ps = this.root.querySelector('.pane-start') as HTMLElement | null;
     if (ps) fadeOut(ps, 160);
     await saveNow();
+    const { id, title, pages } = store.doc;
     const name = f.name.replace(/\.\w+$/, '');
-    // a notebook with nothing written in it yet (a new one, the second side of a split screen) takes the file itself
-    const empty = store.doc.pages.length === 1 && !store.page.els.length && !!store.doc.id;
-    if (empty) store.setTitle(name);
-    else store.loadDoc(await saveNotebook(blankNotebook(name, store.page.bg)));
     // its pages take the PDF's own shape (each PDF page is a whole page)
-    if (pdf) await this.withProgress('Opening PDF', (p) => importPdf(b, f, p, undefined, true));
-    else await this.openWord(f);
+    const fill = () => (pdf ? this.withProgress('Opening PDF', (p) => importPdf(b, f, p, undefined, true)) : this.openWord(f));
+    // a notebook with nothing written in it yet (a new one, the second side of a split screen) takes the file itself
+    if (id && pages.length === 1 && !pages[0].els.length) {
+      store.setTitle(name);
+      await fill();
+      if (store.doc.id === id && store.doc.pages.length === 1 && !store.page.els.length) store.setTitle(title);
+    } else await this.fillNew(await newNotebook(name, store.page.bg), true, fill);
+  }
+
+  /**
+   * A file opened in a notebook made for it (`show`: on the screen). If it does not open (a password, a damaged file),
+   * that notebook goes again and the lesson is back on the board as it was. True if it opened.
+   */
+  private async fillNew(nb: Doc, show: boolean, fill: () => Promise<unknown>): Promise<boolean> {
+    const before = store.doc.id ?? '', at = store.index, cam = { ...store.camera };
+    if (show) store.loadDoc(nb);
+    await fill();
+    const isOpen = () => store.doc.id === nb.id;
+    const got = isOpen() ? store.doc : await loadNotebook(nb.id!);
+    if (!got || got.pages.length > 1 || got.pages[0].els.length) return true;
+    const old = isOpen() ? await loadNotebook(before) : null;
+    if (isOpen() && !old) return false;
+    await deleteNotebook(nb.id!).catch(() => undefined);
+    if (old && isOpen()) {
+      store.loadDoc(old);
+      store.goTo(at);
+      store.setCamera(cam);
+    }
+    return false;
   }
 
   closePopover(): void {
@@ -1607,7 +1633,7 @@ export class App {
         const row = (act: string, ic: string, label: string, o: { sub?: string; more?: boolean } = {}) =>
           `<button class="gn-row" data-act="${act}" style="--i:${rowN++}"><i>${icon(ic, 20)}</i><span>${label}${o.sub ? `<small>${o.sub}</small>` : ''}</span>${o.more ? `<b class="gn-more">${icon('next', 16)}</b>` : ''}</button>`;
         // the rows come in one after another only when the menu opens, not each time it is redrawn (a colour picked)
-        pop.className = `popover pop-menu gn${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}${this.menuTurn ? ` gn-${this.menuTurn}` : ''}`;
+        pop.className = `popover pop-menu gn${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}${this.menuTurn ? ` gn-to-${this.menuTurn}` : ''}`;
         this.menuTurn = '';
         if (this.menuSettings) {
           // Settings: a page of its own (like a phone's settings), short names with one line saying what each does,
@@ -2504,7 +2530,7 @@ export class App {
         void pickFiles(isAppleTouch() ? '' : `.pdf,application/pdf,${OFFICE},.teachly,.pnbackup,.json,application/json,application/octet-stream`).then(async (files) => {
           const f = files[0];
           if (!f) return;
-          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer().catch(() => new ArrayBuffer(0))); // (one that cannot be read is told below)
           const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || String.fromCharCode(...head) === '%PDF';
           if (PPT_RE.test(f.name)) return void toast(NO_PPT, 5000);
           if (isPdf || OFFICE_RE.test(f.name)) return this.openAsNotebook(f, isPdf);
@@ -2513,16 +2539,16 @@ export class App {
         return;
       case 'backup':
         // Every notebook in one file (keep it safe: opening it later brings everything back, even after an uninstall).
-        void this.withProgress('Making backup', async () => {
+        void this.withProgress('Making backup', async (p) => {
           await saveNow();
           const { backupNow } = await import('../io/backup');
-          const n = await backupNow();
-          toast(n ? `Backup of ${n} notebook${n === 1 ? '' : 's'} made. Keep the file safe: Open file brings everything back.` : 'No notebooks to back up yet', 5000);
+          const n = await backupNow(p);
+          if (n >= 0) toast(n ? `Backup of ${n} notebook${n === 1 ? '' : 's'} made. Keep the file safe: Open file brings everything back.` : 'No notebooks to back up yet', 5000);
         });
         return;
       case 'save':
         // Name it (and pick a folder): kept in My notebooks on this device.
-        void saveNotebookDialog(this.root);
+        void saveNotebookDialog(this.root).catch(notStored);
         return;
       case 'export':
         this.closePopover();
@@ -2566,38 +2592,48 @@ export class App {
   /**
    * My notebooks ▸ + ▸ Import files: every file becomes its own notebook. A PDF or a picture gives the pages its own
    * shape (an A4 PDF makes A4 pages); a Word file opens as a notebook too; a Physica Notes file opens as it was saved.
-   * The last one stays open behind My notebooks. False if nothing could be opened.
+   * The last one stays open behind My notebooks (unless the teacher has opened another one meanwhile: then the rest is
+   * made without taking them away from it). Gives the names of those that could not be opened.
    */
-  async importAsNotebooks(files: File[]): Promise<boolean> {
-    let opened = false;
+  async importAsNotebooks(files: File[]): Promise<string[]> {
+    const bad: string[] = [];
+    let here = store.doc.id; // (what is on the screen because of this: once the teacher opens another one, that stays)
     for (const f of files) {
       const name = f.name.replace(/\.\w+$/, '') || 'Notebook';
       const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : OFFICE_RE.test(f.name) ? 'word' : /\.(teachly|json|pnbackup)$/i.test(f.name) ? 'nb' : '';
       if (!kind) {
-        toast(PPT_RE.test(f.name) ? NO_PPT : `"${f.name}" cannot be opened here (PDF, pictures, Word and Physica Notes files can)`, 4500);
+        toast(PPT_RE.test(f.name) ? NO_PPT : notHere(f.name), 4500);
+        bad.push(f.name);
         continue;
       }
       await saveNow();
-      if (kind === 'nb') await openFile(f);
-      else {
-        store.loadDoc(await saveNotebook(blankNotebook(name, '#ffffff')));
-        if (kind === 'pdf') await this.withProgress(`Opening ${name}`, (p) => importPdf(this.board, f, p, undefined, true));
-        else if (kind === 'img') await importImagePage(this.board, f);
-        else await this.openWord(f);
+      const show = store.doc.id === here;
+      if (kind === 'nb') {
+        if (!(await openFile(f, show))) bad.push(f.name);
+        else if (show) here = store.doc.id;
+      } else {
+        const nb = await newNotebook(name, '#ffffff');
+        const ok = await this.fillNew(nb, show, () =>
+          kind === 'pdf'
+            ? this.withProgress(`Opening ${name}`, (p) => importPdf(this.board, f, p, undefined, true, nb))
+            : kind === 'img'
+              ? this.withProgress(`Opening ${name}`, () => importImagePage(this.board, f, nb))
+              : this.openWord(f, nb));
+        if (!ok) bad.push(f.name);
+        else if (show) here = nb.id;
       }
       await saveNow();
-      opened = true;
     }
-    return opened;
+    return bad;
   }
 
   /** A Word (.docx) file: its pages become pages to write on. */
-  private openWord(f: File): Promise<void> {
+  private openWord(f: File, into?: Doc): Promise<void> {
     if (/\.doc$/i.test(f.name)) {
       toast('Old .doc files cannot be opened: save it as .docx or PDF first', 5000);
       return Promise.resolve();
     }
-    return this.withProgress('Opening Word file', (p) => import('../io/word').then((m) => m.importDocx(this.board, f, p)));
+    return this.withProgress('Opening Word file', (p) => import('../io/word').then((m) => m.importDocx(this.board, f, p, into)));
   }
 
   /**
@@ -2610,6 +2646,7 @@ export class App {
    * go, and when the shapes differ the first choice is to open the PDF as its own notebook (pages exactly like it).
    */
   private async addPdf(f: File): Promise<void> {
+    if (await bringPdfBack(f)) return;
     const pages = store.doc.pages;
     const name = f.name.replace(/\.pdf$/i, '');
     if (pages.every((p) => p.els.length === 0)) {
@@ -2623,7 +2660,7 @@ export class App {
     if (at === -1) {
       // its own notebook (the current one stays in My notebooks)
       await saveNow();
-      store.loadDoc(await saveNotebook(blankNotebook(name, store.page.bg)));
+      store.loadDoc(await newNotebook(name, store.page.bg));
       return this.withProgress('Opening PDF', (p) => importPdf(this.board, f, p, undefined, true));
     }
     return this.withProgress('Opening PDF', (p) => importPdf(this.board, f, p, at));
@@ -2651,7 +2688,7 @@ export class App {
       // PDF / Word / files is a newer file now. Save, reload once (the
       // lesson comes back as it was), then ask to open the file again.
       if (isStaleCode(e) && reloadForUpdate()) return;
-      toast(`Could not finish: ${(e as Error).message}`, 4000);
+      toast(whyNot(e), 6000);
     } finally {
       fadeOut(el, 220);
     }
@@ -3562,7 +3599,7 @@ export class App {
         this.board.updateCursor();
       } else if (ctrl && k === 'z' && !e.shiftKey) this.board.turn('fade', () => store.undo());
       else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) this.board.turn('fade', () => store.redo());
-      else if (ctrl && k === 's') void saveNotebookDialog(this.root);
+      else if (ctrl && k === 's') void saveNotebookDialog(this.root).catch(notStored);
       else if (ctrl && k === 'c') copySelection();
       else if (ctrl && k === 'v') return; // handled by the paste event
       else if (ctrl && k === 'd') this.duplicate();
@@ -3592,10 +3629,7 @@ export class App {
       const file = img?.getAsFile();
       if (file) {
         e.preventDefault();
-        const el = await insertImageSrc(this.board, await readAsDataURL(file));
-        store.setTool({ tool: 'select' });
-        store.select([el.id]);
-        return;
+        return void insertImages(this.board, [file]);
       }
       if (pasteElements(this.board)) {
         e.preventDefault();
@@ -3640,12 +3674,12 @@ export class App {
       const images = files.filter((f) => f.type.startsWith('image/'));
       if (images.length) await insertImages(this.board, images);
       for (const f of files) {
-        if (f.type === 'application/pdf') {
-          await this.addPdf(f);
-        }
+        if (images.includes(f)) continue;
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) await this.addPdf(f);
         else if (OFFICE_RE.test(f.name)) await this.openWord(f);
         else if (PPT_RE.test(f.name)) toast(NO_PPT, 5000);
-        else if (/\.(teachly|json)$/i.test(f.name)) await openFile(f);
+        else if (/\.(teachly|json|pnbackup)$/i.test(f.name)) await openFile(f);
+        else toast(notHere(f.name), 4500);
       }
     });
   }

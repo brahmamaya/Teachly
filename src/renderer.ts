@@ -310,6 +310,12 @@ export function forgetImage(src: string): void {
   images.delete(src);
 }
 
+/** Fetch these pictures again and draw the board (a missing PDF was put back). */
+export function reloadImages(srcs: string[]): void {
+  srcs.forEach(forgetImage);
+  onAssetLoad();
+}
+
 /** Let go of the pictures not in `keep` (only those `which` picks, if given). */
 export function trimImageCache(keep: Set<string>, which?: (src: string) => boolean): number {
   let freed = 0;
