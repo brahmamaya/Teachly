@@ -1,5 +1,5 @@
 import { store } from '../store';
-import { coverMode, coverStale, pendingMigration, saveNotebookChecked, unreadable, unsaved } from './library';
+import { coverMode, coverStale, newest, pendingMigration, saveNotebookChecked, unreadable, unsaved } from './library';
 import { doing } from '../hangs';
 import type { Doc } from '../types';
 
@@ -107,10 +107,10 @@ async function run(all = true): Promise<void> {
         again.delete(id);
         if (written) confirmed.set(id, Math.max(confirmed.get(id) ?? 0, now.rev ?? 0));
         else if (unsaved.get(id) === now) unsaved.delete(id); // (not open any more: another window has written it since, which stays)
-        else {
+        else if (now === store.doc) {
           clash = true;
           skip.add(id);
-        }
+        } // (else the other side of a split screen has opened it meanwhile, and saves it)
       } catch (e) {
         failed = true;
         lastError = e;
@@ -137,10 +137,9 @@ async function run(all = true): Promise<void> {
   return running;
 }
 
-/** The notebooks that could not be saved (for "Save a copy"): one the teacher has left may be among them. */
+/** The notebooks that are not on the device as they are now: the open one, or one the teacher has left. */
 export function notSaved(): Doc[] {
-  const left = [...unsaved.values()].filter((d) => d.id !== store.doc.id);
-  return dirty() || !left.length ? [...left, store.doc] : left;
+  return [...[...unsaved.values()].filter((d) => d.id !== store.doc.id), ...(dirty() ? [store.doc] : [])];
 }
 
 /** Save soon (and again a bit later if a pen is down). */
@@ -194,7 +193,9 @@ export function startAutosave(isBusy: () => boolean): void {
         unsaved.set(last.id!, last);
         void saveNow();
       }
-      // The new one is what is on the device, unless its own last writing still waits here.
+      // The new one is what is on the device, unless its own last writing still waits: here, or on the other side of a
+      // split screen (it waits here from now on).
+      if (doc.id) newest(doc);
       if (doc.id && !unsaved.has(doc.id)) adopt();
     }
     last = doc;

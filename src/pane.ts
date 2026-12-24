@@ -19,8 +19,8 @@ export const paneKey = (k: string): string => (IS_PANE ? `${k}.b` : k);
 export interface SplitHost {
   /** The notebook open on the other side (one notebook is never open on both sides). */
   otherId(from: 'a' | 'b'): string | undefined;
-  /** A notebook the other side has just left, if its last writing is not on the device yet: opened here it must have that writing. */
-  waiting(from: 'a' | 'b', id: string): Doc | undefined;
+  /** The other side's notebooks whose last writing is not on the device yet (`unsaved` in io/library.ts): opened here they must have it. */
+  unsaved(from: 'a' | 'b'): Map<string, Doc> | undefined;
   close(): void;
   /** Do a menu action on the side in use, when that is the second side (true: done there). */
   actOnSideInUse(name: string): boolean;

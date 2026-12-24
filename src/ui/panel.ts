@@ -352,3 +352,5 @@ export function liquidWindows(onSlow: () => void = () => {}): void {
       }
   }).observe(document.body, { childList: true, subtree: true });
 }
+
+export const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));

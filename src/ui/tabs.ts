@@ -1,4 +1,4 @@
-import { listNotebooks, loadNotebook, unsaved } from '../io/library';
+import { listNotebooks, tappedNotebook, unsaved } from '../io/library';
 import { IS_PANE, splitHost } from '../pane';
 import { store } from '../store';
 import { icon } from './icons';
@@ -120,7 +120,8 @@ export class NotebookTabs {
   private async go(id: string | undefined): Promise<void> {
     if (!id) return this.render();
     if (id === splitHost()?.otherId(IS_PANE ? 'b' : 'a')) return toast('This notebook is open on the other side');
-    const doc = await loadNotebook(id);
+    const doc = await tappedNotebook(id);
+    if (doc === undefined) return;
     if (!doc) {
       this.ids = this.ids.filter((x) => x !== id);
       writeIds(this.ids);

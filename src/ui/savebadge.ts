@@ -1,4 +1,5 @@
 import { notSaved, onSaveState, retrySave, type SaveState } from '../io/autosave';
+import { store } from '../store';
 
 // A small, quiet note under the clock: Saving… while a save runs (only if it
 // takes a moment), Saved for a second and a half, and a clear red note with
@@ -20,7 +21,7 @@ export class SaveBadge {
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-sv]') as HTMLElement | null;
       if (b?.dataset.sv === 'retry') retrySave();
-      else if (b?.dataset.sv === 'backup') void import('../io/files').then(async ({ saveFile }) => { for (const d of notSaved()) await saveFile(d); });
+      else if (b?.dataset.sv === 'backup') void import('../io/files').then(async ({ saveFile }) => { const l = notSaved(); for (const d of l.length ? l : [store.doc]) await saveFile(d); });
       else if (b?.dataset.sv === 'reload') location.reload();
     });
     onSaveState((s) => this.show(s));

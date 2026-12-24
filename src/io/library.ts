@@ -162,6 +162,21 @@ const backupKey = (id: string, v: number) => `bak:${id}:v${v}`;
  * back must not lose the last lines.
  */
 export const unsaved = new Map<string, Doc>();
+/** The same list of the other side of a split screen. */
+const theirs = () => splitHost()?.unsaved(IS_PANE ? 'b' : 'a');
+/**
+ * `doc` is the newest state of its notebook now: it was opened here, or changed (a new name, a PDF's pages). If a state
+ * from before still waits, here or on the other side, this one waits here instead. So a notebook never waits twice (it
+ * did, with the device full, and opened without the writing of the other side).
+ */
+export function newest(doc: Doc): void {
+  const id = doc.id!, was = unsaved.get(id) ?? theirs()?.get(id);
+  if (!was || (was.rev ?? 0) > (doc.rev ?? 0)) return;
+  theirs()?.delete(id);
+  unsaved.set(id, doc);
+}
+/** A notebook deleted for good: nothing of it waits any more. */
+const forget = (id: string) => [unsaved, theirs()].forEach((m) => m?.delete(id));
 
 /** Records found unreadable while saving (shown in the save error, so a photo of it says what is wrong). */
 export const unreadable = new Set<string>();
@@ -276,7 +291,7 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
 
 /** Save a notebook (gives it an id first if it has none). It stays in its folder unless `folder` is given ('' = no folder). */
 export async function saveNotebook(doc: Doc, folder?: string): Promise<Doc> {
-  if (doc.id && unsaved.has(doc.id)) unsaved.set(doc.id, doc); // (made from the state that still waits: that one is old now)
+  if (doc.id) newest(doc);
   return (await serial(() => writeNotebook(doc, folder))).doc;
 }
 
@@ -286,9 +301,23 @@ export async function saveNotebookChecked(doc: Doc): Promise<boolean> {
 }
 
 export function loadNotebook(id: string): Promise<Doc | null> {
-  const waiting = unsaved.get(id) ?? splitHost()?.waiting(IS_PANE ? 'b' : 'a', id);
+  const waiting = unsaved.get(id) ?? theirs()?.get(id);
   if (waiting) return Promise.resolve(waiting);
   return doing('opening a notebook', () => loadNotebookNow(id));
+}
+let tapped = '';
+/**
+ * The notebook the teacher tapped. A big one takes a slow board a moment, and is tapped again meanwhile, or another one is:
+ * only the last one tapped opens, and once (opened a second time it was back to how it was before the first lines written
+ * in it). undefined: nothing to open for this tap.
+ */
+export async function tappedNotebook(id: string): Promise<Doc | null | undefined> {
+  if (id === tapped) return undefined;
+  tapped = id;
+  const doc = await loadNotebook(id);
+  if (id !== tapped) return undefined;
+  tapped = '';
+  return doc;
 }
 async function loadNotebookNow(id: string): Promise<Doc | null> {
   try {
@@ -383,7 +412,7 @@ export async function restoreNotebook(id: string): Promise<void> {
 /** Remove a notebook for good. */
 export async function deleteNotebook(id: string): Promise<void> {
   return serial(async () => {
-    unsaved.delete(id);
+    forget(id);
     const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
     await put([[INDEX, list.filter((m) => m.id !== id)]], [`nb:${id}`, `rv:${id}`, ...(await pageRecords([id]))]);
     onDevice.delete(id);
@@ -399,7 +428,7 @@ export async function emptyTrash(): Promise<number> {
     await put([[INDEX, list.filter((m) => !m.trashed)]], [...gone.flatMap((m) => [`nb:${m.id}`, `rv:${m.id}`]), ...(await pageRecords(gone.map((m) => m.id)))]);
     for (const m of gone) {
       onDevice.delete(m.id);
-      unsaved.delete(m.id);
+      forget(m.id);
     }
     await dropSources(gone.map((m) => m.id));
     return gone.length;

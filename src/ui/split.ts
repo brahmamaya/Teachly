@@ -10,7 +10,7 @@ import * as autosave from '../io/autosave';
 import { unsaved } from '../io/library';
 import type { SplitHost } from '../pane';
 import type { Doc } from '../types';
-import { fadeOut, toast } from './panel';
+import { fadeOut, sleep, toast } from './panel';
 
 declare const __BUILD__: string;
 /** The second side's address; the app's build is in it so no saved copy of an older app answers it. */
@@ -77,8 +77,8 @@ export class Split implements SplitHost {
     return from === 'b' ? store.doc.id : this.b?.store.doc.id;
   }
 
-  waiting(from: Side, id: string): Doc | undefined {
-    return (from === 'b' ? unsaved : this.b?.library.unsaved)?.get(id);
+  unsaved(from: Side): Map<string, Doc> | undefined {
+    return from === 'b' ? unsaved : this.b?.library.unsaved;
   }
 
   /** A button of the first side's own panels (the eraser's "slide to clear") acts on the side in use. */
@@ -190,10 +190,14 @@ export class Split implements SplitHost {
       this.refresh();
     };
     el.classList.add('leaving');
+    // Words being typed there go onto their page. What is not on the device yet waits here too from now on: its notebook may
+    // be opened on the whole screen at once, while that side is still saving. What it cannot save is tried again here.
+    b?.store.emit('leave');
+    const left = b?.autosave.notSaved().filter((d) => d.id !== store.doc.id) ?? [];
+    for (const d of left) unsaved.set(d.id!, d);
     void (b?.autosave.saveNow() ?? Promise.resolve(true)).catch(() => false).then((ok) => {
-      // what that side could not save goes on waiting here, and is tried again
-      for (const d of b && !ok ? b.autosave.notSaved() : []) if (d.id !== store.doc.id && (d.rev ?? 0) > (unsaved.get(d.id!)?.rev ?? -1)) unsaved.set(d.id!, d);
-      if (!ok) void autosave.saveNow();
+      if (ok) for (const d of left) unsaved.get(d.id!) === d && unsaved.delete(d.id!);
+      else void autosave.saveNow();
       window.setTimeout(done, 160);
     });
     this.save({ open: false });
@@ -306,8 +310,9 @@ export class Split implements SplitHost {
       } catch {
         /* ignore */
       }
-      this.el?.classList.add('ready');
       this.el?.querySelector('.sp-fail')?.remove();
+      // Shown once its notebook is there (a big one takes an old board a few seconds, and an empty page could be written on).
+      void Promise.race([(w as unknown as { teachly?: { opened: Promise<void> } }).teachly?.opened, sleep(12_000)]).then(() => this.b === b && this.el?.classList.add('ready'));
     };
     ready();
   }

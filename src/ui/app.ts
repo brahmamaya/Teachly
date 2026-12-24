@@ -318,6 +318,8 @@ function sliderPct(v: number, min: number, max: number): string {
 }
 
 export class App {
+  /** Done once the last notebook is on the screen, at the page and place it was left (or there is none). */
+  readonly opened: Promise<void>;
   board: Board;
   editor: TextEditor;
   private root: HTMLElement;
@@ -507,7 +509,7 @@ export class App {
     new SaveBadge(this.root.querySelector('.corner') as HTMLElement);
     // Back exactly where the lesson stopped: notebook, page, spot, pen.
     restoreTools();
-    void loadLastNotebook().then(async (doc) => {
+    const last = loadLastNotebook().then(async (doc) => {
       // the second side of a split screen: never the notebook open on the first side; the first time, a new notebook
       // and the notebooks list to pick the one to open beside the first
       if (IS_PANE && (!doc || doc.id === splitHost()?.otherId('b'))) {
@@ -520,9 +522,12 @@ export class App {
         const notes = takeMigrationNotes(doc.id!);
         if (notes.length) toast(`This notebook was saved by an older version and updated safely (the original is kept). ${notes.join(' ')}`, 9000);
       }
-      requestAnimationFrame(() => restorePlace(this.board));
-      trackSession(this.board);
     });
+    this.opened = last.catch(() => undefined).then(() => new Promise((ok) => requestAnimationFrame(() => {
+      restorePlace(this.board);
+      trackSession(this.board); // (only now: hidden before this frame, the app would have noted the first page as the last place)
+      ok();
+    })));
     if (IS_PANE) return;
     startHousekeeping(this.board);
     // A lesson recording cut off when the app closed (battery, crash) can still be saved.

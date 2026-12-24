@@ -1,6 +1,6 @@
 // Days of teaching at random: writing, rubbing out, undo and redo, pages added, copied, moved and deleted, typed text left
 // open, pictures and tables, PDFs, notebooks opened from the tabs, copied, renamed, put in the trash and deleted, the
-// screen split in two, the app closed (or cut off like in a power cut) and opened again, and a device that refuses to save
+// screen split in two, a tab tapped twice, the app closed (or cut off like in a power cut) and opened again, and a device that refuses to save
 // for a while. Whatever happens, every notebook comes back exactly as it was left; after a power cut, as it was at some
 // moment since the last save, never older and never half.
 //   SEED=n (that day only), DAYS=n (default 3, side by side), STEPS=n (default 130)
@@ -37,6 +37,7 @@ const INIT = () => {
       const d = store.doc, h = (top.__hist[d.id] ??= []);
       if (d === doc) return;
       const l = window.__look(d);
+      if (doc?.id === d.id && (d.rev ?? 0) < (doc.rev ?? 0)) top.__wrong.push(`"${d.title}" went back from state ${doc.rev} to ${d.rev} on the screen`);
       if (doc?.id !== d.id && h.length && h.at(-1) !== l) top.__wrong.push(`"${d.title}" opened with ${n(l)} things, was left with ${n(h.at(-1))}`);
       doc = d;
       if (h.at(-1) !== l) h.push(l);
@@ -132,8 +133,16 @@ async function day(b, seed) {
     move: [1, () => st((r) => { const { store } = window.__teachly, n = store.doc.pages.length; if (n > 1) store.movePage(Math.floor(r * n), Math.floor(((r * 7919) % 1) * n)); }, rnd())],
     paper: [1, () => st((c) => window.__teachly.store.updatePage({ bg: c, pattern: 'grid' }), one(['#ffffff', '#0b3d2e', '#000000']))],
     name: [1, () => st((n) => window.__teachly.store.setTitle(`Class ${n}`), int(6, 12))],
-    tab: [6, async () => { const { f } = await side(), id = await closedOne(); if (!id) return; await f.evaluate((x) => { const { library: L, store } = window.__teachly; const t = document.querySelector(`.nbt[data-id="${x}"] [data-tab=go]`); if (t) t.click(); else void L.loadNotebook(x).then((d) => store.loadDoc(d)); }, id); if (rnd() < 0.7) await f.waitForFunction((x) => window.__teachly.store.doc.id === x, id, { timeout: 15000 }); }],
-    split: [1, async () => { const open = !!second(); await p.evaluate(() => window.teachly.action('split')); if (open) await p.waitForSelector('.split', { state: 'detached', timeout: 60000 }); else await followSecond(); }],
+    tab: [6, async () => { const { f } = await side(), id = await closedOne(); if (!id) return; await f.evaluate(([x, twice]) => { const { library: L, store } = window.__teachly; const t = document.querySelector(`.nbt[data-id="${x}"] [data-tab=go]`); const tap = () => (t ? t.click() : store.doc.id === x || L.tappedNotebook(x).then((d) => d && store.loadDoc(d))); /* (no tab: its card) */ tap(); if (twice) setTimeout(tap, twice); }, [id, rnd() < 0.3 ? int(1, 60) : 0]); if (rnd() < 0.7) await f.waitForFunction((x) => window.__teachly.store.doc.id === x, id, { timeout: 15000 }); }],
+    split: [2, async () => {
+      const f = second();
+      const id = f && (await f.evaluate(() => window.__teachly.store.doc.id));
+      await p.evaluate(() => window.teachly.action('split'));
+      if (!f) return followSecond();
+      // the notebook of the side that closes, opened on the whole screen at once
+      if (rnd() < 0.5) await p.evaluate((x) => window.__teachly.library.tappedNotebook(x).then((d) => d && window.__teachly.store.loadDoc(d)), id);
+      await p.waitForSelector('.split', { state: 'detached', timeout: 60000 });
+    }],
     // My notebooks: things done to a notebook that is not open
     library: [2, async () => {
       if (!(await p.evaluate(`!window.__bad && (${isSaved})()`))) return;
@@ -182,7 +191,7 @@ async function day(b, seed) {
   } catch (e) {
     wrong.push(e.message.split('\n')[0]);
   }
-  check(`day ${seed}: ${log.length} things done, every notebook came back as it was left`, !wrong.length && !errs.length, wrong.length || errs.length ? `${[...wrong, ...errs].join(' | ').slice(0, 700)}  last: ${log.slice(-14).join(' ')}` : Object.entries(count).filter(([k]) => /write|tab|split|pdf|library|close|refuse/.test(k)).map((x) => x.join(' ')).join(', '));
+  check(`day ${seed}: ${log.length} things done, every notebook came back as it was left`, !wrong.length && !errs.length, wrong.length || errs.length ? `${[...wrong, ...errs].join(' | ').slice(0, 700)}  last: ${log.slice(-30).join(' ')}` : Object.entries(count).filter(([k]) => /write|tab|split|pdf|library|close|refuse/.test(k)).map((x) => x.join(' ')).join(', '));
   await p.context().close();
 }
 

@@ -208,6 +208,78 @@ const pdf = (n) => Buffer.from(`%PDF-1.4\n${obj(1, '<< /Type /Catalog /Pages 2 0
     await p.context().close();
   }
 
+  // ---- 9. the device refuses to save while a notebook goes from one side to the other and back ---------------------------
+  const open = (f, id) => f.evaluate(async (x) => { const { store, library: L } = window.__teachly; store.loadDoc(await L.loadNotebook(x)); return store.page.els.length; }, id);
+  const add = (f, n) => f.evaluate((n) => window.__teachly.store.addEls([{ id: `more${n}`, type: 'path', pts: [200, 200 + n * 30, 0.5, 400, 260 + n * 30, 0.5], color: '#ffffff', size: 4 }]), n);
+  const split = async (p) => { await p.evaluate(() => window.teachly.action('split')); await p.waitForSelector('.split.ready', { timeout: 10000 }); await p.waitForTimeout(700); return p.frames().find((f) => f.url().includes('pane=b')); };
+  {
+    const p = await device(); const { A, B } = p.ids;
+    const C = await p.evaluate(async () => { const { library: L } = window.__teachly; return (await L.saveNotebook(L.blankNotebook('Third', '#000000'))).id; });
+    const side = await split(p);
+    for (const f of [p.mainFrame(), side]) await f.evaluate(() => { const real = IDBObjectStore.prototype.put; top.__full = true; IDBObjectStore.prototype.put = function (...a) { if (top.__full) throw new DOMException('full', 'QuotaExceededError'); return real.apply(this, a); }; });
+    await add(p, 1); // "First", on the first side
+    await open(p, B);
+    const got = [await open(side, A)];
+    await add(side, 2); await add(side, 3); await open(side, C);
+    got.push(await open(p, A));
+    await add(p, 4); await open(p, B);
+    got.push(await open(side, A));
+    check('split screen, the device full: a notebook that goes from side to side always has all its writing', got.join() === '1,3,4', got.join());
+    await p.evaluate(() => { window.__full = false; });
+    for (const f of [side, p.mainFrame()]) await f.evaluate(() => window.__teachly.autosave.saveNow());
+    const st = []; for (const f of [p.mainFrame(), side]) st.push(await f.evaluate(() => `${window.__teachly.autosave.saveState().status} ${window.__teachly.library.unsaved.size}`));
+    check('as soon as there is room all of it is written, and neither side complains', String(await onDevice(p, A)) === '4' && st.join() === 'saved 0,saved 0', `${await onDevice(p, A)} ${st}`);
+    // renamed on one side while it still waits on the other
+    await p.evaluate(() => { window.__full = true; });
+    await open(side, C); await open(p, A); await add(p, 5); await open(p, B); await p.waitForTimeout(100);
+    await p.evaluate(() => { window.__full = false; });
+    await side.evaluate((x) => window.__teachly.library.renameNotebook(x, 'New name'), A);
+    await p.evaluate(() => window.__teachly.autosave.saveNow());
+    const t = await p.evaluate(async (x) => { const { library: L } = window.__teachly, d = await L.loadNotebook(x); return `${d.title} ${d.pages[0].els.length}`; }, A);
+    check('a new name given on the other side stays', t === 'New name 5', t);
+    await p.context().close();
+  }
+
+  // ---- 10. the second side is closed, and its notebook opened on the whole screen at once ---------------------------------
+  {
+    const p = await device(); const { A } = p.ids;
+    const side = await split(p);
+    const X = await side.evaluate(() => window.__teachly.store.doc.id);
+    await add(side, 1); await p.waitForTimeout(100); await side.evaluate(() => window.__teachly.autosave.saveNow());
+    await side.evaluate(() => { const real = crypto.subtle.digest.bind(crypto.subtle); crypto.subtle.digest = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return real(...a); }; });
+    await photo(side, 'photo4', 1); await add(side, 2);
+    // words being typed there count too
+    await p.evaluate(() => window.__teachly.store.setTool({ tool: 'text' }));
+    const r = await p.evaluate(() => { const q = document.querySelector('.split iframe').getBoundingClientRect(); return [q.left + q.width / 2, q.top + 300]; });
+    await p.mouse.click(...r); await p.waitForTimeout(200); await p.keyboard.type('Newton');
+    await p.evaluate(() => window.teachly.action('split')); await p.waitForTimeout(150);
+    const seen = await open(p, X);
+    const words = await p.evaluate(() => window.__teachly.store.page.els.map((e) => e.text ?? '').join(''));
+    check('its notebook opened on the whole screen at once has all its writing', seen === 4 && words === 'Newton', `${seen} of 4, "${words}"`);
+    await add(p, 3);
+    await p.waitForSelector('.split', { state: 'detached', timeout: 15000 }); await saved(p);
+    check('and it all reaches the device', String(await onDevice(p, X)) === '5', String(await onDevice(p, X)));
+    await tab(p, A); await at(p, A);
+    await p.context().close();
+  }
+
+  // ---- 11. a tab (or a card) tapped twice while a big notebook is still opening ---------------------------------------------
+  for (const how of ['tab', 'card']) {
+    const p = await device(); const { A, B } = p.ids;
+    await tab(p, B); await at(p, B); await saved(p);
+    // written on in the very moment it opens
+    await p.evaluate((x) => { const { store } = window.__teachly; let done = false; window.__opened = 0; store.on('doc', () => { if (store.doc.id !== x) return; if (!store.doc.rev || !done) window.__opened++; if (done) return; done = true; setTimeout(() => store.addEls([{ id: 'now', type: 'path', pts: [200, 200, 0.5, 400, 260, 0.5], color: '#ffffff', size: 4 }]), 0); }); }, A);
+    if (how === 'tab') await p.evaluate((x) => { const t = document.querySelector(`.nbt[data-id="${x}"] [data-tab=go]`); t.click(); for (const ms of [1, 3, 6, 10, 16, 25]) setTimeout(() => t.click(), ms); }, A);
+    else {
+      await p.evaluate(() => window.teachly.library.show()); await p.waitForSelector(`.nb-card[data-id="${A}"] [data-lib=open]`, { timeout: 8000 }); await p.waitForTimeout(600);
+      await p.evaluate((x) => { const t = document.querySelector(`.nb-card[data-id="${x}"] [data-lib=open]`); t.click(); for (const ms of [1, 3, 6, 10, 16, 25]) setTimeout(() => t.click(), ms); }, A);
+    }
+    await at(p, A); await p.waitForTimeout(900);
+    check(`its ${how} tapped twice: what is written as soon as it opens stays`, (await els(p)) === 1, `${await els(p)} of 1`);
+    await saved(p);
+    await p.context().close();
+  }
+
   check('no errors', !errs.length, errs.join(' | '));
   await b.close();
   finish();
