@@ -38,7 +38,7 @@ is only the *upload* key: if it is ever lost or leaked, ask Google for an upload
 5. **Data safety form**: Data collected: *No*. Data shared: *No*. Encrypted in transit: n/a. Deletion: data is only on device, uninstall deletes it.
 6. **Permissions**: none (no microphone, no camera, no internet in the Play build). If lesson recording is switched back on later, add RECORD_AUDIO and MODIFY_AUDIO_SETTINGS and explain them here.
 7. **Content rating** questionnaire (no violence/ads/purchases/user content sharing). **Target audience**: teachers/adults 18+ (avoid "children" audience: stricter rules).
-8. **Ads: No. In-app purchases: No. App access: all features open, no login.**
+8. **Ads: No. In-app purchases: No. App access: all features open, no login.** The other forms under *App content*: advertising ID: *No*, news app: *No*, government app: *No*, financial features: *none*, health features: *none* (a form Google adds later: the app has no account, no internet and no permissions).
 9. **Listing**: name, short (80 chars) and full description, 512 icon, 1024x500 feature graphic, 2-8 screenshots (phone + tablet), category Education.
 10. Test the Play build on a real phone, tablet and board before upload.
 
