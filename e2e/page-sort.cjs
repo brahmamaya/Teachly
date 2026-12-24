@@ -56,14 +56,14 @@ const SHOT = process.env.SHOT;
   await page.waitForTimeout(300);
   check('a quick swipe does not move a page', (await order()) === '1,2,3,4,5,6,7,8,9,10,11,12', await order());
 
-  // mouse: drag page 2 down below page 4
-  await page.evaluate(() => (document.querySelector('.pages-list').scrollTop = 0));
+  // mouse: drag page 2 down below page 4 (page 2 at the top of the list: near its lower edge the list scrolls by itself)
+  const st = (await thumb(2)).y - (await thumb(1)).y;
+  await page.evaluate((y) => (document.querySelector('.pages-list').scrollTop = y), st);
   await page.waitForTimeout(200);
   const m = await thumb(1);
-  const st = (await thumb(2)).y - m.y;
   await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
   await page.mouse.down();
-  for (let i = 1; i <= 10; i++) await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2 + (st * 2.2 * i) / 10);
+  for (let i = 1; i <= 10; i++) await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2 + (st * 2 * i) / 10);
   await page.mouse.up();
   await page.waitForTimeout(500);
   check('mouse drag: page 2 moved below page 4', (await order()) === '1,3,4,2,5,6,7,8,9,10,11,12', await order());

@@ -21,6 +21,16 @@ let clipboard: Page[] = [];
 
 const thumbs = new WeakMap<Page, string>();
 
+/**
+ * Every page card has the notebook's own page shape from the start (a picture arriving later never changes the layout);
+ * a page of another shape is fitted whole inside, on its own colour. (The Pages panel pressed them all into 16:9: on an
+ * upright page a circle became an egg.)
+ */
+export function cardShape(el: HTMLElement): void {
+  const r = pageRect({});
+  el.style.setProperty('--pg-ar', `${r.w} / ${r.h}`);
+}
+
 /** An independent copy of a page (new ids). */
 function clonePage(p: Page): Page {
   return { ...p, id: uid(), els: p.els.map((e) => ({ ...e, id: uid() })) };
@@ -46,7 +56,8 @@ export async function makeThumb(p: Page): Promise<string | null> {
   await imagesReady(page);
   try {
     const r = pageRegion(page.els, pageRect(p));
-    const w = 440, h = Math.max(60, Math.min(700, Math.round((w * r.h) / r.w)));
+    // (a page taller than that, like a phone's, gets a narrower picture: it used to keep the width, with empty bars around the page)
+    const w = Math.round(Math.min(440, (900 * r.w) / r.h)), h = Math.max(60, Math.round((w * r.h) / r.w));
     const url = renderRegion(page, r, w, h).toDataURL('image/jpeg', 0.82);
     thumbs.set(p, url);
     return url;
@@ -103,6 +114,7 @@ export function lazyThumbs(root: HTMLElement, cards: string, pageOf: (card: HTML
   );
   root.querySelectorAll<HTMLElement>(cards).forEach((c) => {
     const p = pageOf(c);
+    if (p) c.style.backgroundColor = p.bg;
     const kept = p && thumbs.get(p);
     if (kept) {
       (c.querySelector('img') as HTMLImageElement).src = kept;
@@ -229,6 +241,7 @@ export class PagesGrid {
   private render(): void {
     const el = this.el;
     if (!el) return;
+    cardShape(el);
     const pages = store.doc.pages;
     // Keep only selected pages that still exist; never leave nothing selected.
     const ids = new Set(pages.map((p) => p.id));
@@ -254,14 +267,19 @@ export class PagesGrid {
       <div class="pgs-grid ${this.fresh ? 'fresh' : ''}">${big ? '<i class="pv-pad top"></i><i class="pv-pad bottom"></i>' : pages.map((_p, k) => this.item(k)).join('')}</div>`;
     this.fresh = false;
     const g = el.querySelector('.pgs-grid') as HTMLElement;
-    // every card has the page's shape from the start (a picture arriving later never changes the layout)
-    g.style.setProperty('--pg-ar', `${PAGE.w} / ${PAGE.h}`);
     if (big) return this.fillWindow(g, scroll);
+    this.rowHeight(g);
     g.scrollTop = scroll;
     this.stopThumbs?.();
     this.stopThumbs = lazyThumbs(g, '.pgs-card', (c) => store.doc.pages[Number(c.dataset.i)]);
     this.paint();
     if (!scroll) (g.querySelector('.pgs-card.sel') as HTMLElement | null)?.scrollIntoView({ block: 'center' });
+  }
+
+  /** Pages out of view are not laid out until scrolled to: they stand there with the height of the first one (always laid out), or the list would open far from the open page. */
+  private rowHeight(g: HTMLElement): void {
+    const one = g.querySelector<HTMLElement>('.pgs-item');
+    if (one) g.style.setProperty('--pg-h', `${one.offsetHeight - parseFloat(getComputedStyle(one).paddingTop)}px`);
   }
 
   /** One page in the grid. */
@@ -310,6 +328,7 @@ export class PagesGrid {
     };
     // learn the columns and the row height from the first rows
     paint(0, Math.min(n, 30));
+    this.rowHeight(g);
     const its = [...g.querySelectorAll<HTMLElement>('.pgs-item')];
     const y0 = its[0]?.offsetTop ?? 0;
     cols = Math.max(1, its.filter((x) => x.offsetTop === y0).length);

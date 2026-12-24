@@ -570,6 +570,6 @@ export class Store {
 export const store = new Store();
 
 /** A page's own rectangle (its own shape, else the notebook's), whichever page is open. */
-export function pageRect(p: Page, doc: Doc = store.doc) {
+export function pageRect(p: Pick<Page, 'shape'>, doc: Doc = store.doc) {
   return pageRectFor(p.shape ?? doc.shape ?? (doc.orient === 'portrait' ? 4 / 3 : null));
 }

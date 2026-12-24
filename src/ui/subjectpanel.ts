@@ -600,6 +600,7 @@ export class SubjectPanel {
             .join('')}</div>`;
       }
       box.innerHTML = `<div class="spk-step ${step.k === 'class' ? 'back' : 'fwd'}">${html}</div>`;
+      box.scrollTop = 0; // a small screen: the next step starts at its title
     };
     box.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button');

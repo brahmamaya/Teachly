@@ -9806,7 +9806,8 @@ button,
 .pages-list .pv-pad { display: block; flex: none; }
 /* All pages (Expand) with thousands of pages: pages off screen are not laid out or drawn until scrolled to, and only the
    first rows glide in (thousands of small animations froze the screen) */
-.pgs-grid .pgs-item { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+.pgs-grid .pgs-item { content-visibility: auto; contain-intrinsic-size: 1px var(--pg-h, 150px); }
+.pgs-grid .pgs-item:first-of-type { content-visibility: visible; }
 .pgs-grid.fresh .pgs-item:nth-child(n + 41) { animation: none; }
 .pgs-grid .pv-pad { display: block; grid-column: 1 / -1; }
 .pgs-grid .pgs-card { aspect-ratio: var(--pg-ar, 16 / 9); min-height: 0; }
@@ -11341,6 +11342,10 @@ html.pane #app .corner { display: none !important; }
 /* Page scrubber: slide on the page number; a bubble shows the page */
 #app .page-label { touch-action: none; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 #app[data-tb='left'] .page-label, #app[data-tb='right'] .page-label { cursor: ns-resize; }
+/* a finger catches it anywhere between the two arrows, not only on its small letters */
+#app .page-label { position: relative; }
+#app .page-label::after { content: ''; position: absolute; top: -10px; bottom: -10px; left: 0; right: 0; }
+#app[data-tb='left'] .page-label::after, #app[data-tb='right'] .page-label::after { top: 0; bottom: 0; left: -10px; right: -10px; }
 .scrub-bubble { position: absolute; z-index: 60; width: 180px; padding: 8px; border-radius: 14px; background: rgba(30, 30, 34, 0.96); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); pointer-events: none; display: grid; grid-template-columns: 1fr; gap: 2px; animation: soft-in 0.16s ease-out; }
 .scrub-bubble img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 8px; background: #000; transition: opacity 0.15s ease; }
 .scrub-bubble img:not([src]) { visibility: hidden; }
@@ -12832,6 +12837,130 @@ html:not(.lite) .tm-num input { background: rgba(255, 255, 255, 0.1); }
   html:not(.lite) .tmr, html:not(.lite) body .panel.cls-panel.sb2-panel { -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
 }
 
+/* ---------- Phones, upright and on their side: every window and each of its buttons stays on the screen (24 Dec; checked
+   by e2e/windows-fit.cjs) ---------- */
+/* floating tool windows were as wide on a phone as on a board (the scoreboard's close button was off the screen) */
+.panel { max-width: calc((100vw - 24px) / var(--ui, 1)); }
+#app .panel.sb2-panel.sb-big { max-width: calc((100vw - 24px) / var(--ui, 1) / 1.5); max-height: calc(((100vh - 24px) / var(--ui, 1) - 96px) / 1.5); max-height: calc(((100dvh - 24px) / var(--ui, 1) - 96px) / 1.5); }
+/* the bars of the spotlight and the screen cover */
+.focus-bar { width: max-content; max-width: calc(100vw - 12px); }
+.curtain .curtain-bar { left: max(50%, calc(var(--bw, 0px) / 2 + 6px)); top: max(50%, calc(var(--hi, 8px) + var(--bh, 0px) / 2)); }
+.curtain[data-side='right'] .curtain-bar { left: min(50%, calc(100% - var(--bw, 0px) / 2 - 6px)); }
+.curtain[data-side='bottom'] .curtain-bar { top: min(50%, calc(100% - var(--lo, 8px) - var(--bh, 0px) / 2 - 22px)); }
+.curtain .curtain-note { top: calc(50% + 14px - var(--bh, 56px) / 2); translate: -50% -100%; }
+.curtain.slim .curtain-note { display: none; }
+.curtain.slim .curtain-bar { translate: 0 0; }
+.curtain.slim[data-side='bottom'] .curtain-bar { top: min(50%, calc(100% - var(--lo, 8px) - var(--bh, 0px) / 2)); }
+@media (max-width: 480px) {
+  .focus-bar { flex-wrap: wrap; justify-content: center; border-radius: 24px; }
+  .spotlight .focus-bar { gap: 5px; }
+  .spotlight .focus-bar input[type='range'] { width: 76px; }
+  .spotlight .focus-bar .chip { padding: 8px 10px; }
+  .curtain .curtain-bar .chip { padding: 8px 11px; }
+  .curtain .curtain-bar .chip svg { display: none; }
+  .curtain[data-side='left'] .curtain-bar, .curtain[data-side='right'] .curtain-bar { flex-direction: column; align-items: stretch; text-align: center; }
+  .curtain[data-side='left'] .curtain-bar .chip, .curtain[data-side='right'] .curtain-bar .chip { justify-content: center; }
+}
+/* Equation: the hint in the box was wider than a phone, and the whole window slid to the left with it */
+.eq-stage { grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.eq-stage math-field { min-width: 0; max-width: 100%; }
+/* the options of a selected thing: seven colours to a row (beside the right edge they stood in one long column) */
+.props.props-v { width: max-content; }
+.props-v .props-panel { min-width: min-content; }
+@media (max-width: 700px), (max-height: 520px) {
+  .tmr.big { width: min(316px, calc((100vw - 16px) / 1.2)); }
+  .tmr.big .tm-seg svg { display: none; }
+  .sv-back.eq-back > .eq-box { max-height: none; }
+  #app.pages-on .back-pill { visibility: hidden; }
+  .panel.gr-panel .gr-put { position: sticky; right: 0; }
+  .panel.gr-panel .gr-chip, .panel.gr-panel .gr-seg button { padding-left: 7px; padding-right: 7px; }
+  .panel.gr-panel .panel-body { scroll-padding-bottom: 250px; }
+  #app .panel.sb2-panel.sb-big { max-width: calc((100vw - 24px) / var(--ui, 1) / 1.15); max-height: calc(((100vh - 24px) / var(--ui, 1) - 160px) / 1.15); max-height: calc(((100dvh - 24px) / var(--ui, 1) - 160px) / 1.15); }
+}
+/* A phone on its side is only 340-420 px tall: what stood one under the other stands side by side. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .tmr.big { zoom: 1.1; }
+  .tmr:not(.mini) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto auto auto 1fr; column-gap: 20px; row-gap: 10px; width: min(520px, calc(100vw - 16px)); padding: 10px 16px 14px; }
+  .tmr:not(.mini) .tm-head { grid-column: 1 / -1; }
+  .tmr:not(.mini) .tm-ring { grid-row: 2 / span 5; align-self: center; zoom: 0.86; }
+  .tmr:not(.mini) .tm-set { grid-column: 2; grid-row: 3; justify-self: center; }
+  .tmr:not(.mini) .tm-presets { grid-column: 2; grid-row: 4; }
+  .tmr:not(.mini) .tm-ctrl { grid-column: 2; grid-row: 5; }
+  .qtimer.poll:not(.mini) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto auto; gap: 8px 14px; width: min(620px, calc((100vw - 24px) / var(--ui, 1))); padding: 10px 16px 14px; }
+  .qtimer.poll:not(.mini) > * { grid-column: 2; }
+  .qtimer.poll:not(.mini) > .qt-head { grid-column: 1 / -1; }
+  .qtimer.poll:not(.mini) > .pl-opts { grid-column: 1; grid-row: 2 / -1; }
+  .qtimer.poll:not(.mini) > .pl-sum { align-self: center; }
+  .eq-box:not(.code) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 14px; row-gap: 10px; }
+  .eq-box:not(.code) > * { grid-column: 1; }
+  .eq-box:not(.code) > .eq-pad { grid-column: 2; grid-row: 1 / -1; align-self: center; margin: 0; }
+  .eq-box:not(.code) > .eq-foot { align-self: end; }
+  .panel.gr-panel:not(.gr-wide) .panel-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; overflow: hidden; }
+  .panel.gr-panel:not(.gr-wide) .gr-main { order: 1; }
+  .panel.gr-panel:not(.gr-wide) .gr-ex { order: 1; }
+  .panel.gr-panel:not(.gr-wide) .gr-pad { order: 2; }
+  .panel.gr-panel:not(.gr-wide) .gr-side { overflow: auto; overscroll-behavior: contain; scroll-padding-bottom: 210px; }
+  .panel.gr-panel:not(.gr-wide) .gr-stage { flex: 1; height: auto; min-height: 0; }
+  .gr-side .mk2, .eq-pad .mk2 { min-height: 32px; }
+}
+@media (max-height: 520px) {
+  body .panel.calc-panel, body .panel.cls-panel { z-index: 4600 !important; max-height: calc((100vh - 16px) / var(--ui, 1)) !important; max-height: calc((100dvh - 16px) / var(--ui, 1)) !important; }
+  body .panel.cls-panel.sb-big { max-height: calc((100vh - 16px) / var(--ui, 1) / 1.15) !important; max-height: calc((100dvh - 16px) / var(--ui, 1) / 1.15) !important; }
+  .dl-pdf { gap: 10px; }
+  .dl-pdf .dl-stack { display: none; }
+  .eq-box.code { gap: 8px; }
+  .eq-stage.code .eq-prev { min-height: 40px; }
+  /* lower still (a phone's browser with its address bar): the button a window is for stays in view, the rest scrolls */
+  .nn-body { max-height: calc(100vh - 184px); max-height: calc(100dvh - 184px); }
+  .dl-pdf > .dl-go, .eq-box.code > .eq-foot, body .panel.cls-panel [data-pick] { position: sticky; bottom: -8px; z-index: 2; }
+  .eq-box.code > .eq-foot { bottom: -10px; margin-top: auto; padding: 6px 0 10px; background: inherit; }
+}
+@media (max-height: 345px) { .eq-box:not(.code) { row-gap: 5px; } .eq-box .eq-foot .btn { min-height: 0; height: 36px; } .dl-hero b { display: none; } }
+/* Pages panel on a phone on its side: the list of pages was only 15 px high. It goes down to the toolbar, the tabs stand in
+   the row of the title and New page in the row of the small buttons. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #app .pages-panel, #app .pages-panel[data-two='1'] { width: calc(384px * var(--ui)); }
+  #app.tb-stacked:not([data-tb='top']):not([data-tbfree]) .pages-panel { bottom: calc((var(--tb-row, 45px) + var(--tb-row-top, 45px)) * var(--ui) + 8px + env(safe-area-inset-bottom, 0px)); }
+  #app .pages-panel .pages-head { flex: none; height: 34px; min-height: 0; padding: 0; }
+  #app .pages-panel .pages-head b, #app .pages-panel .pages-head span { visibility: hidden; }
+  #app .pages-panel .pg-tabs { height: 34px; margin: -40px 74px 0 40px; }
+  #app .pages-panel .pg-tabs button { padding: 0; font-size: 13px; }
+  #app .pages-panel .pages-actions { flex: none; height: 34px; margin-right: 124px; }
+  #app .pages-panel [data-pg='add'] { flex: none; align-self: flex-end; width: 116px; height: 34px; min-height: 0; margin-top: -40px; padding: 0 6px; font-size: 13px; }
+}
+/* a narrow Pages panel (one column on a small upright phone) has no room for its title: its buttons come first (Close stood outside the screen) */
+@media (max-width: 380px) {
+  #app .pages-panel:not([data-two='1']) .pages-head b, #app .pages-panel:not([data-two='1']) .pages-head span { display: none; }
+  #app .pages-panel:not([data-two='1']) .pages-head .pg-expand { margin-right: auto !important; }
+}
+@media (max-width: 340px) {
+  #app .pages-panel .pages-head b, #app .pages-panel .pages-head span { display: none; }
+  #app .pages-panel .pages-head .pg-expand { margin-right: auto !important; }
+  #app .pages-panel .pg-tabs button { font-size: 12px; }
+}
+@media (max-width: 345px) {
+  .tmr:not(.mini) { width: calc(100vw - 16px); }
+  .tmr.big:not(.mini) { zoom: 1.05; width: calc((100vw - 16px) / 1.05); }
+}
+/* a very narrow screen (a small phone, "Display size" at its largest, half a split screen) or a page number in the
+   thousands: the buttons of the page row give way a little, so the last one (Menu) never stands outside the screen */
+@media (max-width: 380px) {
+  #app.tb-stacked .toolbar.tb-right { padding-left: 3px !important; padding-right: 3px !important; }
+  #app.tb-stacked .toolbar.tb-right .tb-btn, #app.tb-stacked .toolbar.tb-right .icon-btn { flex-shrink: 1 !important; min-width: 0 !important; }
+  #app.tb-stacked .toolbar.tb-right .tb-pagenav { flex: 0 1 auto !important; min-width: 0; margin: 0; }
+}
+@media (max-width: 345px) {
+  #app.tb-stacked .toolbar.tb-left { padding-left: 2px !important; padding-right: 2px !important; }
+  #app.tb-stacked .toolbar.tb-left .tb-btn { width: 26px !important; }
+  #app.tb-stacked .toolbar.tb-left .tb-sep { margin: 0 1px; }
+}
+/* Pages: each picture in its page's own shape and on its own colour; a black page has an edge on the black ground (only bits of
+   white showed in its corners), and the frame of the chosen one is not cut off at the sides */
+.page-thumb img { aspect-ratio: var(--pg-ar, 16 / 9); object-fit: contain; background: none; }
+.pages-list:not(.cols2) .page-thumb img { max-height: 19em; }
+#app[data-board] .pgs .pgs-card { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.pgs-grid .pgs-item { padding: 6px 6px 0; margin: -6px -6px 0; }
+
 /* ---------- Older classroom boards ----------
    A board keeps the Android WebView it was sold with: 83 on many Android 11 boards, 91-103 on Android 12 and 13. Those
    do not know `translate:` / `scale:` / `rotate:` (104), so what is PLACED with them gets the same place from
@@ -12840,8 +12969,9 @@ html:not(.lite) .tm-num input { background: rgba(255, 255, 255, 0.1); }
 @supports not (translate: 0) {
   .subj-picker, .subj-picker.leaving, #app .subj-panel, #app .subj-panel.leaving { transform: translate(-50%, -50%); animation: fade-in 0.2s ease; }
   .subj-dock { transform: scale(var(--ui, 1)) translateX(-50%); }
-  .curtain .curtain-note { transform: translate(-50%, calc(-50% - 52px)); }
+  .curtain .curtain-note { transform: translate(-50%, -100%); }
   .curtain .curtain-bar { transform: translate(-50%, calc(-50% + 22px)); }
+  .curtain.slim .curtain-bar { transform: translate(-50%, -50%); }
   #app .nb-tabs { transform: translate(-50%, 0); }
   button.gn-back { transform: translate(0, -50%); }
   .gr-loading, .text-grip b { transform: translate(-50%, 0); }
@@ -12875,14 +13005,27 @@ html:not(.lite) .tm-num input { background: rgba(255, 255, 255, 0.1); }
   .cv-none[data-o='p'] { min-height: 132px; }
   #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover.bare, #app .library.v2 .lib-grid:not(.as-list) .nb-card .nb-cover > img { height: calc(var(--cw-l) * 0.75); }
   #app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover.bare, #app .library.v2 .lib-grid:not(.as-list) .nb-card[data-o='p'] .nb-cover > img { height: calc(var(--cw-p) * 1.3333); }
-  .pgs-grid .pgs-card img { height: auto; min-height: 50px; }
+  /* page cards have their shape before their picture arrives too (at no height every page counted as in view: all the
+     pictures were drawn at once, and the list stood far from the open page) */
+  .page-thumb::before, .pgs-grid .pgs-card::before { content: ''; display: block; padding-bottom: calc(100% / (var(--pg-ar, 16 / 9))); }
+  .pages-list:not(.cols2) .page-thumb::before { padding-bottom: min(calc(100% / (var(--pg-ar, 16 / 9))), 19em); }
+  .page-thumb img, .pgs-grid .pgs-card img { position: absolute; left: 0; top: 0; height: 100%; max-height: none; }
+  .scrub-bubble img { height: 92px; }
 }
 /* before 84 rows have no gap (`revert` came in the same version): things stand clear of each other */
 @supports not (color: revert) {
   .gn-row > i + span, .pm-item > svg + span, .ls-item > svg + span, .dl-go > svg + span { margin-left: 12px; }
   .lib-new > svg + span, .lib-sort > svg + span, .nb-restore button > svg + span, .lib-find > svg + input, .panel-head > svg + span, .gr-add > svg + span, .tm-seg svg + span, .ls-foot > svg + span, .btn > svg + span, .tbe-chip > span + span, .nn-shape > i + span, .pgs button > svg + span { margin-left: 7px; }
   .mt-wide > svg, .btn > svg:only-child { margin-right: 7px; }
-  .pill-items > * + *, .board-palette > * + *, .pt-sizes > * + *, .eq-cols > * + *, .eq-foot > * + .btn, .gr-bar > * + :not(.gr-put), .gr-bgpick > * + *, .gr-extabs > * + *, .gr-exlist .fade-in > * + *, .eq-list .fade-in > * + *, .tm-set > * + *, .tm-head > * + * { margin-left: 8px; }
+  .pill-items > * + *, .board-palette > * + *, .pt-sizes > * + *, .eq-cols > * + *, .eq-foot > * + .btn, .gr-bar > * + :not(.gr-put), .gr-bgpick > * + *, .gr-extabs > * + *, .gr-exlist .fade-in > * + *, .eq-list .fade-in > * + *, .tm-set > * + * { margin-left: 8px; }
+  .tm-head > * + * { margin-left: 4px; }
+  .pages-list:not(.cols2) .page-thumb + .page-thumb { margin-top: 10px; }
+  @media (max-width: 345px) {
+    #app.tb-stacked .toolbar .pill-items > * + * { margin-left: 2px; }
+    .tmr .tm-seg svg { display: none; }
+    .nn-shape { padding-left: 4px; padding-right: 4px; }
+    .nn-shape > .nn-ico + * { margin-left: 6px !important; }
+  }
   .tm-presets > *, .tbe-grid > *, .sb2-bar > * { margin: 3px; }
-  .popover.pop-menu > * + *, .popover.pop-tbedit > * + *, .tbe-card > * + *, .gn-board > * + *, .sv-box > * + *, .dl-box > * + *, .gr-side > * + *, .gr-zoom > * + *, .tmr > * + *, .nb-card > .nb-row, .pages-panel > * + * { margin-top: 10px; }
+  .popover.pop-menu > * + *, .popover.pop-tbedit > * + *, .tbe-card > * + *, .gn-board > * + *, .sv-box > * + *, .dl-box > * + *, .gr-side > * + *, .gr-zoom > * + *, .tmr > * + *, .sb2-panel .panel-body > * + *, .nb-card > .nb-row, .pages-panel > * + * { margin-top: 10px; }
 }

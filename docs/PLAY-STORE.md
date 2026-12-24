@@ -23,6 +23,9 @@ Promise: free, no login, no payment, no ads, nothing collected. Data stays on th
    Then delete that run's **upload-key** download (the repo is public; the key is locked with your password, but do not
    leave it there). Every later run uses the saved key.
 4. Download **Teachly-for-Play** from the run: `Teachly.aab` goes to the Play Console, `Teachly.apk` is for trying on a device.
+5. The app from Play is another app than the school APK (`in.physica.notes`, not `com.physica.teachly`): it does not see that
+   one's notebooks. In the old app Menu > Backup all, in the new one Notebooks > Restore a backup. And Play signs with its
+   own key, so its app cannot go over the `Teachly.apk` of step 4: make a backup there too, remove it, then install from Play.
 
 Only the repo owner can start it, only from `main`; the key is never in the code or the logs. With Play App Signing this
 is only the *upload* key: if it is ever lost or leaked, ask Google for an upload-key reset in the Play Console.
@@ -38,6 +41,9 @@ is only the *upload* key: if it is ever lost or leaked, ask Google for an upload
 8. **Ads: No. In-app purchases: No. App access: all features open, no login.**
 9. **Listing**: name, short (80 chars) and full description, 512 icon, 1024x500 feature graphic, 2-8 screenshots (phone + tablet), category Education.
 10. Test the Play build on a real phone, tablet and board before upload.
+
+## Verified here (2026-12-24)
+Play build of this day: `in.physica.notes`, targetSdk 36 / minSdk 24, **no permissions**, `Teachly.aab` 5.1 MB, `bundletool validate` passed; no updater code, no download page and no owner's name inside. Its Java ran in a simulated Android 7, 10, 13, 14 and 16 (95 of 95 checks); the whole app in a simulated shell as a board, a tablet and a phone; put over the 18 December app every notebook, page and setting stayed. Every browser test passed, also as an old board (Chrome 83), and every button was pressed on four kinds of screen (`e2e/press-all.cjs`). **Not verified**: a real board, tablet or phone (try the `Teachly.apk` of the same download first), and WebViews older than Chrome 80.
 
 ## Verified here (2026-11-21)
 `PLAY=1 ./android/build.sh` ran with a throw-away test key: APK built and signature-checked (v2), targetSdk 36 / minSdk 24, only RECORD_AUDIO, `enableOnBackInvokedCallback`, and `base.zip` converts back cleanly with aapt2 (valid bundle module). Then (same day) with bundletool 1.17.2: `Teachly.aab` built, signed and passed `bundletool validate`; a universal APK was made from it. The GitHub key step was run locally (new key, saved key, wrong password). **Not verified**: the workflow itself on GitHub, and no device test.

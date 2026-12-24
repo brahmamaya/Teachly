@@ -66,6 +66,8 @@ const WRONG = async () => {
     const r = e.getBoundingClientRect(), n = [...e.classList].slice(0, 3).join('.');
     if (r.left < -3 || r.top < -3 || r.right > innerWidth + 3 || r.bottom > innerHeight + 3) bad.push(`cut off at the edge: .${n} ${[r.left, r.top, r.right, r.bottom].map(Math.round)} of ${innerWidth}x${innerHeight}`);
     if (!e.innerText.trim() && !e.querySelector('svg, img, canvas, input')) bad.push(`empty window: .${n}`);
+    const under = [0.1, 0.5, 0.9].flatMap((x) => [r.top + 5, r.top + r.height / 2, r.bottom - 5].map((y) => document.elementFromPoint(r.left + r.width * x, y)?.closest('.toolbars'))).filter((t) => t && !t.contains(e)).length;
+    if (under) bad.push(`behind the toolbar: .${n} ${under} of 9 points`);
   }
   if (document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1) bad.push(`the whole screen scrolls: ${document.documentElement.scrollWidth}x${document.documentElement.scrollHeight}`);
   return bad;

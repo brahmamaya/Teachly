@@ -1,5 +1,5 @@
 import { icon } from '../ui/icons';
-import { beep, fadeOut, makeDraggable } from '../ui/panel';
+import { beep, fadeOut, keepWhole, makeDraggable, putWhole } from '../ui/panel';
 
 // Timer (owner, 20 Dec: "timer ko v redesign karo … kuch function idhar udhar na ho"): a floating glass card with a
 // big ring. Everything the old timer did is here (1 / 2 / 5 / 10 min, Start / Pause / Resume, Reset, amber in the
@@ -95,9 +95,9 @@ export function openTimer(host: HTMLElement): void {
     </div>`;
   host.appendChild(card);
   el = card;
-  const W = mem.size === 'big' ? 520 : 316;
-  card.style.left = `${Math.max(12, window.innerWidth / 2 - W / 2)}px`;
-  card.style.top = `${Math.max(12, window.innerHeight / 2 - (mem.size === 'big' ? 360 : 280))}px`;
+  const zoom = () => Number(getComputedStyle(card).zoom) || 1;
+  putWhole(card, (window.innerWidth - card.offsetWidth * zoom()) / 2, window.innerHeight / 2 - (mem.size === 'big' ? 360 : 280));
+  keepWhole(card); // (it grows when opened from the small pill, and the timer is taller than the stopwatch)
   makeDraggable(card, card.querySelector('.tm-head') as HTMLElement);
   makeDraggable(card, card.querySelector('.tm-ring') as HTMLElement);
 
@@ -192,12 +192,9 @@ export function openTimer(host: HTMLElement): void {
     }
     if (a === 'mini') return void card.classList.add('mini');
     if (a === 'big') {
+      const z = zoom(), x = parseFloat(card.style.left) * z, y = parseFloat(card.style.top) * z;
       card.classList.toggle('big');
-      // keep it on the screen at its new size
-      const r = card.getBoundingClientRect();
-      const k = r.width / card.offsetWidth || 1;
-      card.style.left = `${Math.max(8, Math.min(window.innerWidth - r.width - 8, r.left)) / k}px`;
-      card.style.top = `${Math.max(8, Math.min(window.innerHeight - r.height - 8, r.top)) / k}px`;
+      putWhole(card, x, y);
       return remember();
     }
     if (a === 'expand') {

@@ -22,7 +22,7 @@ import {
 import { drawPathEl, isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { NotebookTabs } from './tabs';
-import { wireScrubber } from './scrubber';
+import { barEdges, wireScrubber } from './scrubber';
 import { wireLinkChips } from './pagelinks';
 import { NEWS, showNews } from './whatsnew';
 import { openCrop } from './cropper';
@@ -386,7 +386,7 @@ export class App {
 
     this.toolbar = root.querySelector('.toolbars') as HTMLElement;
     this.grid = new PagesGrid(root, () => this.renderToolbar());
-    this.pages = new PagesPanel(root, () => { this.renderToolbar(); this.pushSide(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
+    this.pages = new PagesPanel(root, () => { root.classList.toggle('pages-on', this.pages.open); this.renderToolbar(); this.pushSide(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
@@ -461,6 +461,7 @@ export class App {
         if (size === lastSize) return;
         lastSize = size;
         this.applyScale();
+        this.indAt = null; // (no glide: the whole row is new)
         this.fitPills();
       });
     };
@@ -594,17 +595,22 @@ export class App {
     return JSON.stringify([store.settings.tbHidden, store.settings.tbShown, store.settings.hexItems, t.penStyle, t.color, t.hlColor, t.fillColor, t.tapeColor, isRecording(), store.index, store.doc.pages.length, store.settings.subject, this.subject.open, store.settings.penSlots, isDarkColor(store.page.bg)]);
   }
 
-  /** Quick path: only mark the active tool and the slide switch (no markup rebuild, a few class changes). */
-  /** On a phone the row cannot hold both pills' buttons: then only the chosen tool's pill shows them (no slide). */
-  private fitPills(): void {
-    const left = this.toolbar.querySelector<HTMLElement>('.tb-left');
-    if (!left) return;
+  /** On a phone the row cannot hold both pills' buttons: then only the chosen tool's pill shows them (no slide). Is it so? */
+  private tighten(left: HTMLElement): boolean {
     left.classList.remove('tb-tight');
     // (its buttons' far edge, not scrollWidth: in "Middle" the half's background is drawn as wide as both halves)
     let end = 0;
     for (const k of left.children as HTMLCollectionOf<HTMLElement>) end = Math.max(end, k.offsetLeft + k.offsetWidth);
-    if (end > left.clientWidth + 1) left.classList.add('tb-tight');
+    return left.classList.toggle('tb-tight', end > left.clientWidth + 1);
+  }
+  private fitPills(): void {
+    const left = this.toolbar.querySelector<HTMLElement>('.tb-left');
+    if (!left) return;
+    this.tighten(left);
     this.placeMiddle(); // the "Middle" bar is placed for the row's real width
+    // the marker behind the chosen tool stays on its button when the row is laid out again (hidden: it is placed when it shows)
+    const ind = left.querySelector<HTMLElement>('.tb-ind');
+    if (ind && ind.style.opacity !== '0') this.moveIndicator(left);
   }
 
   /** The pen colour changed: its dot in the toolbar gives a small bounce, so the teacher sees the new colour land. */
@@ -622,6 +628,7 @@ export class App {
     });
   }
 
+  /** Quick path: only mark the active tool and the slide switch (no markup rebuild, a few class changes). */
   private markActive(): void {
     const t = store.tool;
     // which menu / panel is open: only a class changes (the whole toolbar used to be rebuilt each time a menu opened)
@@ -1302,8 +1309,9 @@ export class App {
   private positionPopover(anchor0: HTMLElement): void {
     let anchor = anchor0;
     // From the floating hexagon the menu still opens at the toolbar (always the same place, never up at the hexagon).
-    // (The hexagon may have been redrawn meanwhile, so go by what was opened, not by the old button.)
-    if (this.popFromHex || anchor.closest('.hexdock')) {
+    // (The hexagon may have been redrawn meanwhile, so go by what was opened, not by the old button. The same for a toolbar
+    // button: the bar is drawn again with the first tool chosen after a new page, and Shapes opened in the screen's corner.)
+    if (this.popFromHex || !anchor.isConnected || anchor.closest('.hexdock')) {
       const twin = this.toolbar.querySelector(`.tb-left [data-tool="${this.popFor}"], .tb-right [data-tool="${this.popFor}"], .tb-left [data-pop="${this.popFor}"], .tb-right [data-pop="${this.popFor}"]`) as HTMLElement | null;
       anchor = twin ?? (this.toolbar.querySelector('.tb-left') as HTMLElement);
     }
@@ -3087,28 +3095,52 @@ export class App {
     // on whichever side of the bar has room, never over the bar.
     const row = bar.querySelector('.props-row') as HTMLElement;
     const panel = bar.querySelector('.props-panel') as HTMLElement | null;
-    const bw = row.offsetWidth * k, bh = row.offsetHeight * k;
     // The open Pages panel covers the right edge: keep the bar clear of it.
     const pp = this.root.querySelector('.pages-panel') as HTMLElement | null;
     const W = pp ? Math.min(this.board.w, pp.getBoundingClientRect().left - 8) : this.board.w, H = this.board.h, gap = 26 * k;
+    // From the top edge (or the toolbar there) down to the toolbar: a phone's has two rows.
+    const edge = barEdges(this.toolbar), onTop = tbEdge() === 'top';
+    const y0 = onTop && !tbFree() ? edge.bottom + 8 : 12, y9 = Math.min(H - 90 * k, onTop || tbFree() ? H : edge.top - 8);
+    // A phone on its side: the bar is taller than that, so its buttons stand in two columns (the last ones were behind the
+    // toolbar). Worked out once for each new bar and screen, never while something is moved.
+    const fit = `${W} ${y0} ${y9} ${k}`, fresh = row.dataset.fit !== fit;
+    if (fresh) {
+      row.dataset.fit = fit;
+      row.style.cssText = '';
+      if (panel) panel.style.cssText = '';
+      for (let n = Math.ceil((row.offsetHeight * k) / (y9 - y0)); n > 1 && n < 5 && row.offsetHeight * k > y9 - y0; n++)
+        row.style.cssText = `display:grid;grid-auto-flow:column;grid-template-rows:repeat(${Math.ceil(row.childElementCount / n)},auto)`;
+    }
+    const bw = row.offsetWidth * k, bh = row.offsetHeight * k;
     // Beside the selection: right if there is room, else left, else inside.
     let left = x2 + gap;
     if (left + bw > W - 8) left = x1 - gap - bw;
     if (left < 8) left = Math.max(8, Math.min(W - bw - 8, x2 - bw - 8));
-    const top = Math.max(12, Math.min(H - bh - 90 * k, y1));
+    const top = Math.max(y0, Math.min(y9 - bh, y1));
     let barLeft = left, onLeft = left < x1;
     if (panel) {
-      const pw = panel.offsetWidth * k, ph = panel.offsetHeight * k, g = 8 * k;
-      const roomR = W - 8 - (left + bw + g), roomL = left - g - 8;
-      // away from the selection when it fits there, else the other side, else the roomier one
+      const g = 8 * k, roomR = W - 8 - (left + bw + g), roomL = left - g - 8;
       const away = onLeft ? 'L' : 'R';
-      const fits = (side: string) => (side === 'R' ? roomR : roomL) >= pw;
+      if (fresh) {
+        /** Its width when it may be `w` wide (0: as wide as it likes). */
+        const at = (w: number) => ((panel.style.maxWidth = w ? `${w / k}px` : ''), panel.offsetWidth * k - 1);
+        const near = onLeft ? roomL : roomR, back = onLeft ? roomR : roomL;
+        // a phone: fewer colours to a row rather than over the selection; else on the other side, else as wide as the screen
+        if (at(0) > near && (near < 110 * k || at(near) > near) && at(0) > back && at(Math.max(near, back, 1)) > Math.max(near, back)) at(W - 16 - bw - g);
+        // never taller than the room there is: it scrolls inside instead
+        if (panel.offsetHeight * k > y9 - y0) Object.assign(panel.style, { maxHeight: `${(y9 - y0) / k}px`, overflowY: 'auto' });
+      }
+      const pw = panel.offsetWidth * k, ph = panel.offsetHeight * k;
+      // away from the selection when it fits there, else the other side, else the roomier one
+      const fits = (side: string) => (side === 'R' ? roomR : roomL) >= pw - 1;
       const side = fits(away) ? away : fits(away === 'R' ? 'L' : 'R') ? (away === 'R' ? 'L' : 'R') : roomR >= roomL ? 'R' : 'L';
       onLeft = side === 'L';
       if (onLeft) barLeft = left - g - pw;
+      // a phone may have no room for it on either side: then the two move over, just enough
+      barLeft = Math.max(8, Math.min(barLeft, W - 8 - bw - g - pw));
       // a tall panel is lifted (only the panel) so it stays on the screen
-      const over = top + ph - (H - 8);
-      panel.style.marginTop = over > 0 ? `${-Math.min(over, Math.max(0, top - 8)) / k}px` : '';
+      const over = top + ph - y9;
+      panel.style.marginTop = over > 0 ? `${-Math.min(over, Math.max(0, top - y0)) / k}px` : '';
     }
     bar.style.left = `${barLeft}px`;
     bar.style.top = `${top}px`;
@@ -3127,6 +3159,9 @@ export class App {
     let done: { k: string; t: number } | null = null;
     /** The finger whose landing already did its button's work (its lift, however late, must not do it again). */
     let downDone = -1;
+    /** When that finger lifted: the click after it is the same tap, whatever lies under it by now (on a phone the buttons
+     *  move as a tool is chosen: a tap on Shapes also pressed Rectangle, which closed the window and changed the shape). */
+    let liftAt = -1e9;
     const keyOf = (b: HTMLElement): string => b.dataset.tool ?? b.dataset.pop ?? b.dataset.act ?? '';
     const handled = (b: HTMLElement): boolean => !!done && done.k === keyOf(b) && performance.now() - done.t < 900;
     const buttonOf = (e: Event) => (e.target as HTMLElement).closest('button') as HTMLElement | null;
@@ -3134,6 +3169,7 @@ export class App {
       const b = buttonOf(e);
       if (!b || b.hasAttribute('disabled') || e.button > 0) return;
       done = null;
+      if (e.pointerId === downDone) downDone = -1; // (let go outside the bar: that press is over)
       b.classList.add('pressed');
       // A quick tap still shows its teal for a moment (then it fades out softly): at least 140 ms counted from the
       // first frame actually drawn with it, so on a slow board, where the button's work keeps the app busy, the teal
@@ -3187,6 +3223,7 @@ export class App {
       // doing it a second time (which would close the menu just opened)
       if (handled(b) || e.pointerId === downDone) {
         downDone = -1;
+        liftAt = performance.now();
         return void (done = { k: keyOf(b), t: performance.now() });
       }
       done = { k: keyOf(b), t: performance.now() };
@@ -3194,7 +3231,7 @@ export class App {
     });
     this.toolbar.addEventListener('click', (e) => {
       const b = buttonOf(e);
-      if (b && !handled(b)) this.onToolbarClick(b);
+      if (b && !handled(b) && performance.now() - liftAt > 500) this.onToolbarClick(b);
       done = null;
     });
     this.root.querySelector('.zoom-pill')!.addEventListener('click', () => this.action('zoom-reset'));
@@ -3360,14 +3397,14 @@ export class App {
     const label = this.root.querySelector('.page-label') as HTMLElement | null;
     const r = label?.getBoundingClientRect();
     if (!r || !r.width) return;
-    const top = tbEdge() === 'top';
+    const top = tbEdge() === 'top', bar = barEdges(label!);
     const b = document.createElement('button');
     b.className = 'back-pill';
     b.dataset.id = from.id;
     b.innerHTML = `${icon(idx < i ? 'prev' : 'next', 16)}<span>Page ${idx + 1}</span>`;
     b.setAttribute('aria-label', `Back to page ${idx + 1}`);
     b.style.left = `${r.left + r.width / 2}px`;
-    b.style.top = top ? `${r.bottom + 14}px` : `${r.top - 52}px`;
+    b.style.top = `${top ? bar.bottom + 10 : bar.top - 48}px`;
     b.addEventListener('click', () => {
       const to = store.doc.pages.findIndex((p) => p.id === from.id);
       this.hideBack(true);
@@ -3434,8 +3471,10 @@ export class App {
     // Measure the halves as they are on ONE line: in two-row mode each half is stretched to the whole screen width, so
     // measuring them then always said "too wide" and the toolbar stayed stuck in two rows (huge buttons) after the
     // screen had been narrow once, e.g. for a moment at start-up or while rotating an iPad.
-    const wasStacked = this.root.classList.contains('tb-stacked');
-    if (wasStacked) this.root.classList.remove('tb-stacked');
+    // Whole, too (tb-tight): what the toolbar was like before must not decide (the first start on a phone made every window
+    // smaller than all later ones, and a phone turned on its side got another toolbar than one opened that way).
+    this.root.classList.remove('tb-stacked');
+    left.classList.remove('tb-tight');
     // Sizes are unaffected by the CSS scale transform.
     const L = vertical ? left.offsetHeight : left.offsetWidth;
     const R = vertical ? right.offsetHeight : right.offsetWidth;
@@ -3446,7 +3485,8 @@ export class App {
     const stacked = avail / one < 0.85;
     this.root.classList.toggle('tb-stacked', stacked);
     // Buttons stay the compact size everywhere (big boards still scale them up); "Large buttons" in Settings makes them bigger.
-    computeUiScale(store.settings.bigControls ? 'large' : 'small', stacked ? Math.max(L, R) + 20 : one, avail);
+    // (a row that shows only what fits needs no smaller scale)
+    computeUiScale(store.settings.bigControls ? 'large' : 'small', stacked ? Math.max(this.tighten(left) ? 0 : L, R) + 20 : one, avail);
     // "Middle": both halves together in the middle as one bar (two centred
     // rows on narrow screens). "Sides": each half in its corner.
     const mid = tbMiddle();

@@ -238,6 +238,7 @@ export function openGraph(host: HTMLElement, board: Board, edit?: PathEl): void 
     mf.addEventListener('focus', () => {
       active = live.indexOf(l);
       rowEls().forEach((r, k) => r.classList.toggle('on', k === active));
+      rowEls()[active]?.scrollIntoView({ block: 'nearest' }); // small screens: never behind the keypad
     });
     mf.addEventListener('input', () => typed(l));
     mf.addEventListener('keydown', (e) => {

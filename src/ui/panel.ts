@@ -15,7 +15,7 @@ export interface PanelOpts {
 }
 
 /** The part of the screen not covered by the toolbars (a panel's title must never hide under them). */
-function room(): { top: number; bottom: number } {
+export function room(): { top: number; bottom: number } {
   let top = 8, bottom = window.innerHeight - 8;
   for (const b of document.querySelectorAll<HTMLElement>('.toolbars .toolbar')) {
     const r = b.getBoundingClientRect();
@@ -24,6 +24,71 @@ function room(): { top: number; bottom: number } {
     else bottom = Math.min(bottom, r.top - 8);
   }
   return { top, bottom };
+}
+
+/** "Big" for the class (timer, scoreboard) is CSS zoom: the card's own `left` and `top` then count zoomed too. */
+const zoomOf = (el: HTMLElement): number => Number(getComputedStyle(el).zoom) || 1;
+/** The cards that stand on the board on their own; all of them are drawn at the size of the controls, the timer at its own. */
+const CARDS = '.panel, .tmr, .qtimer, .magnifier';
+const scaleOf = (el: HTMLElement): number => (el.matches('.tmr, .magnifier') ? 1 : ui());
+
+/**
+ * Put a card at (x, y) of the screen, or leave it where it is, moved just far enough to be whole on it: between the
+ * toolbars if it fits there. "Big" is less big on a screen that is too low for all of it (Start stood below the edge of
+ * a laptop's).
+ */
+export function putWhole(el: HTMLElement, x?: number, y?: number): void {
+  const k = scaleOf(el), W = window.innerWidth, H = window.innerHeight, was = zoomOf(el);
+  x ??= (parseFloat(el.style.left) || 0) * was;
+  y ??= (parseFloat(el.style.top) || 0) * was;
+  if (el.style.zoom) el.style.zoom = '';
+  const full = zoomOf(el);
+  const z = full > 1 ? Math.max(1, Math.min(full, (W - 16) / (el.offsetWidth * k), (H - 16) / (el.offsetHeight * k))) : full;
+  if (z < full) el.style.zoom = String(z);
+  const w = el.offsetWidth * k * z, h = el.offsetHeight * k * z, rm = room();
+  const end = h <= rm.bottom - rm.top ? rm.bottom : H - 8;
+  el.style.left = `${Math.max(8, Math.min(W - w - 8, x)) / z}px`;
+  el.style.top = `${Math.max(rm.top + h <= end ? rm.top : 8, Math.min(end - h, y)) / z}px`;
+}
+
+/**
+ * A card that grows (more teams, another tab, opened from its small pill) stays whole on the screen; one that the teacher
+ * has put partly outside, to a side or below, stays there.
+ */
+export function keepWhole(el: HTMLElement): void {
+  let w = el.offsetWidth, h = el.offsetHeight;
+  new ResizeObserver(() => {
+    if (!el.isConnected || el.classList.contains('leaving')) return;
+    const z = zoomOf(el), k = scaleOf(el) * z, x = (parseFloat(el.style.left) || 0) * z, y = (parseFloat(el.style.top) || 0) * z;
+    const inX = x > -2 && x + w * k < window.innerWidth + 2, inY = y > -2 && y + h * k < window.innerHeight + 2;
+    putWhole(el);
+    if (!inX) el.style.left = `${x / zoomOf(el)}px`;
+    if (!inY) el.style.top = `${y / zoomOf(el)}px`;
+    w = el.offsetWidth;
+    h = el.offsetHeight;
+  }).observe(el);
+}
+
+/**
+ * The phone or tablet was turned: what stood at the right or the bottom comes back onto the screen. (The keyboard of the
+ * screen changes only the height: nothing jumps while a name is typed.) Listens from the first card on.
+ */
+let turned = 0, wide = 0;
+function watchTurn(): void {
+  if (wide) return;
+  wide = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === wide) return;
+    wide = window.innerWidth;
+    clearTimeout(turned);
+    turned = window.setTimeout(() => {
+      for (const el of document.querySelectorAll<HTMLElement>(CARDS)) {
+        if (el.classList.contains('leaving')) continue;
+        if (el.matches('.panel')) scaleFloating(el); // the controls may have another size now
+        putWhole(el);
+      }
+    }, 120);
+  });
 }
 
 const open = new Map<string, HTMLElement>();
@@ -60,15 +125,22 @@ export function floatingPanel(host: HTMLElement, opts: PanelOpts, toggle = true)
   el.style.visibility = 'hidden';
   requestAnimationFrame(() => {
     scaleFloating(el);
-    const W = el.offsetWidth * ui(), H = el.offsetHeight * ui();
+    const z = zoomOf(el), W = el.offsetWidth * ui() * z, H = el.offsetHeight * ui() * z;
     // Keep clear of the bottom toolbar where possible.
     const x = opts.x ?? Math.max(12, Math.min(window.innerWidth - W - 12, window.innerWidth / 2 - W / 2 + n * 28));
     // Below a toolbar at the top and above one at the bottom; a panel taller than that room starts just below the top bar.
     const rm = room();
-    const y = opts.y ?? Math.max(rm.top, Math.min(rm.bottom - H, rm.top + 16 + n * 28));
-    el.style.left = `${Math.max(0, x)}px`;
-    el.style.top = `${y}px`;
+    let from = rm.top + 16 + n * 28;
+    // a phone: as wide as the screen, so below the notebooks button and the clock (they are drawn over it, and the close
+    // button could not be seen between the letters)
+    for (const c of host.querySelectorAll('.nb-corner, .corner')) {
+      const r = c.getBoundingClientRect();
+      if (r.width && r.top < window.innerHeight / 2 && r.left < x + W && r.right > x) from = Math.max(from, r.bottom + 8);
+    }
+    const y = opts.y ?? Math.max(rm.top, Math.min(rm.bottom - H, from));
+    putWhole(el, x, y);
     el.style.visibility = '';
+    keepWhole(el);
   });
   open.set(opts.id, el);
   (el as HTMLElement & { _onClose?: () => void })._onClose = opts.onClose;
@@ -93,11 +165,12 @@ export function closePanel(id: string): void {
  * their own touch. The title can never be dragged under a toolbar at the top.
  */
 export function makeDraggable(el: HTMLElement, handle: HTMLElement): void {
+  watchTurn();
   handle.style.touchAction = 'none';
   handle.addEventListener('pointerdown', (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('input,select,textarea')) return;
-    const sx = e.clientX - el.offsetLeft, sy = e.clientY - el.offsetTop, x0 = e.clientX, y0 = e.clientY;
+    const z = zoomOf(el), sx = e.clientX - el.offsetLeft * z, sy = e.clientY - el.offsetTop * z, x0 = e.clientX, y0 = e.clientY;
     let dragging = false;
     const move = (ev: PointerEvent) => {
       if (!dragging) {
@@ -107,8 +180,8 @@ export function makeDraggable(el: HTMLElement, handle: HTMLElement): void {
         el.classList.add('dragging');
       }
       const top = room().top;
-      el.style.left = `${Math.max(-el.offsetWidth + 60, Math.min(window.innerWidth - 60, ev.clientX - sx))}px`;
-      el.style.top = `${Math.max(top, Math.min(window.innerHeight - 40, ev.clientY - sy))}px`;
+      el.style.left = `${Math.max(60 - el.offsetWidth * z, Math.min(window.innerWidth - 60, ev.clientX - sx)) / z}px`;
+      el.style.top = `${Math.max(top, Math.min(window.innerHeight - 40, ev.clientY - sy)) / z}px`;
     };
     const up = () => {
       handle.removeEventListener('pointermove', move);
