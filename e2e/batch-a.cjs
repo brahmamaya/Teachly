@@ -8,7 +8,7 @@ const { check, finish } = require('./lib.cjs');
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1500);
   const shot = (p, n) => process.env.SHOT && p.screenshot({ path: `${process.env.SHOT}-${n}.png` });
   const els = () => page.evaluate(() => window.__teachly.store.page.els.length);

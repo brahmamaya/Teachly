@@ -1,5 +1,6 @@
 import { icon } from '../ui/icons';
-import { beep, fadeOut, makeDraggable } from '../ui/panel';
+import { beep, fadeOut, keepWhole, makeDraggable, putWhole } from '../ui/panel';
+import { ui } from '../ui/scale';
 
 // Class poll: a floating card with options A B C D and an optional timer.
 // The teacher may type the question (or leave it empty and ask aloud /
@@ -66,8 +67,8 @@ export function openPoll(host: HTMLElement): void {
     </div>`;
   host.appendChild(card);
   el = card;
-  card.style.left = `${Math.max(12, window.innerWidth / 2 - 170)}px`;
-  card.style.top = `${Math.max(12, window.innerHeight / 2 - 290)}px`;
+  putWhole(card, (window.innerWidth - card.offsetWidth * ui()) / 2, window.innerHeight / 2 - 290);
+  keepWhole(card);
   makeDraggable(card, card.querySelector('.qt-head') as HTMLElement);
 
   const timeEl = card.querySelector('[data-t]') as HTMLElement;

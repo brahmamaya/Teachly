@@ -8,3 +8,7 @@ declare module 'node:fs' {
 declare module 'node:path' {
   export function join(...parts: string[]): string;
 }
+declare module 'node:vm' {
+  export function createContext(globals: object): object;
+  export function runInContext(code: string, context: object): unknown;
+}

@@ -78,7 +78,7 @@ export async function openEquation(host: HTMLElement, board: Board, edit?: Image
   const img = box.querySelector('.eq-prev img') as HTMLImageElement;
   const err = box.querySelector('.eq-err') as HTMLElement;
   const list = box.querySelector('.eq-list') as HTMLElement;
-  const mf: MathfieldElement = newField(ME, code ? '' : start, '\\text{Type here, or tap a formula below}');
+  const mf: MathfieldElement = newField(ME, code ? '' : start, window.innerWidth < 560 || window.innerHeight <= 520 ? '\\text{Type or tap a formula}' : '\\text{Type here, or tap a formula below}');
   box.querySelector('.eq-mf')!.appendChild(mf);
   input.value = start;
 
@@ -120,6 +120,7 @@ export async function openEquation(host: HTMLElement, board: Board, edit?: Image
   };
   const render = () => {
     stage.classList.toggle('code', code);
+    box.classList.toggle('code', code);
     box.querySelector('[data-mode]')!.setAttribute('aria-pressed', String(code));
     (box.querySelector('.eq-pad') as HTMLElement).hidden = code;
   };

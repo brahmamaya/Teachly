@@ -1,13 +1,16 @@
 import { type Board, liteDevice } from '../board';
 import { regroup, uid } from '../geometry';
 import { fitInPage, PAGE, pageRectFor } from '../page';
-import { imagesReady, pageRegion, renderRegion } from '../renderer';
+import { imagesReady, pageRegion, reloadImages, renderRegion } from '../renderer';
 import { newPage, store, pageRect } from '../store';
+import { pagesFor } from './addpages';
 import { inlinePictures } from './assets';
-import { saveSource } from './library';
+import { listOf, pack, unpack } from './bundle';
+import { bringPdfs, keptPdfs, lostPdfs, pendingMigration, saveNotebook, saveSource } from './library';
 import { migrateDoc } from './migrate';
 import type { Doc, El, ImageEl, Page, Rect } from '../types';
 import { isAppleTouch } from '../ui/install';
+import { askYes } from '../ui/library';
 import { toast } from '../ui/panel';
 
 // ---------------------------------------------------------------------------
@@ -24,7 +27,7 @@ export function pickFiles(accept: string, multiple = false): Promise<File[]> {
   });
 }
 
-export function readAsDataURL(blob: Blob): Promise<string> {
+function readAsDataURL(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result as string);
@@ -42,6 +45,10 @@ interface AndroidBridge {
   saveEnd?(id: string): void;
   /** App version 3+: write the pieces into the one backup file in Downloads/Physica Notes, silently (true = done). */
   backupEnd?(id: string): boolean;
+  /** App version 4+: the same on its own thread, so the board never waits for the copying. */
+  backupEndLater?(id: string): void;
+  /** App version 4+: the file sent with saveEnd / backupEndLater: 0 = still being written, 1 = saved, 2 = not saved. */
+  fileState?(id: string): number;
 }
 
 /** One piece of a file as base64 (no data: prefix). */
@@ -54,36 +61,44 @@ function base64Of(blob: Blob): Promise<string> {
   });
 }
 
-/** Android app: send a big file in 3 MB pieces, one after another, letting the screen breathe between them. */
-export async function saveInPieces(app: AndroidBridge, blob: Blob, name: string, mime: string, quiet = false, pause?: () => Promise<void>): Promise<boolean> {
+/**
+ * Android app: send a big file in pieces, one after another, letting the screen breathe between them (small pieces for
+ * the daily backup, made while the board is in use). True once the file is really saved.
+ */
+export async function saveInPieces(app: AndroidBridge, blob: Blob, name: string, mime: string, quiet = false, pause?: () => Promise<void>, step?: (done: number, all: number) => void): Promise<boolean> {
+  const fail = () => {
+    if (!quiet) toast('Could not save the file: there may be no room left on this device', 5000);
+    return false;
+  };
   const id = app.saveBegin?.(name, mime);
-  if (!id) return false;
-  const PIECE = 3 * 1024 * 1024;
+  if (!id) return fail();
+  const PIECE = (quiet ? 0.75 : 3) * 1024 * 1024;
   for (let at = 0; at < blob.size; at += PIECE) {
     await pause?.();
-    if (!app.saveChunk!(id, await base64Of(blob.slice(at, at + PIECE)))) return false;
+    if (!app.saveChunk!(id, await base64Of(blob.slice(at, at + PIECE)))) return fail();
+    step?.(Math.ceil((at + PIECE) / PIECE), Math.ceil(blob.size / PIECE));
     await new Promise((r) => setTimeout(r, 0));
   }
-  if (quiet) return app.backupEnd!(id);
-  app.saveEnd!(id);
-  return true;
+  if (!quiet) app.saveEnd!(id);
+  else if (app.backupEndLater) app.backupEndLater(id);
+  else return app.backupEnd!(id);
+  let state = 1;
+  if (app.fileState) while (!(state = app.fileState(id))) await new Promise((r) => setTimeout(r, 300)); // (the app itself says why it was not saved)
+  return state === 1;
 }
 export function androidApp(): AndroidBridge | null {
   return (window as unknown as { TeachlyAndroid?: AndroidBridge }).TeachlyAndroid ?? null;
 }
 
-export function download(blob: Blob, name: string): void {
+/** Give the teacher a file. True once it is on its way (in the Android app a big file: once it is saved). */
+export async function download(blob: Blob, name: string, step?: (done: number, all: number) => void): Promise<boolean> {
   const app = androidApp();
   if (app) {
+    const mime = blob.type || 'application/octet-stream';
     // In the Android app: save straight into Downloads/Physica Notes (big files in pieces when the app can take them).
-    if (app.saveBegin && blob.size > 8 * 1024 * 1024) {
-      void saveInPieces(app, blob, name, blob.type || 'application/octet-stream').then((ok) => ok || toast('Could not save the file'));
-      return;
-    }
-    const r = new FileReader();
-    r.onload = () => app.saveFile(String(r.result).split(',')[1] ?? '', name, blob.type || 'application/octet-stream');
-    r.readAsDataURL(blob);
-    return;
+    if (app.saveBegin && blob.size > 8 * 1024 * 1024) return saveInPieces(app, blob, name, mime, false, undefined, step);
+    app.saveFile(await base64Of(blob), name, mime);
+    return true;
   }
   // iPad / iPhone: the share sheet (Save to Files, AirDrop, WhatsApp…)
   // instead of Safari's download page.
@@ -94,10 +109,11 @@ export function download(blob: Blob, name: string): void {
       nav.share({ files: [file] } as ShareData).catch((e: Error) => {
         if (e.name !== 'AbortError') saveWithLink(blob, name);
       });
-      return;
+      return true;
     }
   }
   saveWithLink(blob, name);
+  return true;
 }
 
 function saveWithLink(blob: Blob, name: string): void {
@@ -110,13 +126,25 @@ function saveWithLink(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+/** An error already in words for the teacher. */
+class Told extends Error {}
+
 function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = reject;
+    img.onerror = () => reject(new Told('This picture could not be opened. Save it as JPG or PNG, then try again.')); // (damaged, or a kind the browser does not know: HEIC)
     img.src = src;
   });
+}
+
+/** Does the picture have see-through parts (a diagram without background)? A small copy is enough to tell. */
+function seeThrough(img: HTMLImageElement): boolean {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0, 64, 64);
+  return ctx.getImageData(0, 0, 64, 64).data.some((v, i) => i % 4 === 3 && v < 250);
 }
 
 /** Downscale very large images so documents stay light. */
@@ -131,18 +159,20 @@ async function normalizeImage(src: string, maxSide = 2400): Promise<{ src: strin
   c.width = w;
   c.height = h;
   c.getContext('2d')!.drawImage(img, 0, 0, w, h);
-  return { src: c.toDataURL('image/jpeg', 0.9), w, h };
+  return { src: seeThrough(img) ? c.toDataURL() : c.toDataURL('image/jpeg', 0.9), w, h }; // (JPEG would fill see-through parts with black)
 }
 
-function safeName(s: string): string {
-  return s.replace(/[^\w\- ]+/g, '').trim() || 'teachly';
+/** A notebook's title as a file name: letters of every script stay (a title in Hindi used to give "teachly.pdf"); short
+ *  enough for the device (a file name may have 255 bytes, a Hindi letter takes 3). */
+export function safeName(s: string): string {
+  return [...s.replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, '').trim()].slice(0, 60).join('').trim() || 'Notebook';
 }
 
 // ---------------------------------------------------------------------------
 // Insert media
 
 /** Place an image centred in the current view, scaled to fit nicely. */
-export async function insertImageSrc(board: Board, dataUrl: string, at?: { x: number; y: number }): Promise<ImageEl> {
+async function insertImageSrc(board: Board, dataUrl: string, at?: { x: number; y: number }): Promise<ImageEl> {
   const { src, w, h } = await normalizeImage(dataUrl);
   const v = board.viewRect();
   // Never bigger than ~70% of the page.
@@ -162,14 +192,13 @@ export async function insertImageSrc(board: Board, dataUrl: string, at?: { x: nu
 }
 
 /** A picture opened as its own notebook: the page takes the picture's shape and the picture fills it (locked, to write on). */
-export async function importImagePage(board: Board, file: File): Promise<void> {
+export async function importImagePage(board: Board, file: File, into?: Doc): Promise<void> {
+  const book = pagesFor(into);
   const { src, w, h } = await normalizeImage(await readAsDataURL(file));
-  store.setShape(h / w);
   const img: ImageEl = { id: uid(), type: 'image', src, ...fitInPage(w, h), rot: 0, locked: true };
-  const p = newPage(store.page.bg, 'none');
+  const p = newPage(book.bg, 'none');
   p.els = [img];
-  store.commit([p], 0);
-  board.fitPage();
+  if (await book.add([p], undefined, h / w)) board.fitPage();
 }
 
 export async function insertImages(board: Board, files?: File[]): Promise<void> {
@@ -178,9 +207,13 @@ export async function insertImages(board: Board, files?: File[]): Promise<void> 
   let offset = 0;
   for (const f of files) {
     const v = board.viewRect();
-    const el = await insertImageSrc(board, await readAsDataURL(f), { x: v.x + v.w / 2 + offset, y: v.y + v.h / 2 + offset });
-    ids.push(el.id);
-    offset += 30 / board.cam.z;
+    try {
+      const el = await insertImageSrc(board, await readAsDataURL(f), { x: v.x + v.w / 2 + offset, y: v.y + v.h / 2 + offset });
+      ids.push(el.id);
+      offset += 30 / board.cam.z;
+    } catch (e) {
+      toast(files.length > 1 ? `${f.name}: ${whyNot(e)}` : whyNot(e), 6000); // (the other pictures still come in)
+    }
   }
   if (ids.length) {
     store.setTool({ tool: 'select' });
@@ -188,11 +221,16 @@ export async function insertImages(board: Board, files?: File[]): Promise<void> 
   }
 }
 
-/** Import every PDF page as a new board page with the page locked as background. */
-/** `at`: put the PDF's pages at this page position (0 = start, page count = end); left out: after this page. */
-export async function importPdf(board: Board, file?: File, onProgress?: (done: number, total: number) => void, at?: number, fitShape = false): Promise<void> {
-  file ??= (await pickFiles('application/pdf'))[0];
-  if (!file) return;
+/**
+ * Import every PDF page as a new board page with the page locked as background.
+ * `at`: put the PDF's pages at this page position (0 = start, page count = end); left out: after this page.
+ * `into`: the notebook they go into (left out: the one open now, also when the teacher opens another one meanwhile).
+ */
+export async function importPdf(board: Board, file: File, onProgress?: (done: number, total: number) => void, at?: number, fitShape = false, into?: Doc): Promise<void> {
+  const book = pagesFor(into);
+  const done = async (pages: Page[], shape?: number) => {
+    if (await book.add(pages, at, shape)) board.fitPage();
+  };
   // Keep the original file on this device. Its pages are drawn only when
   // shown (see io/pdfpages.ts), so even a book of hundreds of MB opens in
   // seconds, and a saved PDF reuses the real pages (small and sharp).
@@ -200,13 +238,7 @@ export async function importPdf(board: Board, file?: File, onProgress?: (done: n
   if (source) {
     const { openSource, pageSrc } = await import('./pdfpages');
     const pdf = await openSource(source, file);
-    if (!fitShape && (await relinkBook(pdf, source))) return;
-    // A new notebook made from this file: its pages take the shape of the file's first page.
-    if (fitShape) {
-      const first = await pdf.getPage(1);
-      const v = first.getViewport({ scale: 1 });
-      store.setShape(v.height / v.width);
-    }
+    if (!fitShape && book.isOpen() && (await relinkBook(pdf, source))) return;
     // Only each page's size is read now (no drawing), many at a time, giving the screen a moment between batches:
     // a book of thousands of pages is added in seconds without freezing the app. Pages are drawn when shown.
     const n = pdf.numPages;
@@ -228,7 +260,7 @@ export async function importPdf(board: Board, file?: File, onProgress?: (done: n
         // into a page of another shape)
         const shape = base.height / base.width;
         const img: ImageEl = { id: uid(), type: 'image', src: pageSrc(source, i - 1), ...pageRectFor(shape), rot: 0, locked: true, pdf: { src: source, page: i - 1 } };
-        const p = newPage(store.page.bg, 'none');
+        const p = newPage(book.bg, 'none');
         p.shape = shape;
         p.els = [img];
         pages[i - 1] = p;
@@ -237,7 +269,8 @@ export async function importPdf(board: Board, file?: File, onProgress?: (done: n
       await new Promise((r) => setTimeout(r, 0));
     }
     void import('./pdfpages').then((m) => m.warmSmalls(source, Math.min(n, 40)));
-    return addPdfPages(board, pages, at);
+    // A new notebook made from this file takes the shape of the file's first page.
+    return done(pages, fitShape ? pages[0]?.shape : undefined);
   }
   // No space to keep the file: every page becomes a picture now (as before).
   const { pdfjs } = await import('./pdfpages');
@@ -247,10 +280,6 @@ export async function importPdf(board: Board, file?: File, onProgress?: (done: n
   if (pdf.numPages > 300) {
     await task.destroy();
     throw new Error(`no room on this device to keep a ${pdf.numPages}-page PDF; free some space and try again`);
-  }
-  if (fitShape) {
-    const v = (await pdf.getPage(1)).getViewport({ scale: 1 });
-    store.setShape(v.height / v.width);
   }
   const pages: Page[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
@@ -273,33 +302,34 @@ export async function importPdf(board: Board, file?: File, onProgress?: (done: n
     const img: ImageEl = { id: uid(), type: 'image', src: canvas.toDataURL('image/jpeg', 0.92), ...rect, rot: 0, locked: true };
     canvas.width = canvas.height = 1;
     page.cleanup();
-    const p = newPage(store.page.bg, 'none');
+    const p = newPage(book.bg, 'none');
     p.shape = base.height / base.width;
     p.els = [img];
     pages.push(p);
     onProgress?.(i, pdf.numPages);
   }
   await task.destroy();
-  addPdfPages(board, pages, at);
+  return done(pages, fitShape ? pages[0]?.shape : undefined);
 }
 
-/** Put the pages of an opened PDF into the notebook (in place of an empty page, or after this one). */
-function addPdfPages(board: Board, pages: Page[], at?: number): void {
-  if (!pages.length) return;
-  const all = store.doc.pages.slice();
-  if (at !== undefined) {
-    // A chosen place (start, after this page, or after the last page); the first new page opens.
-    const k = Math.max(0, Math.min(all.length, at));
-    all.splice(k, 0, ...pages);
-    store.commit(all, k);
-    board.fitPage();
-    return;
+/**
+ * The open notebook has pages whose PDF is not on this device (it came back from a file that did not hold its PDFs): is
+ * the PDF now being opened that one? Then it goes back into its old place and the pages show again. True if so.
+ */
+export async function bringPdfBack(file: File): Promise<boolean> {
+  const doc = store.doc;
+  for (const key of await lostPdfs(doc)) {
+    const els = doc.pages.flatMap((p) => p.els.filter((e): e is ImageEl => e.type === 'image' && e.pdf?.src === key));
+    const { fitsPages } = await import('./pdfpages');
+    if (!(await fitsPages(file, els))) continue;
+    const n = els.length === 1 ? 'A page' : `${els.length} pages`;
+    if (!(await askYes(`Is "${file.name}" the PDF of this notebook?`, `${n} of this notebook came from a PDF that is not on this device. If it is this one, the page${els.length === 1 ? '' : 's'} can be put back; your writing stays as it is.`, 'Yes, put it back', 'No, open as new'))) continue;
+    await bringPdfs([{ key, file }]);
+    reloadImages(els.map((e) => e.src));
+    toast(els.length === 1 ? 'The page is back' : `${els.length} pages are back`, 3500);
+    return true;
   }
-  // Replace the current page if it is empty, otherwise insert after it.
-  const replace = store.page.els.length === 0;
-  all.splice(replace ? store.index : store.index + 1, replace ? 1 : 0, ...pages);
-  store.commit(all, replace ? store.index : store.index + 1);
-  board.fitPage();
+  return false;
 }
 
 /**
@@ -309,10 +339,11 @@ function addPdfPages(board: Board, pages: Page[], at?: number): void {
  * small. Matched by page count and page shapes. True if linked.
  */
 async function relinkBook(pdf: { numPages: number; getPage(i: number): Promise<{ getViewport(o: { scale: number }): { width: number; height: number } }> }, source: string): Promise<boolean> {
+  const doc = store.doc;
   // Runs of book pages (a locked picture first on the page) without a kept original.
   const runs: number[][] = [];
   let run: number[] = [];
-  store.doc.pages.forEach((p, i) => {
+  doc.pages.forEach((p, i) => {
     const e = p.els[0];
     if (e?.type === 'image' && e.locked && !e.pdf) run.push(i);
     else if (run.length) {
@@ -325,10 +356,11 @@ async function relinkBook(pdf: { numPages: number; getPage(i: number): Promise<{
   if (!match) return false;
   for (let j = 0; j < match.length; j++) {
     const vp = (await pdf.getPage(j + 1)).getViewport({ scale: 1 });
-    const e = store.doc.pages[match[j]].els[0] as ImageEl;
+    const e = doc.pages[match[j]].els[0] as ImageEl;
     if (Math.abs(vp.width / vp.height - e.w / e.h) > 0.02 * (e.w / e.h)) return false;
   }
-  if (!confirm(`This notebook already has these ${pdf.numPages} pages (opened earlier). Link them to this file so "Save as PDF" is much smaller? Your writing stays as it is.\n\nOK = link the pages · Cancel = add the PDF again as new pages`)) return false;
+  if (store.doc.id !== doc.id) return false; // (another notebook was opened meanwhile)
+  if (!(await askYes(`This notebook already has these ${pdf.numPages} pages`, 'They were opened earlier. They can be linked to this file: "Save as PDF" is then much smaller, and your writing stays as it is.', 'Link the pages', 'Add as new pages'))) return false;
   const pages = store.doc.pages.map((p, i) => {
     const j = match.indexOf(i);
     if (j < 0) return p;
@@ -341,37 +373,59 @@ async function relinkBook(pdf: { numPages: number; getPage(i: number): Promise<{
   return true;
 }
 
+/** What to tell the teacher when a file does not open: the file readers' own words are technical (one even names a website). */
+export function whyNot(e: unknown): string {
+  if (e instanceof Told) return e.message;
+  const { name = '', message = '' } = (e ?? {}) as Error;
+  if (name === 'PasswordException') return 'This PDF has a password. Make a copy without the password, then open that copy.';
+  if (/InvalidPDF|MissingPDF/.test(name)) return 'This PDF is damaged or not complete. Get the file again, then open it.';
+  if (/NotReadable|NotFound/.test(name)) return 'This file could not be read. Save it on this device first (Downloads), then open it from there.';
+  if (/\bzip\b|central directory/i.test(message)) return 'This Word file could not be read. Save it again as .docx or PDF, then open it.';
+  return message ? `Could not finish: ${message}` : 'Could not finish. Try once more';
+}
+
 // ---------------------------------------------------------------------------
 // Save / open lesson files
 
-/** A .teachly file: the whole notebook, every picture written out in it (so it opens anywhere). */
-export async function saveFile(): Promise<void> {
-  const doc = store.doc;
-  const whole = { ...doc, pages: await inlinePictures(doc.pages) };
-  const blob = new Blob([JSON.stringify(whole)], { type: 'application/octet-stream' });
-  download(blob, `${safeName(doc.title)}.teachly`);
+/** A .teachly file: the whole notebook, every picture and the PDFs of its pages in it (so it opens anywhere). */
+export async function saveFile(doc = store.doc): Promise<void> {
+  const pdfs = await keptPdfs(doc);
+  const whole = { ...doc, pages: await inlinePictures(doc.pages), pdfs: listOf(pdfs) };
+  await download(pack(new Blob([JSON.stringify(whole)]), pdfs), `${safeName(doc.title)}.teachly`);
 }
 
-export async function openFile(file?: File): Promise<void> {
-  // iPad / iPhone do not know the .teachly type and would grey the file out.
-  file ??= (await pickFiles(isAppleTouch() ? '' : '.teachly,.pnbackup,.json,application/json,application/octet-stream'))[0];
-  if (!file) return;
+/** Open a .teachly file as a notebook of this device (`show`: on the screen too), or bring back a backup's notebooks. True if it worked. */
+export async function openFile(file: File, show = true): Promise<boolean> {
+  const big = file.size > 20_000_000;
   try {
-    const raw = JSON.parse(await file.text()) as Doc;
+    if (big) toast('Opening the file…', 60_000); // (many PDFs inside: this takes a while)
+    const { raw: json, pdfs } = await unpack(file);
     // A backup of all notebooks: bring back every one that is not on this device yet.
     const bk = await import('./backup');
-    if (bk.isBackup(raw)) {
-      const { added, kept } = await bk.restoreBackup(raw);
-      toast(added ? `${added} notebook${added === 1 ? '' : 's'} brought back${kept ? ` (${kept} already here)` : ''}. They are in My notebooks.` : 'Every notebook in this backup is already here', 5000);
-      return;
+    if (bk.isBackup(json)) {
+      const { added, kept, full, lost } = await bk.restoreBackup(json, pdfs);
+      const what = added ? `${added} notebook${added === 1 ? '' : 's'} brought back${kept ? ` (${kept} already here)` : ''}. They are in My notebooks.` : 'Every notebook in this backup is already here.';
+      const more = full ? ' There was no room for all their PDFs: free some space, then open the backup again.' : lost ? ` ${lost === 1 ? 'One PDF is' : `${lost} PDFs are`} not in this file: open the PDF again inside its notebook and its pages come back.` : '';
+      toast(what + more, more ? 10_000 : 5000);
+      return true;
     }
+    const raw = json as Doc;
     if (!Array.isArray(raw.pages)) throw new Error('Not a Physica Notes file');
+    const full = await bringPdfs(pdfs).then(() => false, () => true);
+    if (full) toast('There was no room for the PDF of this notebook: free some space, then open the file again', 7000);
     // A file made by an older version is brought up to the current format the same safe way.
     const { doc } = migrateDoc({ ...raw, pages: raw.pages.length ? raw.pages : [newPage()] });
-    store.loadDoc({ version: 1, schema: doc.schema, title: doc.title || file.name.replace(/\.\w+$/, ''), pages: doc.pages, ...(doc.orient === 'portrait' ? { orient: 'portrait' as const } : {}), ...(doc.shape ? { shape: doc.shape } : {}) });
+    const own: Doc = { version: 1, id: uid(), schema: doc.schema, title: doc.title || file.name.replace(/\.\w+$/, ''), pages: doc.pages, ...(doc.orient === 'portrait' ? { orient: 'portrait' as const } : {}), ...(doc.shape ? { shape: doc.shape } : {}) };
+    if (show) {
+      pendingMigration.add(own.id!); // it is saved into My notebooks by itself, not only once something is written in it
+      store.loadDoc(own);
+    } else await saveNotebook(own);
+    if (big && !full) toast(`"${own.title}" is open`, 2500);
+    return true;
   } catch (e) {
     // (a PDF or Word file never comes here: Open file sends those to PDF / Word)
-    alert(e instanceof SyntaxError ? 'This is not a Physica Notes file (.teachly), so it could not be opened. PDFs open from ☰ menu → PDF.' : `Could not open file: ${(e as Error).message}`);
+    toast(e instanceof SyntaxError ? 'This is not a Physica Notes file, or it is damaged, so it could not be opened. Open file takes PDF, Word and Physica Notes files; a picture comes in with Insert ▸ Picture.' : whyNot(e), 7000);
+    return false;
   }
 }
 

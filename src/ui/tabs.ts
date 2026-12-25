@@ -1,4 +1,4 @@
-import { listNotebooks, loadNotebook } from '../io/library';
+import { listNotebooks, tappedNotebook, unsaved } from '../io/library';
 import { IS_PANE, splitHost } from '../pane';
 import { store } from '../store';
 import { icon } from './icons';
@@ -74,12 +74,14 @@ export class NotebookTabs {
   private async loadTitles(): Promise<void> {
     const list = await listNotebooks();
     this.titles = new Map(list.map((m) => [m.id, m.title]));
+    for (const [id, doc] of unsaved) this.titles.set(id, doc.title); // (one just opened from a file is on its way into the list)
     const keep = this.ids.filter((id) => id === store.doc.id || this.titles.has(id));
     if (keep.length !== this.ids.length) writeIds((this.ids = keep));
-    this.render();
+    this.render(false, true);
   }
 
-  private render(fresh = false): void {
+  /** `show`: a notebook was opened just now, so its tab must be in sight (on a phone the strip is slid sideways). */
+  private render(fresh = false, show = fresh): void {
     const on = store.settings.nbTabs !== false && this.ids.length > 1;
     this.el.hidden = !on;
     if (!on) return;
@@ -93,6 +95,8 @@ export class NotebookTabs {
           <button class="nbt-x" data-tab="close" aria-label="Close tab ${esc(t)}">${icon('close', 12)}</button></div>`;
       })
       .join('');
+    const tab = show && (this.el.querySelector('.nbt.on') as HTMLElement | null);
+    if (tab && this.el.scrollWidth > this.el.clientWidth) this.el.scrollLeft = tab.offsetLeft - (this.el.clientWidth - tab.offsetWidth) / 2;
   }
 
   private async onClick(e: MouseEvent): Promise<void> {
@@ -116,7 +120,8 @@ export class NotebookTabs {
   private async go(id: string | undefined): Promise<void> {
     if (!id) return this.render();
     if (id === splitHost()?.otherId(IS_PANE ? 'b' : 'a')) return toast('This notebook is open on the other side');
-    const doc = await loadNotebook(id);
+    const doc = await tappedNotebook(id);
+    if (doc === undefined) return;
     if (!doc) {
       this.ids = this.ids.filter((x) => x !== id);
       writeIds(this.ids);

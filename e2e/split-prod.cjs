@@ -27,13 +27,16 @@ const { check, finish } = require('./lib.cjs');
   const n0 = await frame.evaluate(() => window.__teachly.store.page.els.length);
   const box = await page.locator('.split-pane').boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
+  // (a new second side asks what goes on it, on a card in its middle: writing beside the card puts it away and stays)
+  await frame.waitForSelector('.pane-start .ps-card', { timeout: 5000 });
+  const card = await frame.evaluate(() => document.querySelector('.ps-card').getBoundingClientRect().bottom), y0 = Math.min(box.y + card + 50, box.y + box.height - 90);
+  await page.mouse.move(x, y0);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 10, y + (i % 2) * 10);
+  for (let i = 1; i <= 8; i++) await page.mouse.move(x + i * 10, y0 + (i % 2) * 10);
   await page.mouse.up();
-  await page.waitForTimeout(300);
-  const n1 = await frame.evaluate(() => window.__teachly.store.page.els.length);
-  check('the pen writes on the second side', n1 === n0 + 1, `${n0} -> ${n1}`);
+  await page.waitForTimeout(400);
+  const n1 = await frame.evaluate(() => [window.__teachly.store.page.els.length, document.querySelectorAll('.pane-start').length]);
+  check('the pen writes on the second side, and the card that asks what goes there is gone', n1[0] === n0 + 1 && !n1[1], `${n0} -> ${n1}`);
   check('writing there makes it the side in use (teal frame)', (await page.evaluate(() => document.getElementById('app').dataset.splitFocus)) === 'b');
   check('the corner clock and name are hidden while split', !(await page.locator('.corner').isVisible()));
   // a classroom board reports every finger as large: the side that has learnt that must not leave the other side

@@ -23,6 +23,19 @@ const { check, finish } = require('./lib.cjs');
     });
     check(`${t}: the blue marker is exactly on the button, same corners, no grey patch left on any button`, m.off <= 1 && m.same && m.greys === 0, JSON.stringify(m));
   }
+  // …also before anything is tapped, and after the phone was turned (the row is laid out again then)
+  for (const [w, h] of [[412, 860], [360, 640], [860, 412], [1180, 820]]) {
+    const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage();
+    await p.addInitScript(() => sessionStorage.setItem('teachly.quickStart', '1'));
+    await p.goto(process.env.URL || 'http://localhost:5173/');
+    await p.waitForFunction(() => window.__teachly && window.teachly?.action);
+    const off = async () => { await p.waitForTimeout(1000); return p.evaluate(() => { const [i, a] = ['.tb-ind', '.tb-btn.active'].map((q) => document.querySelector(`.tb-left ${q}`).getBoundingClientRect()); return Math.round(Math.abs(i.left - a.left) + Math.abs(i.top - a.top)); }); };
+    const at = [await off()];
+    await p.setViewportSize({ width: h, height: w }); at.push(await off());
+    await p.setViewportSize({ width: w, height: h }); at.push(await off());
+    check(`${w}x${h}: the marker is on the pen at the start, turned, and turned back`, at.every((d) => d <= 1), at.join(', '));
+    await p.context().close();
+  }
   await b.close();
   finish();
 })();

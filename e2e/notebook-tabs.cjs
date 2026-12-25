@@ -8,7 +8,7 @@ const { check, finish } = require('./lib.cjs');
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1800);
   check('no tab strip with one notebook', await page.$eval('.nb-tabs', (e) => e.hidden));
   const firstId = await page.evaluate(async () => {
@@ -39,6 +39,29 @@ const { check, finish } = require('./lib.cjs');
   await page.evaluate(async () => { const { store, library } = window.__teachly; const d = library.blankNotebook('Third'); await library.saveNotebook(d); store.loadDoc(d); });
   await page.waitForTimeout(500);
   check('strip is back with a new notebook', !(await page.$eval('.nb-tabs', (e) => e.hidden)));
+  // five notebooks open: on every screen the strip keeps clear of the My notebooks button and the clock
+  await page.evaluate(async () => { const { store, library } = window.__teachly; for (const t of ['Class 12 Electrostatics', 'Class 10 Light', 'NEET revision']) store.loadDoc(await library.saveNotebook(library.blankNotebook(t))); });
+  for (const [w, h] of [[360, 740], [412, 860], [820, 1180], [860, 412], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(() => {
+      const strip = document.querySelector('.nb-tabs').getBoundingClientRect(), out = [];
+      for (const s of ['.nb-corner', '.clock', '.brand']) { const k = document.querySelector(s).getBoundingClientRect(); if (k.width && k.left < strip.right && k.right > strip.left && k.top < strip.bottom && k.bottom > strip.top) out.push(s); }
+      const g = document.querySelector('.nbt.on .nbt-go').getBoundingClientRect();
+      return { over: out.join(), hit: !!document.elementFromPoint(g.left + 14, g.top + g.height / 2)?.closest('.nbt.on'), tabs: document.querySelectorAll('.nbt').length, name: Math.round(Math.min(...[...document.querySelectorAll('.nbt-go')].map((x) => x.clientWidth))) };
+    });
+    check(`${w} px wide: no tab is under the notebooks button or the clock`, !r.over && r.hit && r.tabs === 5 && r.name >= 36, JSON.stringify(r));
+  }
+  // a tab further along the strip: slide to it, tap it, and it stays in sight
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.waitForTimeout(300);
+  const last = page.locator('.nbt-go').last();
+  await last.scrollIntoViewIfNeeded();
+  await last.tap();
+  await page.waitForTimeout(700);
+  const sight = await page.evaluate(() => { const s = document.querySelector('.nb-tabs').getBoundingClientRect(), t = document.querySelector('.nbt.on').getBoundingClientRect(); return { in: t.left >= s.left - 1 && t.right <= s.right + 1, last: !document.querySelector('.nbt.on').nextElementSibling }; });
+  check('phone: the last tab opens and stays in sight', sight.in && sight.last, JSON.stringify(sight));
+  if (process.env.SHOT) { await page.setViewportSize({ width: 412, height: 860 }); await page.waitForTimeout(300); await page.screenshot({ path: process.env.SHOT + '-tabs-phone.png' }); }
   await page.evaluate(() => window.__teachly.store.setSettings({ nbTabs: false }));
   await page.waitForTimeout(300);
   check('Settings switch hides it', await page.$eval('.nb-tabs', (e) => e.hidden));

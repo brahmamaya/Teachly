@@ -1,5 +1,5 @@
 import { icon } from '../ui/icons';
-import { fadeOut } from '../ui/panel';
+import { fadeOut, room } from '../ui/panel';
 
 // Presentation focus tools: spotlight and screen cover (curtain).
 
@@ -143,10 +143,12 @@ export function toggleCurtain(host: HTMLElement): void {
   curtain = el;
   const shade = el.querySelector('.curtain-shade') as HTMLElement;
   const grip = el.querySelector('.curtain-grip') as HTMLElement;
-  let frac = 0.7;
+  const bar = el.querySelector('.curtain-bar') as HTMLElement;
+  let frac = 0.7, dragged = false;
   const apply = () => {
     const side = el.dataset.side!;
     const vertical = side === 'top' || side === 'bottom';
+    if (!dragged) frac = vertical && window.innerHeight <= 520 ? 0.55 : 0.7; // (a phone on its side: the handle stays clear of the toolbar)
     shade.style.inset = '';
     shade.style.width = vertical ? '100%' : `${frac * 100}%`;
     shade.style.height = vertical ? `${frac * 100}%` : '100%';
@@ -154,9 +156,19 @@ export function toggleCurtain(host: HTMLElement): void {
     shade.style.bottom = side === 'bottom' ? '0' : 'auto';
     shade.style.left = side === 'right' ? 'auto' : '0';
     shade.style.right = side === 'right' ? '0' : 'auto';
+    // little is still covered: only the buttons, without the note
+    el.classList.toggle('slim', frac < 0.3);
+  };
+  /** The size of the bar (another one on a phone when the cover comes from the side) and what the toolbars take of the
+   *  screen at the top and the bottom: with these the CSS keeps the bar whole and never behind a toolbar. */
+  const size = () => {
+    const rm = room(), v = { bw: bar.offsetWidth, bh: bar.offsetHeight, hi: rm.top, lo: window.innerHeight - rm.bottom };
+    for (const [k, px] of Object.entries(v)) el.style.setProperty(`--${k}`, `${px}px`);
   };
   apply();
-  el.querySelector('.curtain-bar')!.addEventListener('click', (e) => {
+  size();
+  window.addEventListener('resize', () => curtain === el && (apply(), size())); // the phone was turned
+  bar.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (!b) return;
     if (b.dataset.a === 'close') toggleCurtain(host);
@@ -164,6 +176,7 @@ export function toggleCurtain(host: HTMLElement): void {
       el.dataset.side = b.dataset.side;
       el.querySelectorAll('.curtain-bar [data-side]').forEach((x) => x.classList.toggle('on', x === b));
       apply();
+      size();
     }
   });
   grip.style.touchAction = 'none';
@@ -176,6 +189,7 @@ export function toggleCurtain(host: HTMLElement): void {
       const x = ev.clientX - r.left, y = ev.clientY - r.top;
       frac = side === 'top' ? y / H : side === 'bottom' ? 1 - y / H : side === 'left' ? x / W : 1 - x / W;
       frac = Math.max(0.04, Math.min(1, frac));
+      dragged = true;
       apply();
     };
     const up = () => {

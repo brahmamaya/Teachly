@@ -5,7 +5,7 @@ import { isDarkColor, measureText } from '../renderer';
 import { store } from '../store';
 import type { TextEl } from '../types';
 import { icon } from '../ui/icons';
-import { beep, floatingPanel, toast } from '../ui/panel';
+import { beep, floatingPanel, putWhole, toast } from '../ui/panel';
 
 // Classroom tools: random student picker, team scoreboard and calculator.
 
@@ -202,15 +202,10 @@ export function openScoreboard(host: HTMLElement): void {
       if (!last) return;
       teams.splice(0, teams.length, ...(JSON.parse(last) as Team[]));
     } else if (b.dataset.big !== undefined) {
+      const z = Number(getComputedStyle(panel).zoom) || 1, x = parseFloat(panel.style.left) * z, y = parseFloat(panel.style.top) * z;
       panel.classList.toggle('sb-big');
       saveJSON('teachly.scoreBig', panel.classList.contains('sb-big'));
-      // keep it on the screen at its new size
-      const r = panel.getBoundingClientRect();
-      if (r.right > window.innerWidth - 8 || r.bottom > window.innerHeight - 8) {
-        const k = r.width / panel.offsetWidth || 1;
-        panel.style.left = `${Math.max(8, window.innerWidth - r.width - 8) / k}px`;
-        panel.style.top = `${Math.max(8, Math.min(r.top, window.innerHeight - r.height - 8)) / k}px`;
-      }
+      putWhole(panel, x, y);
     } else return;
     render(bumped);
   });

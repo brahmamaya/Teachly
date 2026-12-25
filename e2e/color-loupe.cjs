@@ -7,7 +7,7 @@ const D = process.env.SHOT ? process.env.SHOT + '/' : null;
   const ctx = await b.newContext({ viewport: { width: 412, height: 900 }, deviceScaleFactor: 2, hasTouch: true });
   const page = await ctx.newPage();
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/'); await page.waitForTimeout(1500);
+  await page.goto(process.env.URL || 'http://localhost:5173/'); await page.waitForTimeout(1500);
   await page.click('[data-tool=pen]'); await page.waitForTimeout(500);
   await page.click('[data-wheel]'); await page.waitForTimeout(500);
   const fb = await (await page.$('.pt-flower')).boundingBox();

@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
         MIME.put("svg", "image/svg+xml");
         MIME.put("png", "image/png");
         MIME.put("jpg", "image/jpeg");
+        MIME.put("webp", "image/webp");
         MIME.put("woff2", "font/woff2");
         MIME.put("wasm", "application/wasm");
     }
@@ -76,11 +77,14 @@ public class MainActivity extends Activity {
     /** A microphone request from the page, waiting for the user's answer. */
     private PermissionRequest pendingMedia;
     private byte[] pendingData;
-    /** A big file (a long lesson video) written in pieces, waiting for the system "Save to" screen (Android 7–9). */
+    /** A big file written in pieces, waiting for the system "Save to" screen (Android 7–9). */
     private File pendingFile;
+    private String pendingId;
     /** Files being received in pieces from the page: id -> [temp file, name, mime]. */
     private final Map<String, Object[]> parts = new HashMap<String, Object[]>();
     private int partSeq = 0;
+    /** What became of those files: id -> 0 = still being written, 1 = saved, 2 = not saved. */
+    private final Map<String, Integer> fileStates = new HashMap<String, Integer>();
     private String pendingName;
     private String pendingMime;
     private long lastBack;
@@ -114,6 +118,12 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.addJavascriptInterface(new Bridge(), "TeachlyAndroid");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                dropOldParts();
+            }
+        }, "tidy").start();
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -278,19 +288,21 @@ public class MainActivity extends Activity {
             return;
         }
         if (requestCode == REQ_SAVE && pendingFile != null) {
-            File f = pendingFile;
+            final File f = pendingFile;
+            final String id = pendingId, name = pendingName;
             pendingFile = null;
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                try {
-                    OutputStream os = getContentResolver().openOutputStream(data.getData());
-                    if (os == null) throw new IOException("Could not write the file");
-                    copy(f, os);
-                    toast("Saved: " + pendingName);
-                } catch (Exception e) {
-                    toast("Could not save: " + e.getMessage());
-                }
+                final Uri to = data.getData();
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        writeTo(to, f, id, "Saved: " + name);
+                    }
+                }, "save").start();
+            } else {
+                f.delete();
+                setState(id, 2);
             }
-            f.delete();
             return;
         }
         if (requestCode == REQ_SAVE && pendingData != null) {
@@ -402,27 +414,60 @@ public class MainActivity extends Activity {
             if (p == null) return false;
             try {
                 FileOutputStream os = new FileOutputStream((File) p[0], true);
-                os.write(Base64.decode(base64, Base64.DEFAULT));
-                os.close();
+                try {
+                    os.write(Base64.decode(base64, Base64.DEFAULT));
+                } finally {
+                    os.close();
+                }
                 return true;
             } catch (Exception e) {
+                // no room: what was written so far must not stay behind and fill the device
+                synchronized (parts) {
+                    parts.remove(id);
+                }
+                ((File) p[0]).delete();
                 return false;
             }
         }
 
         @JavascriptInterface
-        public void saveEnd(String id) {
+        public void saveEnd(final String id) {
             final Object[] p;
             synchronized (parts) {
                 p = parts.remove(id);
             }
+            setState(id, p == null ? 2 : 0);
             if (p == null) return;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    saveFrom((File) p[0], (String) p[1], (String) p[2]);
+                    saveFrom((File) p[0], (String) p[1], (String) p[2], id);
                 }
             });
+        }
+
+        /** The file sent with saveEnd or backupEndLater: 0 = still being written, 1 = saved, 2 = not saved. */
+        @JavascriptInterface
+        public int fileState(String id) {
+            synchronized (fileStates) {
+                Integer s = fileStates.get(id);
+                if (s == null) return 2;
+                if (s != 0) fileStates.remove(id);
+                return s;
+            }
+        }
+
+        /** backupEnd on its own thread: copying a big backup takes seconds, and the page would stand still for them. */
+        @JavascriptInterface
+        public void backupEndLater(final String id) {
+            setState(id, 0);
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                    setState(id, backupEnd(id) ? 1 : 2);
+                }
+            }, "backup").start();
         }
 
         /**
@@ -459,8 +504,8 @@ public class MainActivity extends Activity {
                 }
                 // A backup much smaller than the one already there (notebooks lost from the device): the old file is
                 // kept first under its own dated name, so it can still bring them back.
+                long old = 0;
                 if (uri != null && f.length() > 0) {
-                    long old = 0;
                     Cursor sc = cr.query(uri, new String[] { MediaStore.MediaColumns.SIZE }, null, null, null);
                     if (sc != null) {
                         try {
@@ -480,16 +525,21 @@ public class MainActivity extends Activity {
                         InputStream in = cr.openInputStream(uri);
                         OutputStream ko = cr.openOutputStream(kept, "wt");
                         if (in == null || ko == null) return false;
+                        boolean whole = false;
                         try {
                             byte[] buf = new byte[1 << 16];
                             int n;
                             while ((n = in.read(buf)) > 0) ko.write(buf, 0, n);
+                            whole = true;
                         } finally {
                             in.close();
                             ko.close();
+                            if (!whole) cr.delete(kept, null, null);
                         }
                     }
                 }
+                // Not enough room for the new one: the old backup must stay whole (writing would first empty it).
+                if (getCacheDir().getUsableSpace() + old < f.length() + 8L * 1024 * 1024) return false;
                 if (uri == null) {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
@@ -511,7 +561,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "3";
+            return "4";
         }
     }
 
@@ -527,36 +577,90 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void setState(String id, int state) {
+        synchronized (fileStates) {
+            fileStates.put(id, state);
+        }
+    }
+
     /** Save a file that was received in pieces (see saveBegin) into Downloads/Physica Notes. */
-    private void saveFrom(File f, String name, String mime) {
+    private void saveFrom(final File f, final String name, final String mime, final String id) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            // on its own thread: a big file (a backup with its PDFs) takes seconds, and the app would seem to hang
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Physica Notes");
+                    Uri uri = null;
+                    try {
+                        uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    } catch (Exception e) {
+                        // told below
+                    }
+                    if (!writeTo(uri, f, id, "Saved in Downloads/Physica Notes: " + name) && uri != null) {
+                        try {
+                            getContentResolver().delete(uri, null, null); // (no half a file is left there)
+                        } catch (Exception e) {
+                            // it stays, unfinished
+                        }
+                    }
+                }
+            }, "save").start();
+            return;
+        }
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                ContentResolver cr = getContentResolver();
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Physica Notes");
-                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) throw new IOException("Could not create the file");
-                OutputStream os = cr.openOutputStream(uri);
-                if (os == null) throw new IOException("Could not write the file");
-                copy(f, os);
-                f.delete();
-            } else {
-                pendingFile = f;
-                pendingName = name;
-                pendingMime = mime;
-                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                save.addCategory(Intent.CATEGORY_OPENABLE);
-                save.setType(mime);
-                save.putExtra(Intent.EXTRA_TITLE, name);
-                startActivityForResult(save, REQ_SAVE);
-                return;
-            }
-            toast("Saved in Downloads/Physica Notes: " + name);
+            pendingFile = f;
+            pendingId = id;
+            pendingName = name;
+            pendingMime = mime;
+            Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            save.addCategory(Intent.CATEGORY_OPENABLE);
+            save.setType(mime);
+            save.putExtra(Intent.EXTRA_TITLE, name);
+            startActivityForResult(save, REQ_SAVE);
         } catch (Exception e) {
+            pendingFile = null;
             f.delete();
+            setState(id, 2);
             toast("Could not save: " + e.getMessage());
+        }
+    }
+
+    /** Copy a received file to its place (not on the screen's thread), tell the teacher, remember how it went. */
+    private boolean writeTo(Uri to, File f, String id, String done) {
+        String msg = done;
+        boolean ok = false;
+        try {
+            OutputStream os = to == null ? null : getContentResolver().openOutputStream(to);
+            if (os == null) throw new IOException("the file could not be made");
+            copy(f, os);
+            ok = true;
+        } catch (Exception e) {
+            msg = "Could not save: " + e.getMessage();
+        } finally {
+            f.delete();
+        }
+        setState(id, ok ? 1 : 2);
+        final String say = msg;
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                toast(say);
+            }
+        });
+        return ok;
+    }
+
+    /** Pieces of files left behind when the app was closed in the middle of saving (older than an hour). */
+    private void dropOldParts() {
+        File[] all = getCacheDir().listFiles();
+        if (all == null) return;
+        for (File f : all) {
+            String n = f.getName();
+            if (n.startsWith("save") && n.endsWith(".part") && f.lastModified() < System.currentTimeMillis() - 3600000L) f.delete();
         }
     }
 

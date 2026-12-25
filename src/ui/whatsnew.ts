@@ -6,14 +6,12 @@ import { fadeOut } from './panel';
 // very first open (the welcome does that job). Edit NEWS with each update that changes what a teacher sees.
 
 export const NEWS = {
-  id: '2026-12-13',
+  id: '2026-12-24',
   items: [
-    ['atom', 'Physics, Chemistry and Maths: Classes 8 to 12', 'Menu ▸ Subject shapes: ready diagrams for every chapter, from lab apparatus and molecules to circuits and graphs.'],
-    ['calc', 'Equations', 'Insert ▸ Equation: type a formula (LaTeX) or tap the keys; it is sharp on any board and in PDFs.'],
-    ['pages', 'Scroll through pages', 'Mouse wheel, or a finger swept up or down with Stylus only: next or previous page.'],
-    ['pen', 'Fading ink', 'Tools ▸ Fading ink: write, and it fades away by itself after a few seconds.'],
-    ['download', 'Small PDF for WhatsApp', 'Save PDF ▸ Small file: pictures and scanned pages made light to send.'],
-    ['atom', 'Maths shapes', 'Menu ▸ Subject shapes: axes, triangles, circles, solids, conics, vectors and more.'],
+    ['save', 'Backup keeps your PDFs too', 'Make a new one now: Menu ▸ Backup all. A file made before today holds your writing, but not the PDFs opened in your notebooks.'],
+    ['calc', 'Equations', 'Insert ▸ Equation: write it as it looks on paper, no code needed.'],
+    ['graph', 'Graphs', 'Tools ▸ Graph: every kind of graph, with real powers and fractions in the box.'],
+    ['timer', 'Timer and Scoreboard', 'Tools ▸ Timer, Tools ▸ Scoreboard: a new look, made for the big board.'],
   ] as [string, string, string][],
 };
 

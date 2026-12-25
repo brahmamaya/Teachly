@@ -6,6 +6,12 @@ import { makeThumb } from './pagegrid';
 // notebook fits in one slide (about 320 px); a short one moves one page every 22 px. The picture is drawn only when
 // the finger rests a moment on a page, so sliding fast stays smooth. Nothing happens while writing on the board.
 
+/** Upper and lower edge of the whole toolbar around the page number (two rows on a phone): what pops up there must clear all of it. */
+export function barEdges(label: HTMLElement): { top: number; bottom: number } {
+  const rows = [...(label.closest('.toolbars')?.querySelectorAll('.toolbar') ?? [label])].map((e) => e.getBoundingClientRect());
+  return { top: Math.min(...rows.map((r) => r.top)), bottom: Math.max(...rows.map((r) => r.bottom)) };
+}
+
 export function wireScrubber(root: HTMLElement, go: (to: number) => void): void {
   let s: { id: number; x0: number; y0: number; from: number; to: number; moved: boolean; bubble: HTMLElement | null; label: HTMLElement; vertical: boolean; timer: number } | null = null;
   const step = (n: number) => Math.max(5, Math.min(22, 320 / Math.max(1, n - 1)));
@@ -23,10 +29,10 @@ export function wireScrubber(root: HTMLElement, go: (to: number) => void): void 
     (b.querySelector('i') as HTMLElement).textContent = store.doc.pages[s.to]?.tag ?? `of ${n}`;
     const img = b.querySelector('img') as HTMLImageElement;
     img.style.opacity = '0.25';
-    const r = s.label.getBoundingClientRect(), rr = root.getBoundingClientRect();
-    const top = r.top - rr.top > 200;
+    const r = s.label.getBoundingClientRect(), rr = root.getBoundingClientRect(), bar = barEdges(s.label);
+    const top = bar.top - rr.top > 200;
     b.style.left = `${Math.max(8, Math.min(rr.width - 188, r.left - rr.left + r.width / 2 - 90))}px`;
-    b.style.top = top ? `${r.top - rr.top - (b.offsetHeight || 160) - 14}px` : `${r.bottom - rr.top + 10}px`;
+    b.style.top = top ? `${bar.top - rr.top - (b.offsetHeight || 160) - 10}px` : `${bar.bottom - rr.top + 10}px`;
     clearTimeout(s.timer);
     const want = s.to;
     s.timer = window.setTimeout(async () => {

@@ -3,7 +3,7 @@ import { uid } from '../geometry';
 import { store } from '../store';
 import type { Page } from '../types';
 import { icon } from './icons';
-import { lazyThumbs } from './pagegrid';
+import { cardShape, lazyThumbs } from './pagegrid';
 import { askName } from './library';
 import { type Hit, hasPdf, pdfHits, typedHits } from './pagesearch';
 import { calmMotion, esc, fadeOut, toast } from './panel';
@@ -108,17 +108,20 @@ export class PagesPanel {
   private render(): void {
     const el = this.el;
     if (!el) return;
+    cardShape(el);
     const pages = store.doc.pages;
     const i = store.index;
     const list = el.querySelector('.pages-list');
     const scroll = list?.scrollTop ?? 0;
+    if (!list) this.shownFor = '';
     // A big notebook (hundreds or thousands of pages): only the pages near the view are made (see fillWindow).
     const big = pages.length > PAGES_WINDOW_FROM;
     const thumb = (k: number) => `<button class="page-thumb ${k === i ? 'on' : ''}" data-pg="go" data-i="${k}" aria-label="Page ${k + 1}">
             <img alt="" draggable="false"><span>${k + 1}</span>${pages[k].tag ? `<em class="pt-tag">${esc(pages[k].tag!)}</em>` : ''}</button>`;
     const cols = this.cols;
+    el.dataset.two = cols === 2 && this.view === 'pages' ? '1' : '';
     const head = `<header class="pages-head"><button class="pg-expand" data-pg="expand" title="Show all pages full screen" aria-label="Expand: show all pages full screen">${icon('expand', 18)}</button><b>Pages</b><span>${pages.length}</span><button class="icon-btn small pg-cols" data-pg="cols" title="${cols === 2 ? 'One page per row' : 'Two pages per row'}" aria-label="${cols === 2 ? 'Show one page per row' : 'Show two pages per row'}">${icon(cols === 2 ? 'list' : 'grid', 18)}</button><button class="icon-btn small" data-pg="close" aria-label="Close">${icon('close', 20)}</button></header>`;
-    const tabs = `<div class="pg-tabs" role="tablist"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><button role="tab" data-pg="vsearch" aria-selected="${this.view === 'search'}">Search</button><i></i></div>`;
+    const tabs = `<div class="pg-tabs" role="tablist" data-on="${this.view}"><button role="tab" data-pg="vpages" aria-selected="${this.view === 'pages'}">Pages</button><button role="tab" data-pg="voutline" aria-selected="${this.view === 'outline'}">Outline</button><button role="tab" data-pg="vsearch" aria-selected="${this.view === 'search'}">Search</button><i></i></div>`;
     if (this.view === 'search') {
       el.innerHTML = `
       ${head}
@@ -231,6 +234,8 @@ export class PagesPanel {
   private step = 0;
   private winFrom = -1;
   private winTo = -1;
+  /** The open page (and the pages in a row) the big list was last drawn for. */
+  private shownFor = '';
 
   /**
    * Big notebooks: the list holds only the pages around what is on screen (about 30), with empty space above and below
@@ -271,9 +276,12 @@ export class PagesPanel {
       // first a few pages around the open one, to learn the height of one page
       const r0 = Math.floor(i / c) * c;
       paint(Math.max(0, r0 - 2 * c), Math.min(n, r0 + 3 * c));
-      const one = items.querySelector('.page-thumb') as HTMLElement | null;
-      if (one) this.step = one.offsetHeight + gap; // offsetHeight: not shrunk by the panel's opening scale
-      const want = scroll || Math.max(0, Math.floor(i / c) * this.step - (list.clientHeight - this.step) / 2);
+      const few = [...items.querySelectorAll<HTMLElement>('.page-thumb')], one = few[0], below = few.find((x) => x.offsetTop > one.offsetTop);
+      if (one) this.step = below ? below.offsetTop - one.offsetTop : one.offsetHeight + gap; // (offset…: not shrunk by the panel's opening scale)
+      // the list stays where it was; when another page is open now (or the pages in a row changed) and it is not in view, the list goes there
+      const at = Math.floor(i / c) * this.step, view = list.clientHeight, key = `${store.page.id}|${c}`;
+      const want = key === this.shownFor || (scroll && at >= scroll && at + this.step <= scroll + view) ? scroll : Math.max(0, at - (view - this.step) / 2);
+      this.shownFor = key;
       fresh = true;
       this.winFrom = -1;
       paint(...rows(want, list.clientHeight || 600));
@@ -416,6 +424,7 @@ export class PagesPanel {
       const r = rects[from];
       const ghost = t.cloneNode(true) as HTMLElement;
       ghost.className = 'page-thumb page-ghost';
+      cardShape(ghost);
       Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0' });
       document.body.appendChild(ghost);
       t.classList.add('sort-hole');

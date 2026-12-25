@@ -193,6 +193,9 @@ function loadSettings(): Settings {
 /** Buttons the simple toolbar leaves off (all of them stay reachable from the Tools menu and Edit toolbar). */
 export const SIMPLE_HIDDEN = ['fill', 'tape', 'laser', 'timer', 'poll', 'graph'];
 
+/** A page shape (height / width) kept within reason. */
+export const clampShape = (ratio: number): number => Math.min(3, Math.max(0.33, ratio));
+
 export function newPage(bg = '#000000', pattern: BgPattern = 'none'): Page {
   return { id: uid(), bg, pattern, els: [] };
 }
@@ -500,8 +503,7 @@ export class Store {
 
   /** The notebook's pages take this shape (height / width) from now on: an imported file sets it, once, on a new notebook. */
   setShape(ratio: number): void {
-    const r = Math.min(3, Math.max(0.33, ratio));
-    this.doc = { ...this.doc, shape: r };
+    this.doc = { ...this.doc, shape: clampShape(ratio) };
     this.shapeNow = undefined;
     this.emit('doc');
   }
@@ -568,6 +570,6 @@ export class Store {
 export const store = new Store();
 
 /** A page's own rectangle (its own shape, else the notebook's), whichever page is open. */
-export function pageRect(p: Page, doc: Doc = store.doc) {
+export function pageRect(p: Pick<Page, 'shape'>, doc: Doc = store.doc) {
   return pageRectFor(p.shape ?? doc.shape ?? (doc.orient === 'portrait' ? 4 / 3 : null));
 }

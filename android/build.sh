@@ -44,6 +44,11 @@ rm -rf "$OUT" && mkdir -p "$OUT/assets/www" "$OUT/classes" "$OUT/tools"
 (cd "$ROOT" && npx vite build >/dev/null)
 cp -r "$ROOT/dist/." "$OUT/assets/www/"
 rm -f "$OUT/assets/www/Teachly.html" "$OUT/assets/www/Teachly.apk" "$OUT/assets/www/"*.mp4 "$OUT/assets/www/sw.js"
+# Only for the website (the "Download APK" page, its pictures and QR code, the link preview, the offline list): the app
+# never opens them, and a Play app must not carry a page that offers an APK.
+rm -rf "$OUT/assets/www/"{download.html,qr.svg,og.png,precache.json,site}
+# (app-update.json is the list the self-updater reads: Play brings the updates there)
+if [ "$PLAY" = 1 ]; then rm -f "$OUT/assets/www/app-update.json"; fi
 
 # 2. Resources + manifest.
 "$AAPT2" compile --dir "$HERE/res" -o "$OUT/res.zip"
@@ -67,8 +72,25 @@ fi
 # 3. Code.
 mkdir -p "$OUT/gen/com/physica/teachly"
 echo "package com.physica.teachly; final class Flavor { static final boolean PLAY = $([ "$PLAY" = 1 ] && echo true || echo false); private Flavor() {} }" > "$OUT/gen/com/physica/teachly/Flavor.java"
-javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$OUT/classes" $(find "$HERE/src" "$OUT/gen" -name '*.java') 2>&1 | grep -v "^warning\|^Note" || true
+SRC="$(find "$HERE/src" -name '*.java')"
+if [ "$PLAY" = 1 ]; then
+  # Google Play delivers the updates: this build carries no updater and no web address, only an empty stand-in.
+  SRC="$(grep -v '/Updater\.java$' <<< "$SRC")"
+  cat > "$OUT/gen/com/physica/teachly/Updater.java" <<'JAVA'
+package com.physica.teachly;
+final class Updater {
+    static java.io.File current(android.content.Context c) { return new java.io.File(c.getFilesDir(), "www"); }
+    static boolean applyPending(android.content.Context c) { return false; }
+    static void checkInBackground(android.content.Context c) {}
+    private Updater() {}
+}
+JAVA
+fi
+# A compile error stops the build (it was hidden before).
+javac -nowarn --release 8 -cp "$ANDROID_JAR" -d "$OUT/classes" $SRC $(find "$OUT/gen" -name '*.java') > "$OUT/javac.log" 2>&1 \
+  || { cat "$OUT/javac.log" >&2; exit 1; }
 java -cp "$DX" com.android.dx.command.Main --dex --min-sdk-version=24 --output="$OUT/classes.dex" "$OUT/classes"
+if [ "$PLAY" = 1 ] && grep -qa 'github\.io\|HttpURLConnection' "$OUT/classes.dex"; then echo "Play build: updater code found" >&2; exit 1; fi
 
 # 4. Pack and sign (APK signature v2, for Android 7.0 and newer).
 python3 "$HERE/tools/pack.py" "$OUT/base.apk" "$OUT/classes.dex" "$OUT/unsigned.apk"

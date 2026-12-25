@@ -8,7 +8,7 @@ const deg = (r) => (r * 180) / Math.PI;
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1800);
   await page.evaluate(() => window.__teachly.store.setSettings({ subject: 'phy-11-nlm' }));
   await page.waitForTimeout(600);

@@ -7,7 +7,7 @@ import { showUpdatePill } from './ui/updatepill';
 import * as library from './io/library';
 import * as page from './page';
 import { store } from './store';
-import { calmMotion, toast } from './ui/panel';
+import { calmMotion, sleep, toast } from './ui/panel';
 import { inputIdleFor, liteDevice } from './board';
 import { imageCacheSize } from './renderer';
 import './ui/install';
@@ -53,7 +53,7 @@ function startApp(): void {
   if (document.getElementById('splash')) root.classList.add('starting');
   const app = new App(root);
 
-  // Keep the opening screen up for 1.5 seconds from page start, then fade it out softly.
+  // Keep the opening screen up for 1.5 seconds from page start, and until the last notebook is there, then fade it out softly.
   const splash = document.getElementById('splash');
   // After an automatic refresh, skip the opening screen: straight back to work.
   let quick = false;
@@ -68,7 +68,9 @@ function startApp(): void {
     /* ignore */
   }
   if (splash) {
-    window.setTimeout(
+    // (A big notebook takes an old board a few seconds: the board showed an empty page meanwhile, and what was written on
+    // it went into another notebook. After 12 s the board shows, come what may.)
+    void Promise.all([sleep(quick ? 0 : Math.max(0, 1500 - performance.now())), Promise.race([app.opened, sleep(12_000)])]).then(
       () => {
         // Start the fade on a fresh frame (never in the middle of the app's own start-up work), then remove it.
         // A round window opening from the middle where the device is quick and motion is on; a plain fade elsewhere.
@@ -92,7 +94,6 @@ function startApp(): void {
           if (reveal) arriveToolbar();
         }, reveal ? 800 : 650);
       },
-      quick ? 0 : Math.max(0, 1500 - performance.now()),
     );
   }
   (window as unknown as { teachly: App }).teachly = app;

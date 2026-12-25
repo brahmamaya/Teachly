@@ -8,7 +8,7 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1800);
   check('no subject button on the toolbar at first (optional)', !(await page.$('.tb-subject')) && !(await page.$('.subj-dock')));
   await page.click('[data-pop=menu]');

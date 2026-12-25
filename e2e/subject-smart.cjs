@@ -9,7 +9,7 @@ const deg = (r) => (r * 180) / Math.PI;
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1800);
   await page.evaluate(() => window.__teachly.store.setSettings({ subject: 'phy-11-nlm' }));
   await page.waitForTimeout(400);
@@ -19,6 +19,16 @@ const deg = (r) => (r * 180) / Math.PI;
   const names = await page.$$eval('.subj-panel .sp-name', (a) => a.map((x) => x.textContent));
   await page.click('.subj-panel [data-sp=close]');
   await page.waitForTimeout(400);
+  // the last piece on the dock carried away with a mouse, across the "+" beside it: only the piece goes on the page
+  const last = await page.evaluate(() => { const r = [...document.querySelectorAll('.sd-tile')].filter((t) => t.getBoundingClientRect().width).pop().getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await page.mouse.move(last[0], last[1]);
+  await page.mouse.down();
+  await page.mouse.move(last[0] + 38, last[1]);
+  await page.mouse.move(700, 300, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  check('carrying the last piece across "+" does not open the big window', !(await page.$('.subj-panel')) && (await page.evaluate(() => window.__teachly.store.page.els.length)) > 0);
+  await page.evaluate(() => { const { store } = window.__teachly; store.undo(); store.clearSelection(); });
   check('no automatic free-body diagrams in the tray', !names.some((n) => /free-body|with forces/i.test(n)), names.filter((n) => /free-body|forces/i.test(n)).join());
   const scr = (wx, wy) => page.evaluate(([x, y]) => { const bd = window.teachly.board; const [sx, sy] = bd.toScreen(x, y); const r = bd.el.getBoundingClientRect(); return [sx + r.left, sy + r.top]; }, [wx, wy]);
   const drag = async (id, wx, wy) => {

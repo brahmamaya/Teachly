@@ -4,7 +4,7 @@ const d = '/tmp/claude-0/-home-user/d5235605-7a47-541d-aa6c-5d97c2dc1d83/scratch
 (async () => {
   const b = await chromium.launch();
   const page = await (await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })).newPage();
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1500);
   await page.evaluate(() => window.__teachly.store.setSettings({ subject: 'phy-11-nlm' }));
   await page.waitForTimeout(500);
