@@ -212,6 +212,7 @@ export function openGraph(host: HTMLElement, board: Board, edit?: PathEl): void 
     const a = l.a;
     const cands = a && !(a.across === 'x' && a.up === 'y') && a.plots.every((p) => p.kind === 'fx' || p.kind === 'fy' || p.kind === 'implicit') ? [a.across, ...a.sliders.filter((x) => x !== 'e' && x !== 'π')] : [];
     across.innerHTML = cands.length > 1 ? `<span>${pretty(a!.up)} against</span>${cands.map((c) => `<button data-across="${c}" class="${c === a!.across ? 'on' : ''}">${pretty(c)}</button>`).join('')}` : '';
+    across.parentElement!.classList.toggle('none', !kind.textContent && !across.childNodes.length);
   };
   const rowEls = () => [...rowsEl.querySelectorAll<HTMLElement>('.gr-row')];
   const renderRows = () => {
@@ -237,6 +238,7 @@ export function openGraph(host: HTMLElement, board: Board, edit?: PathEl): void 
     mf.addEventListener('focus', () => {
       active = live.indexOf(l);
       rowEls().forEach((r, k) => r.classList.toggle('on', k === active));
+      rowEls()[active]?.scrollIntoView({ block: 'nearest' }); // small screens: never behind the keypad
     });
     mf.addEventListener('input', () => typed(l));
     mf.addEventListener('keydown', (e) => {

@@ -8,7 +8,7 @@ const { check, finish } = require('./lib.cjs');
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(process.env.URL || 'http://localhost:5173/');
   await page.waitForTimeout(1800);
   await page.evaluate(() => { const { store } = window.__teachly; store.addPage(0); store.addPage(1); store.goTo(1); });
   await page.tap('[data-act=pages]');

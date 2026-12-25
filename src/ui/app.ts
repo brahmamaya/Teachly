@@ -10,19 +10,19 @@ import {
   exportPdf,
   exportPng,
   exportScreenshot,
+  bringPdfBack,
   importPdf,
   importImagePage,
   insertImages,
-  insertImageSrc,
   openFile,
+  whyNot,
   pasteElements,
   pickFiles,
-  readAsDataURL,
 } from '../io/files';
 import { drawPathEl, isDarkColor, measureText } from '../renderer';
 import { nameControls, syncToolbarState } from './a11y';
 import { NotebookTabs } from './tabs';
-import { wireScrubber } from './scrubber';
+import { barEdges, wireScrubber } from './scrubber';
 import { wireLinkChips } from './pagelinks';
 import { NEWS, showNews } from './whatsnew';
 import { openCrop } from './cropper';
@@ -32,7 +32,7 @@ import { blockInfo, loneBlockOf, nearest, seat, surfaces } from '../subjects/sna
 import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
 import { saveNow, startAutosave } from '../io/autosave';
-import { blankNotebook, listNotebooks, loadLastNotebook, saveNotebook, takeMigrationNotes } from '../io/library';
+import { deleteNotebook, listNotebooks, loadLastNotebook, loadNotebook, newNotebook, takeMigrationNotes } from '../io/library';
 import { restorePlace, restoreTools, trackSession } from '../io/session';
 import { startHousekeeping } from '../io/housekeeping';
 import { EraserTool } from '../tools/eraser';
@@ -46,7 +46,7 @@ import { PenTool } from '../tools/pen';
 import { SelectTool } from '../tools/select';
 import { TextEditor, TextTool } from '../tools/text';
 import type { PenKind } from '../types';
-import type { BgPattern, El, PathEl, ShapeKind, TableEl, TextEl, ToolId } from '../types';
+import type { BgPattern, Doc, El, PathEl, ShapeKind, TableEl, TextEl, ToolId } from '../types';
 import { closeSpotlight, toggleCurtain, toggleSpotlight } from '../widgets/focus';
 import { openPoll } from '../widgets/poll';
 import { openTimer } from '../widgets/timer';
@@ -56,7 +56,7 @@ import { openGraph } from '../graph/window';
 import { closeMagnifier, toggleMagnifier } from '../widgets/magnifier';
 import { icon } from './icons';
 import { installApp, isAppleTouch, isInstalled, shareApp } from './install';
-import { Library, saveNotebookDialog } from './library';
+import { Library, notStored, saveNotebookDialog } from './library';
 import { PagesGrid } from './pagegrid';
 import { SaveBadge } from './savebadge';
 import { PAGE_DRAG, PagesPanel } from './pages';
@@ -125,6 +125,7 @@ const OFFICE = '.docx,.doc,application/vnd.openxmlformats-officedocument.wordpro
 const OFFICE_RE = /\.docx?$/i;
 const PPT_RE = /\.pptx?$/i;
 const NO_PPT = 'PowerPoint files cannot be opened: save the slides as PDF and open that';
+const notHere = (name: string) => `"${name}" cannot be opened here (PDF, pictures, Word and Physica Notes files can)`;
 
 const SHAPES: [ShapeKind, string, string][] = [
   ['line', 'Line', '<path d="M4 20L20 4"/>'],
@@ -224,7 +225,7 @@ const BTN_LOOK: Record<string, [string, string]> = {
 /** A switch-like chip: the button's coloured icon and its name (teal when on). */
 const chip = (attr: string, key: string, name: string, on: boolean, disabled = false) => {
   const [ic, c] = BTN_LOOK[key] ?? ['plus', '#94a3b8'];
-  return `<label class="tbe-chip ${on ? 'on' : ''}" style="--c:${c}"><input type="checkbox" ${attr} ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="tbe-ic">${icon(ic, 18)}</span><span class="tbe-n">${name}</span></label>`;
+  return `<label class="tbe-chip ${on ? 'on' : ''} ${disabled ? 'dis' : ''}" style="--c:${c}"><input type="checkbox" ${attr} ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="tbe-ic">${icon(ic, 18)}</span><span class="tbe-n">${name}</span></label>`;
 };
 
 /** When this version was built (shown in the menu, to check updates arrived). */
@@ -317,6 +318,8 @@ function sliderPct(v: number, min: number, max: number): string {
 }
 
 export class App {
+  /** Done once the last notebook is on the screen, at the page and place it was left (or there is none). */
+  readonly opened: Promise<void>;
   board: Board;
   editor: TextEditor;
   private root: HTMLElement;
@@ -385,7 +388,7 @@ export class App {
 
     this.toolbar = root.querySelector('.toolbars') as HTMLElement;
     this.grid = new PagesGrid(root, () => this.renderToolbar());
-    this.pages = new PagesPanel(root, () => { this.renderToolbar(); this.pushSide(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
+    this.pages = new PagesPanel(root, () => { root.classList.toggle('pages-on', this.pages.open); this.renderToolbar(); this.pushSide(); requestAnimationFrame(() => this.positionProps()); }, () => this.grid.toggle(), (i, x, y) => this.dropPage(i, x, y), (kind, fn) => this.board.turn(kind, fn));
     this.subject = new SubjectPanel(root, this.board, () => this.renderToolbar());
     this.library = new Library(root, (files) => this.importAsNotebooks(files));
     wireScrubber(root, (to) => this.board.turn(to < store.index ? 'prev' : 'next', () => store.goTo(to)));
@@ -460,6 +463,7 @@ export class App {
         if (size === lastSize) return;
         lastSize = size;
         this.applyScale();
+        this.indAt = null; // (no glide: the whole row is new)
         this.fitPills();
       });
     };
@@ -505,11 +509,11 @@ export class App {
     new SaveBadge(this.root.querySelector('.corner') as HTMLElement);
     // Back exactly where the lesson stopped: notebook, page, spot, pen.
     restoreTools();
-    void loadLastNotebook().then(async (doc) => {
+    const last = loadLastNotebook().then(async (doc) => {
       // the second side of a split screen: never the notebook open on the first side; the first time, a new notebook
       // and the notebooks list to pick the one to open beside the first
       if (IS_PANE && (!doc || doc.id === splitHost()?.otherId('b'))) {
-        doc = await saveNotebook(blankNotebook(`Notebook ${(await listNotebooks()).length + 1}`, store.page.bg));
+        doc = await newNotebook(`Notebook ${(await listNotebooks()).length + 1}`, store.page.bg);
         window.setTimeout(() => this.paneStart(), 250);
       }
       if (doc) {
@@ -518,9 +522,12 @@ export class App {
         const notes = takeMigrationNotes(doc.id!);
         if (notes.length) toast(`This notebook was saved by an older version and updated safely (the original is kept). ${notes.join(' ')}`, 9000);
       }
-      requestAnimationFrame(() => restorePlace(this.board));
-      trackSession(this.board);
     });
+    this.opened = last.catch(() => undefined).then(() => new Promise((ok) => requestAnimationFrame(() => {
+      restorePlace(this.board);
+      trackSession(this.board); // (only now: hidden before this frame, the app would have noted the first page as the last place)
+      ok();
+    })));
     if (IS_PANE) return;
     startHousekeeping(this.board);
     // A lesson recording cut off when the app closed (battery, crash) can still be saved.
@@ -593,17 +600,22 @@ export class App {
     return JSON.stringify([store.settings.tbHidden, store.settings.tbShown, store.settings.hexItems, t.penStyle, t.color, t.hlColor, t.fillColor, t.tapeColor, isRecording(), store.index, store.doc.pages.length, store.settings.subject, this.subject.open, store.settings.penSlots, isDarkColor(store.page.bg)]);
   }
 
-  /** Quick path: only mark the active tool and the slide switch (no markup rebuild, a few class changes). */
-  /** On a phone the row cannot hold both pills' buttons: then only the chosen tool's pill shows them (no slide). */
-  private fitPills(): void {
-    const left = this.toolbar.querySelector<HTMLElement>('.tb-left');
-    if (!left) return;
+  /** On a phone the row cannot hold both pills' buttons: then only the chosen tool's pill shows them (no slide). Is it so? */
+  private tighten(left: HTMLElement): boolean {
     left.classList.remove('tb-tight');
     // (its buttons' far edge, not scrollWidth: in "Middle" the half's background is drawn as wide as both halves)
     let end = 0;
     for (const k of left.children as HTMLCollectionOf<HTMLElement>) end = Math.max(end, k.offsetLeft + k.offsetWidth);
-    if (end > left.clientWidth + 1) left.classList.add('tb-tight');
+    return left.classList.toggle('tb-tight', end > left.clientWidth + 1);
+  }
+  private fitPills(): void {
+    const left = this.toolbar.querySelector<HTMLElement>('.tb-left');
+    if (!left) return;
+    this.tighten(left);
     this.placeMiddle(); // the "Middle" bar is placed for the row's real width
+    // the marker behind the chosen tool stays on its button when the row is laid out again (hidden: it is placed when it shows)
+    const ind = left.querySelector<HTMLElement>('.tb-ind');
+    if (ind && ind.style.opacity !== '0') this.moveIndicator(left);
   }
 
   /** The pen colour changed: its dot in the toolbar gives a small bounce, so the teacher sees the new colour land. */
@@ -621,6 +633,7 @@ export class App {
     });
   }
 
+  /** Quick path: only mark the active tool and the slide switch (no markup rebuild, a few class changes). */
   private markActive(): void {
     const t = store.tool;
     // which menu / panel is open: only a class changes (the whole toolbar used to be rebuilt each time a menu opened)
@@ -1182,19 +1195,44 @@ export class App {
 
   /** A PDF or Word file opened as a notebook of its own (the one open stays in My notebooks; an empty one is used). */
   private async openAsNotebook(f: File, pdf: boolean): Promise<void> {
+    if (pdf && (await bringPdfBack(f))) return;
     const b = this.board;
     // the second side's "what goes here" card is no longer needed
     const ps = this.root.querySelector('.pane-start') as HTMLElement | null;
     if (ps) fadeOut(ps, 160);
     await saveNow();
+    const { id, title, pages } = store.doc;
     const name = f.name.replace(/\.\w+$/, '');
-    // a notebook with nothing written in it yet (a new one, the second side of a split screen) takes the file itself
-    const empty = store.doc.pages.length === 1 && !store.page.els.length && !!store.doc.id;
-    if (empty) store.setTitle(name);
-    else store.loadDoc(await saveNotebook(blankNotebook(name, store.page.bg)));
     // its pages take the PDF's own shape (each PDF page is a whole page)
-    if (pdf) await this.withProgress('Opening PDF', (p) => importPdf(b, f, p, undefined, true));
-    else await this.openWord(f);
+    const fill = () => (pdf ? this.withProgress('Opening PDF', (p) => importPdf(b, f, p, undefined, true)) : this.openWord(f));
+    // a notebook with nothing written in it yet (a new one, the second side of a split screen) takes the file itself
+    if (id && pages.length === 1 && !pages[0].els.length) {
+      store.setTitle(name);
+      await fill();
+      if (store.doc.id === id && store.doc.pages.length === 1 && !store.page.els.length) store.setTitle(title);
+    } else await this.fillNew(await newNotebook(name, store.page.bg), true, fill);
+  }
+
+  /**
+   * A file opened in a notebook made for it (`show`: on the screen). If it does not open (a password, a damaged file),
+   * that notebook goes again and the lesson is back on the board as it was. True if it opened.
+   */
+  private async fillNew(nb: Doc, show: boolean, fill: () => Promise<unknown>): Promise<boolean> {
+    const before = store.doc.id ?? '', at = store.index, cam = { ...store.camera };
+    if (show) store.loadDoc(nb);
+    await fill();
+    const isOpen = () => store.doc.id === nb.id;
+    const got = isOpen() ? store.doc : await loadNotebook(nb.id!);
+    if (!got || got.pages.length > 1 || got.pages[0].els.length) return true;
+    const old = isOpen() ? await loadNotebook(before) : null;
+    if (isOpen() && !old) return false;
+    await deleteNotebook(nb.id!).catch(() => undefined);
+    if (old && isOpen()) {
+      store.loadDoc(old);
+      store.goTo(at);
+      store.setCamera(cam);
+    }
+    return false;
   }
 
   closePopover(): void {
@@ -1276,8 +1314,9 @@ export class App {
   private positionPopover(anchor0: HTMLElement): void {
     let anchor = anchor0;
     // From the floating hexagon the menu still opens at the toolbar (always the same place, never up at the hexagon).
-    // (The hexagon may have been redrawn meanwhile, so go by what was opened, not by the old button.)
-    if (this.popFromHex || anchor.closest('.hexdock')) {
+    // (The hexagon may have been redrawn meanwhile, so go by what was opened, not by the old button. The same for a toolbar
+    // button: the bar is drawn again with the first tool chosen after a new page, and Shapes opened in the screen's corner.)
+    if (this.popFromHex || !anchor.isConnected || anchor.closest('.hexdock')) {
       const twin = this.toolbar.querySelector(`.tb-left [data-tool="${this.popFor}"], .tb-right [data-tool="${this.popFor}"], .tb-left [data-pop="${this.popFor}"], .tb-right [data-pop="${this.popFor}"]`) as HTMLElement | null;
       anchor = twin ?? (this.toolbar.querySelector('.tb-left') as HTMLElement);
     }
@@ -1607,7 +1646,7 @@ export class App {
         const row = (act: string, ic: string, label: string, o: { sub?: string; more?: boolean } = {}) =>
           `<button class="gn-row" data-act="${act}" style="--i:${rowN++}"><i>${icon(ic, 20)}</i><span>${label}${o.sub ? `<small>${o.sub}</small>` : ''}</span>${o.more ? `<b class="gn-more">${icon('next', 16)}</b>` : ''}</button>`;
         // the rows come in one after another only when the menu opens, not each time it is redrawn (a colour picked)
-        pop.className = `popover pop-menu gn${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}${this.menuTurn ? ` gn-${this.menuTurn}` : ''}`;
+        pop.className = `popover pop-menu gn${pop.classList.contains('pop-menu') ? '' : ' mt-fresh'}${this.menuTurn ? ` gn-to-${this.menuTurn}` : ''}`;
         this.menuTurn = '';
         if (this.menuSettings) {
           // Settings: a page of its own (like a phone's settings), short names with one line saying what each does,
@@ -2504,7 +2543,7 @@ export class App {
         void pickFiles(isAppleTouch() ? '' : `.pdf,application/pdf,${OFFICE},.teachly,.pnbackup,.json,application/json,application/octet-stream`).then(async (files) => {
           const f = files[0];
           if (!f) return;
-          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+          const head = new Uint8Array(await f.slice(0, 4).arrayBuffer().catch(() => new ArrayBuffer(0))); // (one that cannot be read is told below)
           const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || String.fromCharCode(...head) === '%PDF';
           if (PPT_RE.test(f.name)) return void toast(NO_PPT, 5000);
           if (isPdf || OFFICE_RE.test(f.name)) return this.openAsNotebook(f, isPdf);
@@ -2513,16 +2552,16 @@ export class App {
         return;
       case 'backup':
         // Every notebook in one file (keep it safe: opening it later brings everything back, even after an uninstall).
-        void this.withProgress('Making backup', async () => {
+        void this.withProgress('Making backup', async (p) => {
           await saveNow();
           const { backupNow } = await import('../io/backup');
-          const n = await backupNow();
-          toast(n ? `Backup of ${n} notebook${n === 1 ? '' : 's'} made. Keep the file safe: Open file brings everything back.` : 'No notebooks to back up yet', 5000);
+          const n = await backupNow(p);
+          if (n >= 0) toast(n ? `Backup of ${n} notebook${n === 1 ? '' : 's'} made. Keep the file safe: Open file brings everything back.` : 'No notebooks to back up yet', 5000);
         });
         return;
       case 'save':
         // Name it (and pick a folder): kept in My notebooks on this device.
-        void saveNotebookDialog(this.root);
+        void saveNotebookDialog(this.root).catch(notStored);
         return;
       case 'export':
         this.closePopover();
@@ -2566,38 +2605,48 @@ export class App {
   /**
    * My notebooks ▸ + ▸ Import files: every file becomes its own notebook. A PDF or a picture gives the pages its own
    * shape (an A4 PDF makes A4 pages); a Word file opens as a notebook too; a Physica Notes file opens as it was saved.
-   * The last one stays open behind My notebooks. False if nothing could be opened.
+   * The last one stays open behind My notebooks (unless the teacher has opened another one meanwhile: then the rest is
+   * made without taking them away from it). Gives the names of those that could not be opened.
    */
-  async importAsNotebooks(files: File[]): Promise<boolean> {
-    let opened = false;
+  async importAsNotebooks(files: File[]): Promise<string[]> {
+    const bad: string[] = [];
+    let here = store.doc.id; // (what is on the screen because of this: once the teacher opens another one, that stays)
     for (const f of files) {
       const name = f.name.replace(/\.\w+$/, '') || 'Notebook';
       const kind = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'pdf' : f.type.startsWith('image/') ? 'img' : OFFICE_RE.test(f.name) ? 'word' : /\.(teachly|json|pnbackup)$/i.test(f.name) ? 'nb' : '';
       if (!kind) {
-        toast(PPT_RE.test(f.name) ? NO_PPT : `"${f.name}" cannot be opened here (PDF, pictures, Word and Physica Notes files can)`, 4500);
+        toast(PPT_RE.test(f.name) ? NO_PPT : notHere(f.name), 4500);
+        bad.push(f.name);
         continue;
       }
       await saveNow();
-      if (kind === 'nb') await openFile(f);
-      else {
-        store.loadDoc(await saveNotebook(blankNotebook(name, '#ffffff')));
-        if (kind === 'pdf') await this.withProgress(`Opening ${name}`, (p) => importPdf(this.board, f, p, undefined, true));
-        else if (kind === 'img') await importImagePage(this.board, f);
-        else await this.openWord(f);
+      const show = store.doc.id === here;
+      if (kind === 'nb') {
+        if (!(await openFile(f, show))) bad.push(f.name);
+        else if (show) here = store.doc.id;
+      } else {
+        const nb = await newNotebook(name, '#ffffff');
+        const ok = await this.fillNew(nb, show, () =>
+          kind === 'pdf'
+            ? this.withProgress(`Opening ${name}`, (p) => importPdf(this.board, f, p, undefined, true, nb))
+            : kind === 'img'
+              ? this.withProgress(`Opening ${name}`, () => importImagePage(this.board, f, nb))
+              : this.openWord(f, nb));
+        if (!ok) bad.push(f.name);
+        else if (show) here = nb.id;
       }
       await saveNow();
-      opened = true;
     }
-    return opened;
+    return bad;
   }
 
   /** A Word (.docx) file: its pages become pages to write on. */
-  private openWord(f: File): Promise<void> {
+  private openWord(f: File, into?: Doc): Promise<void> {
     if (/\.doc$/i.test(f.name)) {
       toast('Old .doc files cannot be opened: save it as .docx or PDF first', 5000);
       return Promise.resolve();
     }
-    return this.withProgress('Opening Word file', (p) => import('../io/word').then((m) => m.importDocx(this.board, f, p)));
+    return this.withProgress('Opening Word file', (p) => import('../io/word').then((m) => m.importDocx(this.board, f, p, into)));
   }
 
   /**
@@ -2610,6 +2659,7 @@ export class App {
    * go, and when the shapes differ the first choice is to open the PDF as its own notebook (pages exactly like it).
    */
   private async addPdf(f: File): Promise<void> {
+    if (await bringPdfBack(f)) return;
     const pages = store.doc.pages;
     const name = f.name.replace(/\.pdf$/i, '');
     if (pages.every((p) => p.els.length === 0)) {
@@ -2623,7 +2673,7 @@ export class App {
     if (at === -1) {
       // its own notebook (the current one stays in My notebooks)
       await saveNow();
-      store.loadDoc(await saveNotebook(blankNotebook(name, store.page.bg)));
+      store.loadDoc(await newNotebook(name, store.page.bg));
       return this.withProgress('Opening PDF', (p) => importPdf(this.board, f, p, undefined, true));
     }
     return this.withProgress('Opening PDF', (p) => importPdf(this.board, f, p, at));
@@ -2651,7 +2701,7 @@ export class App {
       // PDF / Word / files is a newer file now. Save, reload once (the
       // lesson comes back as it was), then ask to open the file again.
       if (isStaleCode(e) && reloadForUpdate()) return;
-      toast(`Could not finish: ${(e as Error).message}`, 4000);
+      toast(whyNot(e), 6000);
     } finally {
       fadeOut(el, 220);
     }
@@ -3050,28 +3100,52 @@ export class App {
     // on whichever side of the bar has room, never over the bar.
     const row = bar.querySelector('.props-row') as HTMLElement;
     const panel = bar.querySelector('.props-panel') as HTMLElement | null;
-    const bw = row.offsetWidth * k, bh = row.offsetHeight * k;
     // The open Pages panel covers the right edge: keep the bar clear of it.
     const pp = this.root.querySelector('.pages-panel') as HTMLElement | null;
     const W = pp ? Math.min(this.board.w, pp.getBoundingClientRect().left - 8) : this.board.w, H = this.board.h, gap = 26 * k;
+    // From the top edge (or the toolbar there) down to the toolbar: a phone's has two rows.
+    const edge = barEdges(this.toolbar), onTop = tbEdge() === 'top';
+    const y0 = onTop && !tbFree() ? edge.bottom + 8 : 12, y9 = Math.min(H - 90 * k, onTop || tbFree() ? H : edge.top - 8);
+    // A phone on its side: the bar is taller than that, so its buttons stand in two columns (the last ones were behind the
+    // toolbar). Worked out once for each new bar and screen, never while something is moved.
+    const fit = `${W} ${y0} ${y9} ${k}`, fresh = row.dataset.fit !== fit;
+    if (fresh) {
+      row.dataset.fit = fit;
+      row.style.cssText = '';
+      if (panel) panel.style.cssText = '';
+      for (let n = Math.ceil((row.offsetHeight * k) / (y9 - y0)); n > 1 && n < 5 && row.offsetHeight * k > y9 - y0; n++)
+        row.style.cssText = `display:grid;grid-auto-flow:column;grid-template-rows:repeat(${Math.ceil(row.childElementCount / n)},auto)`;
+    }
+    const bw = row.offsetWidth * k, bh = row.offsetHeight * k;
     // Beside the selection: right if there is room, else left, else inside.
     let left = x2 + gap;
     if (left + bw > W - 8) left = x1 - gap - bw;
     if (left < 8) left = Math.max(8, Math.min(W - bw - 8, x2 - bw - 8));
-    const top = Math.max(12, Math.min(H - bh - 90 * k, y1));
+    const top = Math.max(y0, Math.min(y9 - bh, y1));
     let barLeft = left, onLeft = left < x1;
     if (panel) {
-      const pw = panel.offsetWidth * k, ph = panel.offsetHeight * k, g = 8 * k;
-      const roomR = W - 8 - (left + bw + g), roomL = left - g - 8;
-      // away from the selection when it fits there, else the other side, else the roomier one
+      const g = 8 * k, roomR = W - 8 - (left + bw + g), roomL = left - g - 8;
       const away = onLeft ? 'L' : 'R';
-      const fits = (side: string) => (side === 'R' ? roomR : roomL) >= pw;
+      if (fresh) {
+        /** Its width when it may be `w` wide (0: as wide as it likes). */
+        const at = (w: number) => ((panel.style.maxWidth = w ? `${w / k}px` : ''), panel.offsetWidth * k - 1);
+        const near = onLeft ? roomL : roomR, back = onLeft ? roomR : roomL;
+        // a phone: fewer colours to a row rather than over the selection; else on the other side, else as wide as the screen
+        if (at(0) > near && (near < 110 * k || at(near) > near) && at(0) > back && at(Math.max(near, back, 1)) > Math.max(near, back)) at(W - 16 - bw - g);
+        // never taller than the room there is: it scrolls inside instead
+        if (panel.offsetHeight * k > y9 - y0) Object.assign(panel.style, { maxHeight: `${(y9 - y0) / k}px`, overflowY: 'auto' });
+      }
+      const pw = panel.offsetWidth * k, ph = panel.offsetHeight * k;
+      // away from the selection when it fits there, else the other side, else the roomier one
+      const fits = (side: string) => (side === 'R' ? roomR : roomL) >= pw - 1;
       const side = fits(away) ? away : fits(away === 'R' ? 'L' : 'R') ? (away === 'R' ? 'L' : 'R') : roomR >= roomL ? 'R' : 'L';
       onLeft = side === 'L';
       if (onLeft) barLeft = left - g - pw;
+      // a phone may have no room for it on either side: then the two move over, just enough
+      barLeft = Math.max(8, Math.min(barLeft, W - 8 - bw - g - pw));
       // a tall panel is lifted (only the panel) so it stays on the screen
-      const over = top + ph - (H - 8);
-      panel.style.marginTop = over > 0 ? `${-Math.min(over, Math.max(0, top - 8)) / k}px` : '';
+      const over = top + ph - y9;
+      panel.style.marginTop = over > 0 ? `${-Math.min(over, Math.max(0, top - y0)) / k}px` : '';
     }
     bar.style.left = `${barLeft}px`;
     bar.style.top = `${top}px`;
@@ -3090,6 +3164,9 @@ export class App {
     let done: { k: string; t: number } | null = null;
     /** The finger whose landing already did its button's work (its lift, however late, must not do it again). */
     let downDone = -1;
+    /** When that finger lifted: the click after it is the same tap, whatever lies under it by now (on a phone the buttons
+     *  move as a tool is chosen: a tap on Shapes also pressed Rectangle, which closed the window and changed the shape). */
+    let liftAt = -1e9;
     const keyOf = (b: HTMLElement): string => b.dataset.tool ?? b.dataset.pop ?? b.dataset.act ?? '';
     const handled = (b: HTMLElement): boolean => !!done && done.k === keyOf(b) && performance.now() - done.t < 900;
     const buttonOf = (e: Event) => (e.target as HTMLElement).closest('button') as HTMLElement | null;
@@ -3097,6 +3174,7 @@ export class App {
       const b = buttonOf(e);
       if (!b || b.hasAttribute('disabled') || e.button > 0) return;
       done = null;
+      if (e.pointerId === downDone) downDone = -1; // (let go outside the bar: that press is over)
       b.classList.add('pressed');
       // A quick tap still shows its teal for a moment (then it fades out softly): at least 140 ms counted from the
       // first frame actually drawn with it, so on a slow board, where the button's work keeps the app busy, the teal
@@ -3150,6 +3228,7 @@ export class App {
       // doing it a second time (which would close the menu just opened)
       if (handled(b) || e.pointerId === downDone) {
         downDone = -1;
+        liftAt = performance.now();
         return void (done = { k: keyOf(b), t: performance.now() });
       }
       done = { k: keyOf(b), t: performance.now() };
@@ -3157,7 +3236,7 @@ export class App {
     });
     this.toolbar.addEventListener('click', (e) => {
       const b = buttonOf(e);
-      if (b && !handled(b)) this.onToolbarClick(b);
+      if (b && !handled(b) && performance.now() - liftAt > 500) this.onToolbarClick(b);
       done = null;
     });
     this.root.querySelector('.zoom-pill')!.addEventListener('click', () => this.action('zoom-reset'));
@@ -3323,14 +3402,14 @@ export class App {
     const label = this.root.querySelector('.page-label') as HTMLElement | null;
     const r = label?.getBoundingClientRect();
     if (!r || !r.width) return;
-    const top = tbEdge() === 'top';
+    const top = tbEdge() === 'top', bar = barEdges(label!);
     const b = document.createElement('button');
     b.className = 'back-pill';
     b.dataset.id = from.id;
     b.innerHTML = `${icon(idx < i ? 'prev' : 'next', 16)}<span>Page ${idx + 1}</span>`;
     b.setAttribute('aria-label', `Back to page ${idx + 1}`);
     b.style.left = `${r.left + r.width / 2}px`;
-    b.style.top = top ? `${r.bottom + 14}px` : `${r.top - 52}px`;
+    b.style.top = `${top ? bar.bottom + 10 : bar.top - 48}px`;
     b.addEventListener('click', () => {
       const to = store.doc.pages.findIndex((p) => p.id === from.id);
       this.hideBack(true);
@@ -3397,8 +3476,10 @@ export class App {
     // Measure the halves as they are on ONE line: in two-row mode each half is stretched to the whole screen width, so
     // measuring them then always said "too wide" and the toolbar stayed stuck in two rows (huge buttons) after the
     // screen had been narrow once, e.g. for a moment at start-up or while rotating an iPad.
-    const wasStacked = this.root.classList.contains('tb-stacked');
-    if (wasStacked) this.root.classList.remove('tb-stacked');
+    // Whole, too (tb-tight): what the toolbar was like before must not decide (the first start on a phone made every window
+    // smaller than all later ones, and a phone turned on its side got another toolbar than one opened that way).
+    this.root.classList.remove('tb-stacked');
+    left.classList.remove('tb-tight');
     // Sizes are unaffected by the CSS scale transform.
     const L = vertical ? left.offsetHeight : left.offsetWidth;
     const R = vertical ? right.offsetHeight : right.offsetWidth;
@@ -3409,7 +3490,8 @@ export class App {
     const stacked = avail / one < 0.85;
     this.root.classList.toggle('tb-stacked', stacked);
     // Buttons stay the compact size everywhere (big boards still scale them up); "Large buttons" in Settings makes them bigger.
-    computeUiScale(store.settings.bigControls ? 'large' : 'small', stacked ? Math.max(L, R) + 20 : one, avail);
+    // (a row that shows only what fits needs no smaller scale)
+    computeUiScale(store.settings.bigControls ? 'large' : 'small', stacked ? Math.max(this.tighten(left) ? 0 : L, R) + 20 : one, avail);
     // "Middle": both halves together in the middle as one bar (two centred
     // rows on narrow screens). "Sides": each half in its corner.
     const mid = tbMiddle();
@@ -3562,7 +3644,7 @@ export class App {
         this.board.updateCursor();
       } else if (ctrl && k === 'z' && !e.shiftKey) this.board.turn('fade', () => store.undo());
       else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) this.board.turn('fade', () => store.redo());
-      else if (ctrl && k === 's') void saveNotebookDialog(this.root);
+      else if (ctrl && k === 's') void saveNotebookDialog(this.root).catch(notStored);
       else if (ctrl && k === 'c') copySelection();
       else if (ctrl && k === 'v') return; // handled by the paste event
       else if (ctrl && k === 'd') this.duplicate();
@@ -3592,10 +3674,7 @@ export class App {
       const file = img?.getAsFile();
       if (file) {
         e.preventDefault();
-        const el = await insertImageSrc(this.board, await readAsDataURL(file));
-        store.setTool({ tool: 'select' });
-        store.select([el.id]);
-        return;
+        return void insertImages(this.board, [file]);
       }
       if (pasteElements(this.board)) {
         e.preventDefault();
@@ -3640,12 +3719,12 @@ export class App {
       const images = files.filter((f) => f.type.startsWith('image/'));
       if (images.length) await insertImages(this.board, images);
       for (const f of files) {
-        if (f.type === 'application/pdf') {
-          await this.addPdf(f);
-        }
+        if (images.includes(f)) continue;
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) await this.addPdf(f);
         else if (OFFICE_RE.test(f.name)) await this.openWord(f);
         else if (PPT_RE.test(f.name)) toast(NO_PPT, 5000);
-        else if (/\.(teachly|json)$/i.test(f.name)) await openFile(f);
+        else if (/\.(teachly|json|pnbackup)$/i.test(f.name)) await openFile(f);
+        else toast(notHere(f.name), 4500);
       }
     });
   }

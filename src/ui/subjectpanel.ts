@@ -463,7 +463,7 @@ export class SubjectPanel {
       if (b?.dataset.sp === 'hide') this.toggle();
       if (b?.dataset.sp === 'more') this.sheet ? this.closeSheet() : this.openSheet();
     });
-    let drag: { c: Comp; id: number; x: number; y: number; started: boolean; ghost: HTMLElement | null; touch: boolean } | null = null;
+    let drag: { c: Comp; tile: HTMLElement; id: number; x: number; y: number; started: boolean; ghost: HTMLElement | null; touch: boolean } | null = null;
     const cleanup = () => {
       drag?.ghost?.remove();
       drag = null;
@@ -477,7 +477,7 @@ export class SubjectPanel {
       const t = (e.target as HTMLElement).closest<HTMLElement>('.sp-tile');
       const c = comp(t?.dataset.comp);
       if (!t || !c || e.button > 0) return;
-      drag = { c, id: e.pointerId, x: e.clientX, y: e.clientY, started: false, ghost: null, touch: e.pointerType === 'touch' };
+      drag = { c, tile: t, id: e.pointerId, x: e.clientX, y: e.clientY, started: false, ghost: null, touch: e.pointerType === 'touch' };
     });
     // While a piece is carried, the page itself also listens: the finger's "up" must always end the drag, even when
     // the dock moves or is redrawn under it (the carried picture stayed stuck on the screen on an iPad).
@@ -494,7 +494,8 @@ export class SubjectPanel {
         const go = drag.touch && sheet ? Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.1 : Math.hypot(dx, dy) > 6;
         if (!go) return;
         drag.started = true;
-        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+        // (on the piece itself: a mouse that had already slid onto "+" gave that button the click, and the window opened)
+        drag.tile.setPointerCapture?.(e.pointerId);
         const ghost = document.createElement('div');
         ghost.className = 'sp-ghost';
         ghost.innerHTML = previewSvg(drag.c.make(inkFor()), store.page.bg);
@@ -599,6 +600,7 @@ export class SubjectPanel {
             .join('')}</div>`;
       }
       box.innerHTML = `<div class="spk-step ${step.k === 'class' ? 'back' : 'fwd'}">${html}</div>`;
+      box.scrollTop = 0; // a small screen: the next step starts at its title
     };
     box.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button');

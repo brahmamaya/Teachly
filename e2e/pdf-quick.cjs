@@ -45,7 +45,7 @@ function makePdf(n, w, h) {
   if (process.env.SLOW) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto('http://localhost:5173/');
+  await p.goto(process.env.URL || 'http://localhost:5173/');
   await p.waitForTimeout(1500);
   await p.click('[data-pop=insert]');
   await p.waitForTimeout(400);

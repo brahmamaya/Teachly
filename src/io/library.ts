@@ -5,7 +5,7 @@ import { migrateDoc, SCHEMA } from './migrate';
 import { imagesReady, pageRegion, renderRegion } from '../renderer';
 import { PAGE } from '../page';
 import { newPage, pageRect } from '../store';
-import { IS_PANE, paneKey } from '../pane';
+import { IS_PANE, paneKey, splitHost } from '../pane';
 
 /** A split screen is open (or comes back on start). */
 const readSplitOpen = (): boolean => {
@@ -15,6 +15,7 @@ const readSplitOpen = (): boolean => {
     return false;
   }
 };
+import type { KeptPdf } from './bundle';
 import type { Doc, ImageEl, Page } from '../types';
 import { doing } from '../hangs';
 
@@ -93,7 +94,7 @@ async function coverThumb(doc: Doc): Promise<string> {
   }
 }
 
-/** Notebooks that were repaired / converted when opened and still have to be written in the new format. */
+/** Notebooks that still have to be written although nothing was changed in them: repaired / converted when opened, or just opened from a file. */
 export const pendingMigration = new Set<string>();
 const migrationNotes = new Map<string, string[]>();
 /** What happened to an old notebook when it was opened (shown once). */
@@ -107,10 +108,14 @@ export function takeMigrationNotes(id: string): string[] {
 // Each page is stored on its own (pg:<notebook>:<page>), the notebook itself only lists them. A save writes just the
 // pages that changed since the last save: writing the whole notebook every time took the app away for up to a second
 // on a board once a lesson had grown to hundreds of pages, and the board began to hang during long lessons.
+// A page also has a second place (the same key with "@" at its end), used when a save has to go in small parts.
 
 /** The stored notebook: everything but the pages, which are listed by key. */
 type StoredHead = Doc & { pageKeys?: string[] };
-/** Pages of each notebook that are on the device exactly as they are now (page object → the key it is stored under). */
+/**
+ * Pages of each notebook that are on the device exactly as they are now (page object → the key it is stored under): only
+ * those of the last save. A page as it was before (Undo brings back that very object) is not there any more, and is written again.
+ */
 const onDevice = new Map<string, WeakMap<Page, string>>();
 /** The key of every page of a notebook (a page id used twice gets a numbered key). */
 function pageKeys(id: string, pages: Page[]): string[] {
@@ -152,15 +157,37 @@ async function pageRecords(ids: string[]): Promise<string[]> {
 const backupKey = (id: string, v: number) => `bak:${id}:v${v}`;
 
 /**
+ * Notebooks the teacher has left whose last writing is not on the device yet (put here by the autosave, taken out once it
+ * is written). Opening one gives this newest state, never the older one on the device: a wrong tab tapped and straight
+ * back must not lose the last lines.
+ */
+export const unsaved = new Map<string, Doc>();
+/** The same list of the other side of a split screen. */
+const theirs = () => splitHost()?.unsaved(IS_PANE ? 'b' : 'a');
+/**
+ * `doc` is the newest state of its notebook now: it was opened here, or changed (a new name, a PDF's pages). If a state
+ * from before still waits, here or on the other side, this one waits here instead. So a notebook never waits twice (it
+ * did, with the device full, and opened without the writing of the other side).
+ */
+export function newest(doc: Doc): void {
+  const id = doc.id!, was = unsaved.get(id) ?? theirs()?.get(id);
+  if (!was || (was.rev ?? 0) > (doc.rev ?? 0)) return;
+  theirs()?.delete(id);
+  unsaved.set(id, doc);
+}
+/** A notebook deleted for good: nothing of it waits any more. */
+const forget = (id: string) => [unsaved, theirs()].forEach((m) => m?.delete(id));
+
+/** Records found unreadable while saving (shown in the save error, so a photo of it says what is wrong). */
+export const unreadable = new Set<string>();
+
+/**
  * One notebook write, all or nothing:
  *  1. its pictures are stored (own transaction; if that fails nothing else is touched),
  *  2. then the notebook, the library list and the list of what it uses are written in ONE
  *     transaction, and only if no newer revision of the notebook is already stored.
  * Writes run one after another, so an older save can never finish after a newer one.
  */
-/** Records found unreadable while saving (shown in the save error, so a photo of it says what is wrong). */
-export const unreadable = new Set<string>();
-
 async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; saved: boolean }> {
   const doc = input.id ? input : { ...input, id: uid() };
   const id = doc.id!;
@@ -169,12 +196,12 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
   const thumb = await coverThumb(doc);
   const uses = usedKeys(stored);
   // only the pages that changed since the last save are written; the notebook lists its pages by key
-  const keysNow = pageKeys(id, stored.pages);
   const known = onDevice.get(id);
-  const changed = stored.pages.map((p, i) => [keysNow[i], p, doc.pages[i]] as const).filter(([k, , original]) => known?.get(original) !== k);
+  const keysNow = pageKeys(id, stored.pages).map((k, i) => (known?.get(doc.pages[i]) === `${k}@` ? `${k}@` : k));
+  const changed = stored.pages.map((p, i): [string, Page, Page] => [keysNow[i], p, doc.pages[i]]).filter(([k, , original]) => known?.get(original) !== k);
   const { pages: _pages, ...rest } = stored;
   const head: StoredHead = { ...rest, pages: [], pageKeys: keysNow };
-  const write = (pagesNow: (readonly [string, Page, Page])[]) => atomic<boolean>((os, done, guard) => {
+  const write = (pagesNow: [string, Page, Page][]) => atomic<boolean>((os, done, guard) => {
     // A record the device can no longer read (seen on a classroom board: every save failed with "Storage error")
     // must not stop the notebook from being saved: it is treated as missing, and a list that could not be read is
     // left as it is rather than replaced by a shorter one.
@@ -202,8 +229,14 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
           const refs = (refsV as Record<string, string[]> | undefined) ?? {};
           for (const k of Object.keys(refs)) refs[k] = refs[k].filter((x) => x !== id);
           for (const k of uses) (refs[k] ??= []).push(id);
-          for (const k of Object.keys(refs)) if (!refs[k].length) delete refs[k];
-          for (const [k, page] of pagesNow) os.put(page, k);
+          for (const k of Object.keys(refs)) if (!refs[k].length) {
+            delete refs[k];
+            mayReturn.add(k);
+          }
+          for (const [k, page] of pagesNow) {
+            os.put(page, k);
+            os.delete(`${k}@`); // (also one left there by a save in parts that did not get to its end)
+          }
           // pages taken out of the notebook since the last save are removed
           read(`nb:${id}`, (headV) => {
             const before = (headV as StoredHead | undefined)?.pageKeys ?? [];
@@ -229,8 +262,11 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
     saved = await write(changed);
   } catch (e) {
     // Too much at once for this device (many new pages, e.g. a whole PDF): the pages go in small parts, each its
-    // own write, then the notebook itself. A page written early is harmless: the notebook lists it only once saved.
+    // own write, then the notebook itself. A page written early is harmless: it goes beside the one it replaces, and
+    // the notebook lists it only once saved. So the device always holds one whole state, also after a power cut.
     if (changed.length < 2) throw e;
+    const listed = new Set((await get<StoredHead>(`nb:${id}`).catch(() => undefined))?.pageKeys);
+    for (const c of changed) if (listed.has(c[0])) c[0] = keysNow[keysNow.indexOf(c[0])] = `${c[0]}@`;
     for (let i = 0; i < changed.length; i += 4) {
       const part = changed.slice(i, i + 4);
       await atomic<void>((os) => {
@@ -241,10 +277,9 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
   }
   if (saved) {
     // these pages are on the device as they are now: the next save skips them while they stay unchanged
-    const map = onDevice.get(id) ?? new WeakMap<Page, string>();
-    doc.pages.forEach((p, i) => map.set(p, keysNow[i]));
-    onDevice.set(id, map);
+    onDevice.set(id, new WeakMap(doc.pages.map((p, i) => [p, keysNow[i]])));
     pendingMigration.delete(id);
+    if (unsaved.get(id) === input) unsaved.delete(id);
     try {
       localStorage.setItem(LAST, id);
     } catch {
@@ -256,6 +291,7 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
 
 /** Save a notebook (gives it an id first if it has none). It stays in its folder unless `folder` is given ('' = no folder). */
 export async function saveNotebook(doc: Doc, folder?: string): Promise<Doc> {
+  if (doc.id) newest(doc);
   return (await serial(() => writeNotebook(doc, folder))).doc;
 }
 
@@ -265,7 +301,23 @@ export async function saveNotebookChecked(doc: Doc): Promise<boolean> {
 }
 
 export function loadNotebook(id: string): Promise<Doc | null> {
+  const waiting = unsaved.get(id) ?? theirs()?.get(id);
+  if (waiting) return Promise.resolve(waiting);
   return doing('opening a notebook', () => loadNotebookNow(id));
+}
+let tapped = '';
+/**
+ * The notebook the teacher tapped. A big one takes a slow board a moment, and is tapped again meanwhile, or another one is:
+ * only the last one tapped opens, and once (opened a second time it was back to how it was before the first lines written
+ * in it). undefined: nothing to open for this tap.
+ */
+export async function tappedNotebook(id: string): Promise<Doc | null | undefined> {
+  if (id === tapped) return undefined;
+  tapped = id;
+  const doc = await loadNotebook(id);
+  if (id !== tapped) return undefined;
+  tapped = '';
+  return doc;
 }
 async function loadNotebookNow(id: string): Promise<Doc | null> {
   try {
@@ -289,9 +341,8 @@ async function loadNotebookNow(id: string): Promise<Doc | null> {
     const doc = { ...m.doc, id };
     // pages read exactly as stored (each on its own) need no writing until they change
     if (!m.changed && read?.keys && read.keys.length === doc.pages.length) {
-      const map = new WeakMap<Page, string>();
-      doc.pages.forEach((p, i) => map.set(p, read.keys![i]));
-      onDevice.set(id, map);
+      const { keys } = read;
+      onDevice.set(id, new WeakMap(doc.pages.map((p, i) => [p, keys[i]])));
     } else onDevice.delete(id);
     return doc;
   } catch {
@@ -361,6 +412,7 @@ export async function restoreNotebook(id: string): Promise<void> {
 /** Remove a notebook for good. */
 export async function deleteNotebook(id: string): Promise<void> {
   return serial(async () => {
+    forget(id);
     const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
     await put([[INDEX, list.filter((m) => m.id !== id)]], [`nb:${id}`, `rv:${id}`, ...(await pageRecords([id]))]);
     onDevice.delete(id);
@@ -374,7 +426,10 @@ export async function emptyTrash(): Promise<number> {
     const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
     const gone = list.filter((m) => m.trashed);
     await put([[INDEX, list.filter((m) => !m.trashed)]], [...gone.flatMap((m) => [`nb:${m.id}`, `rv:${m.id}`]), ...(await pageRecords(gone.map((m) => m.id)))]);
-    for (const m of gone) onDevice.delete(m.id);
+    for (const m of gone) {
+      onDevice.delete(m.id);
+      forget(m.id);
+    }
     await dropSources(gone.map((m) => m.id));
     return gone.length;
   });
@@ -486,6 +541,11 @@ export async function deleteFolder(id: string): Promise<void> {
 export function blankNotebook(title: string, bg = '#000000', orient?: 'portrait'): Doc {
   return { version: 1, id: uid(), title, pages: [newPage(bg)], ...(orient ? { orient } : {}) };
 }
+/** A new notebook, saved. If the device cannot save it just now it waits like any other (the autosave tries again and says so): the lesson can start all the same. */
+export async function newNotebook(title: string, bg?: string, orient?: 'portrait', folder?: string): Promise<Doc> {
+  const nb = blankNotebook(title, bg, orient);
+  return saveNotebook(nb, folder).catch(() => (unsaved.set(nb.id!, nb), nb));
+}
 
 /**
  * Never lose a notebook: any saved notebook that is missing from the library
@@ -570,6 +630,40 @@ function sourcesOf(doc: Doc): string[] {
   return [...keys].sort();
 }
 
+/** The PDFs a notebook's pages come from, to go into a saved file (`skip`: already in it). One that cannot be read is left out: it must not spoil the file. */
+export async function keptPdfs(doc: Doc, skip?: Set<string>): Promise<KeptPdf[]> {
+  const out: KeptPdf[] = [];
+  for (const key of sourcesOf(doc)) {
+    if (skip?.has(key)) continue;
+    const file = await loadSourceBlob(key);
+    if (file?.size && (await file.slice(-1).arrayBuffer().catch(() => null))) out.push({ key, file });
+  }
+  return out;
+}
+
+/**
+ * Pictures and PDFs no notebook on the device uses, but one may in a moment: taken off a page since the app started (Undo
+ * brings them back), or put back from a saved file whose notebook is not saved yet. The tidy at a later start removes
+ * them if nothing does.
+ */
+const mayReturn = new Set<string>();
+
+/** PDFs from a saved file back on the device under their own keys (the ones already here stay as they are). */
+export async function bringPdfs(pdfs: KeptPdf[]): Promise<void> {
+  if (!pdfs.length) return;
+  for (const { key } of pdfs) mayReturn.add(key);
+  const here = new Set(await allKeys());
+  for (const { key, file } of pdfs) if (!here.has(key)) await put([[key, file]]);
+}
+
+/** Which of a notebook's PDFs are not on this device (brought back from a file that did not hold them). */
+export async function lostPdfs(doc: Doc): Promise<string[]> {
+  const keys = sourcesOf(doc);
+  if (!keys.length) return [];
+  const here = new Set(await allKeys());
+  return keys.filter((k) => !here.has(k));
+}
+
 /** Everything stored apart from the notebook that it uses: opened PDFs and picture assets. */
 function usedKeys(doc: Doc): string[] {
   const keys = new Set(sourcesOf(doc));
@@ -608,7 +702,7 @@ export async function dropUnusedSources(): Promise<void> {
       const keys = await allKeys();
       const refs = (await get<Record<string, string[]>>(SRCREFS)) ?? {};
       const dayAgo = Date.now() - 86_400_000;
-      const old = (src: string) => !refs[src] && parseInt(src.split(':')[1], 36) < dayAgo;
+      const old = (src: string) => !refs[src] && !mayReturn.has(src) && parseInt(src.split(':')[1], 36) < dayAgo;
       const unused = keys.filter((k) => ((k.startsWith('src:') || k.startsWith('asset:')) && old(k)) || (k.startsWith('pimg:') && old(pictureSource(k))));
       if (unused.length) await put([], unused);
     } catch {

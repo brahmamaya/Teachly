@@ -1,4 +1,4 @@
-import { blankNotebook, saveNotebook, setCover } from '../io/library';
+import { newNotebook, setCover } from '../io/library';
 import type { Doc } from '../types';
 import { COVER_GROUPS, coverHTML, coverTabsHTML } from './covers';
 import { icon } from './icons';
@@ -112,7 +112,7 @@ export function askNewNotebook(host: HTMLElement, o: { name: string }): Promise<
 export async function newNotebookFlow(host: HTMLElement, o: { name: string; bg: string; folder?: string }): Promise<Doc | null> {
   const r = await askNewNotebook(host, { name: o.name });
   if (!r) return null;
-  const doc = await saveNotebook(blankNotebook(r.title, o.bg, r.portrait ? 'portrait' : undefined), o.folder ?? '');
-  if (r.cover) await setCover(doc.id!, r.cover);
+  const doc = await newNotebook(r.title, o.bg, r.portrait ? 'portrait' : undefined, o.folder ?? '');
+  if (r.cover) await setCover(doc.id!, r.cover).catch(() => undefined);
   return doc;
 }
