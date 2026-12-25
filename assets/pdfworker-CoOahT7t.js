@@ -1,0 +1,1 @@
+var e=new URL(`pdfworker-CM_OpA1i.js`,import.meta.url).href;export{e as default};
