@@ -16,16 +16,16 @@ describe('notebook covers', () => {
     let total = 0;
     for (const c of all) {
       const b = readFileSync(`src/ui/coverart/${c.id}.webp`, 'latin1'); // one character per byte
-      const u24 = (at: number) => b.charCodeAt(at) | (b.charCodeAt(at + 1) << 8) | (b.charCodeAt(at + 2) << 16);
+      const u14 = (at: number) => (b.charCodeAt(at) | (b.charCodeAt(at + 1) << 8)) & 0x3fff;
       expect(b.slice(0, 4) + b.slice(8, 12)).toBe('RIFFWEBP');
-      // extended header: picture size, and no EXIF / XMP data (flags 0x08 / 0x04)
-      expect(b.slice(12, 16)).toBe('VP8X');
-      expect([u24(24) + 1, u24(27) + 1]).toEqual([800, 600]);
-      expect(b.charCodeAt(20) & 0x0c).toBe(0);
+      // simple lossy file: one picture chunk only, so no EXIF / XMP / colour profile can be inside
+      expect(b.slice(12, 16)).toBe('VP8 ');
+      expect(20 + b.charCodeAt(16) + (b.charCodeAt(17) << 8) + (b.charCodeAt(18) << 16)).toBeGreaterThanOrEqual(b.length - 1);
+      expect([u14(26), u14(28)]).toEqual([800, 600]);
       expect(b.includes('c2pa')).toBe(false);
       total += b.length;
     }
-    expect(total).toBeLessThan(2.5 * 1024 * 1024);
+    expect(total).toBeLessThan(1.8 * 1024 * 1024);
   });
 
   it('gives a notebook with an old cover the nearest new one', () => {
