@@ -32,7 +32,7 @@ import { blockInfo, loneBlockOf, nearest, seat, surfaces } from '../subjects/sna
 import { chapterById } from '../subjects/catalog';
 import { newPage, readableInk, SIMPLE_HIDDEN, store, type ToolState } from '../store';
 import { saveNow, startAutosave } from '../io/autosave';
-import { deleteNotebook, listNotebooks, loadLastNotebook, loadNotebook, newNotebook, takeMigrationNotes } from '../io/library';
+import { deleteNotebook, listNotebooks, loadLastNotebook, loadNotebook, newNotebook, takeNotes } from '../io/library';
 import { restorePlace, restoreTools, trackSession } from '../io/session';
 import { startHousekeeping } from '../io/housekeeping';
 import { EraserTool } from '../tools/eraser';
@@ -516,12 +516,14 @@ export class App {
         doc = await newNotebook(`Notebook ${(await listNotebooks()).length + 1}`, store.page.bg);
         window.setTimeout(() => this.paneStart(), 250);
       }
-      if (doc) {
-        store.loadDoc(doc);
-        // An older notebook that had to be converted or repaired: say so once.
-        const notes = takeMigrationNotes(doc.id!);
-        if (notes.length) toast(`This notebook was saved by an older version and updated safely (the original is kept). ${notes.join(' ')}`, 9000);
-      }
+      // A notebook that had to be converted or repaired when it was opened, or the list of notebooks: say so once.
+      let told = '';
+      store.on('doc', () => {
+        if (store.doc.id === told) return;
+        const notes = takeNotes((told = store.doc.id!));
+        if (notes.length) toast(notes.join(' '), 9000);
+      });
+      if (doc) store.loadDoc(doc);
     });
     this.opened = last.catch(() => undefined).then(() => new Promise((ok) => requestAnimationFrame(() => {
       restorePlace(this.board);
@@ -529,7 +531,7 @@ export class App {
       ok();
     })));
     if (IS_PANE) return;
-    startHousekeeping(this.board);
+    startHousekeeping(this.board, this.opened);
     // A lesson recording cut off when the app closed (battery, crash) can still be saved.
     window.setTimeout(() => void recoverRecordings(this.root), 3000);
     this.split = new Split(

@@ -55,7 +55,9 @@ const INIT = () => {
       v.onsuccess = () => {
         const all = new Map(k.result.map((x, i) => [String(x), v.result[i]]));
         for (const [key, d] of all) if (key.startsWith('nb:')) {
-          const pages = (d.pageKeys ?? []).map((x) => all.get(x));
+          // (the lines of a full page are in parts; a part that is not there: the page is not there)
+          const whole = (p) => (p?.parts ? p.parts.every((x) => all.has(x)) && { ...p, els: [...p.parts.flatMap((x) => all.get(x)), ...p.els] } : p);
+          const pages = (d.pageKeys ?? []).map((x) => whole(all.get(x)));
           const need = pages.flatMap((p) => p?.els.flatMap((e) => (e.type === 'image' ? [e.pdf ? e.pdf.src : e.src] : [])) ?? []).filter((x) => !all.has(x) && !x.startsWith('data:'));
           out[key.slice(3)] = pages.some((p) => !p) ? 'a page is missing' : need.length ? `missing: ${need}` : window.__look({ title: d.title, pages });
         }

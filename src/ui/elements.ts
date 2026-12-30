@@ -1,6 +1,6 @@
 import type { Board } from '../board';
 import { bbox, regroup, translateEl, uid, unionRects } from '../geometry';
-import { get, put } from '../io/idb';
+import { get, getMany, keysUnder, put } from '../io/idb';
 import { renderRegion } from '../renderer';
 import { store } from '../store';
 import type { El } from '../types';
@@ -19,10 +19,16 @@ export interface SavedElement {
   h: number;
 }
 
+/** Each has a record of its own: one that a power cut damages never takes the others with it. */
+const EACH = 'el:';
+/** All of them in one record, as they were kept until 30 December. */
 const KEY = 'elements';
+const before = async (): Promise<SavedElement[]> => (await get<SavedElement[]>(KEY).catch(() => undefined)) ?? [];
 
 export async function listElements(): Promise<SavedElement[]> {
-  return (await get<SavedElement[]>(KEY).catch(() => undefined)) ?? [];
+  const keys = await keysUnder(EACH).catch(() => []);
+  const { got } = await getMany<SavedElement>(keys.reverse());
+  return [...got.filter((e): e is SavedElement => !!e), ...(await before())];
 }
 
 /** Keep the selected pieces under a name. Pictures are written into it, so it never depends on a notebook. */
@@ -40,12 +46,13 @@ export async function keepElements(els: El[], name: string): Promise<void> {
   const w = 240, h = Math.max(60, Math.min(240, Math.round((w * r.h) / Math.max(1, r.w))));
   const pad = Math.max(r.w, r.h) * 0.06;
   const thumb = renderRegion({ bg: store.page.bg, pattern: 'none', els: moved }, { x: -pad, y: -pad, w: r.w + 2 * pad, h: r.h + 2 * pad }, w, h).toDataURL('image/png');
-  const list = await listElements();
-  await put([[KEY, [{ id: uid(), name, els: moved, thumb, w: r.w, h: r.h }, ...list]]]);
+  const id = uid();
+  await put([[EACH + id, { id, name, els: moved, thumb, w: r.w, h: r.h } satisfies SavedElement]]);
 }
 
 export async function removeElement(id: string): Promise<void> {
-  await put([[KEY, (await listElements()).filter((s) => s.id !== id)]]);
+  const old = await before();
+  await put(old.some((s) => s.id === id) ? [[KEY, old.filter((s) => s.id !== id)]] : [], [EACH + id]);
 }
 
 /** Put a kept element in the middle of what is on screen, as one group, selected (ready to move or resize). */

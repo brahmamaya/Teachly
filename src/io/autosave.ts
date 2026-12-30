@@ -1,5 +1,6 @@
 import { store } from '../store';
 import { coverMode, coverStale, newest, pendingMigration, saveNotebookChecked, unreadable, unsaved } from './library';
+import { markClean } from './idb';
 import { doing } from '../hangs';
 import type { Doc } from '../types';
 
@@ -207,11 +208,12 @@ export function startAutosave(isBusy: () => boolean): void {
     clearTimeout(timer);
     void run(false);
   });
-  // When the app is hidden or closed: write right now (a tablet may stop the page any moment after).
+  // When the app is hidden or closed: write right now (a tablet may stop the page any moment after), and last of all
+  // the note that it was put away in order (see freshJournal in idb.ts).
   const flush = () => {
-    if (unsaved.size || dirty()) void saveNow();
+    void (unsaved.size || dirty() || running ? saveNow() : Promise.resolve(true)).then((ok) => (ok && document.visibilityState === 'hidden' ? markClean(true) : undefined)).catch(() => undefined);
   };
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? flush() : void markClean(false).catch(() => undefined)));
   window.addEventListener('pagehide', flush);
   window.addEventListener('freeze', flush);
   // A converted old notebook is written once as soon as it is open.

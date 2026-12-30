@@ -19,12 +19,13 @@ import {
   restoreNotebook,
   saveNotebook,
   isPortrait,
+  drawCover,
   setCover,
   setFavorite,
   setPortrait,
   trashNotebook,
 } from '../io/library';
-import { liteDevice } from '../board';
+import { liteDevice, whenQuiet } from '../board';
 import { COVER_GROUPS, coverById, coverHTML, coverTabsHTML, groupOfCover } from './covers';
 import { newNotebookFlow } from './newnotebook';
 import { askPdfRange } from './pdfrange';
@@ -373,6 +374,7 @@ export class Library {
     }
     // older notebooks that do not know yet if their cover is tall: refresh() looks once
     if (this.el === el && this.list.some((m) => m.cover && m.portrait === undefined)) await this.refresh();
+    else void this.drawCovers();
   }
 
   /**
@@ -460,6 +462,26 @@ export class Library {
       this.list = await listNotebooks(true);
       this.render();
     }
+    void this.drawCovers();
+  }
+
+  private drawing = false;
+  /** Notebooks without a picture (back from a backup file, or from a list a power cut had damaged) get theirs one after the other while the list is open. */
+  private async drawCovers(): Promise<void> {
+    if (this.drawing) return;
+    this.drawing = true;
+    for (const m of this.list.filter((x) => !x.thumb && !x.trashed && !coverById(x.cover) && x.id !== store.doc.id)) {
+      await whenQuiet(500);
+      const got = this.el && (await drawCover(m.id).catch(() => null));
+      if (!got) continue;
+      Object.assign(m, got);
+      const card = this.el?.querySelector<HTMLElement>(`.nb-card[data-id="${m.id}"]`), cover = card?.querySelector('.nb-cover.bare');
+      if (!card || !cover) continue;
+      card.dataset.o = got.portrait ? 'p' : 'l';
+      cover.classList.remove('bare');
+      cover.insertAdjacentHTML('afterbegin', `<img src="${got.thumb}" alt="">`);
+    }
+    this.drawing = false;
   }
 
   private folderOf(m: NotebookMeta): string {
