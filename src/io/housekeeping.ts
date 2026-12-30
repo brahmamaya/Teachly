@@ -1,8 +1,10 @@
-import type { Board } from '../board';
+import { whenQuiet, type Board } from '../board';
 import { trimImageCache } from '../renderer';
 import { store } from '../store';
 import { saveNow } from './autosave';
-import { dropUnusedSources, recoverOrphans } from './library';
+import { freshJournal } from './idb';
+import { dropUnusedSources, recoverOrphans, takeNotes } from './library';
+import { toast } from '../ui/panel';
 import { saveSession } from './session';
 import { doing } from '../hangs';
 
@@ -49,13 +51,21 @@ async function refresh(board: Board): Promise<void> {
   location.reload();
 }
 
-export function startHousekeeping(board: Board): void {
-  // 1. Keep notebooks safe from automatic browser clean-ups.
+/** `opened`: the notebook is on the screen. */
+export function startHousekeeping(board: Board, opened: Promise<unknown>): void {
+  // 1. Keep notebooks safe from automatic browser clean-ups, and from what a power cut leaves behind.
   void (navigator.storage as StorageManager | undefined)?.persist?.().catch(() => {});
+  void freshJournal(() => opened.then(() => whenQuiet(300))).catch(() => undefined);
 
   // 2. Start-up tidy (a little later, never during start).
   window.setTimeout(() => {
-    void doing('tidying storage', () => recoverOrphans().then(() => dropUnusedSources()));
+    void doing('tidying storage', () =>
+      recoverOrphans().then(() => {
+        const notes = takeNotes();
+        if (notes.length) toast(notes.join(' '), 9000);
+        return dropUnusedSources();
+      }),
+    );
     // Old website caches from earlier versions (the current one is kept by the service worker).
     void (async () => {
       try {

@@ -109,16 +109,20 @@ export async function inlinePictures(pages: Page[]): Promise<Page[]> {
   }));
 }
 
+/** The pictures on a page. Looked up once per page as it is: every save asks, and a long notebook has 100,000 lines. */
+const pictures = new WeakMap<Page, ImageEl[]>();
+export function picturesOn(p: Page): ImageEl[] {
+  let l = pictures.get(p);
+  if (!l) pictures.set(p, (l = p.els.filter((e): e is ImageEl => e.type === 'image')));
+  return l;
+}
+
 /** The same notebook, ready to be saved: data-URL pictures replaced by their stored keys. */
 export function withKeys(doc: Doc, keys: Map<string, string>): Doc {
   if (!keys.size) return doc;
   const swap = (e: El): El => (e.type === 'image' && keys.has(e.src) ? ({ ...e, src: keys.get(e.src)! } as ImageEl) : e);
-  return { ...doc, pages: doc.pages.map((p) => (p.els.some((e) => e.type === 'image' && keys.has(e.src)) ? { ...p, els: p.els.map(swap) } : p)) };
+  return { ...doc, pages: doc.pages.map((p) => (picturesOn(p).some((e) => keys.has(e.src)) ? { ...p, els: p.els.map(swap) } : p)) };
 }
 
 /** Every data-URL picture on the notebook's pages. */
-export function dataPictures(doc: Doc): string[] {
-  const out: string[] = [];
-  for (const p of doc.pages) for (const e of p.els) if (e.type === 'image' && e.src.startsWith('data:')) out.push(e.src);
-  return out;
-}
+export const dataPictures = (doc: Doc): string[] => doc.pages.flatMap((p) => picturesOn(p).flatMap((e) => (e.src.startsWith('data:') ? [e.src] : [])));
