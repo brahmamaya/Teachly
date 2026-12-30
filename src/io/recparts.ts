@@ -1,4 +1,4 @@
-import { allKeys, db, put, STORE } from './idb';
+import { get, getUnder, keysUnder, put, under } from './idb';
 
 // A lesson video is written to the device piece by piece while it records (key rec:<id>:<n>, one piece a second),
 // so even a two-hour lesson never has to sit in the memory: the app stays light and smooth. When the recording
@@ -48,40 +48,18 @@ export class RecParts {
 }
 
 /** Every stored piece of a recording, in order. */
-async function readParts(id: string): Promise<Blob[]> {
-  const d = await db();
-  return new Promise((resolve, reject) => {
-    const req = d.transaction(STORE).objectStore(STORE).getAll(IDBKeyRange.bound(`rec:${id}:`, `rec:${id}:~`));
-    req.onsuccess = () => resolve(req.result as Blob[]);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-export async function clearParts(id: string): Promise<void> {
-  const d = await db();
-  await new Promise<void>((resolve, reject) => {
-    const tx = d.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).delete(IDBKeyRange.bound(`rec:${id}:`, `rec:${id}:~`));
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
+const readParts = (id: string): Promise<Blob[]> => getUnder<Blob>(`rec:${id}:`);
+export const clearParts = (id: string): Promise<void> => put([], [under(`rec:${id}:`)]);
 
 /** Recordings whose pieces are still on the device: id, file type, and whether the video was already saved. */
 export async function leftRecordings(): Promise<{ id: string; type: string; saved: boolean; start: number }[]> {
-  const keys = (await allKeys()).filter((k) => k.startsWith('rec:'));
-  const ids = [...new Set(keys.map((k) => k.split(':')[1]))];
-  const d = await db();
-  const out: { id: string; type: string; saved: boolean; start: number }[] = [];
-  for (const id of ids) {
-    const meta = await new Promise<RecMeta | undefined>((resolve) => {
-      const req = d.transaction(STORE).objectStore(STORE).get(`recmeta:${id}`);
-      req.onsuccess = () => resolve(req.result as RecMeta | undefined);
-      req.onerror = () => resolve(undefined);
-    });
-    out.push({ id, type: meta?.type ?? 'video/webm', saved: !!meta?.saved, start: meta?.start ?? 0 });
-  }
-  return out;
+  const ids = [...new Set((await keysUnder('rec:')).map((k) => k.split(':')[1]))];
+  return Promise.all(
+    ids.map(async (id) => {
+      const meta = await get<RecMeta>(`recmeta:${id}`).catch(() => undefined);
+      return { id, type: meta?.type ?? 'video/webm', saved: !!meta?.saved, start: meta?.start ?? 0 };
+    }),
+  );
 }
 
 interface RecMeta {

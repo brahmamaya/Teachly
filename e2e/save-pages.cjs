@@ -77,8 +77,8 @@ const { check, finish } = require('./lib.cjs');
   await p.waitForTimeout(2500);
   s = await shape();
   check('a deleted page stays deleted and a moved page stays moved after a reload', s.n === 199 && s.ids === want.ids, `${s.n} pages`);
-  const recs = await p.evaluate(async (id) => { const keys = await new Promise((ok) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => ok(q.result.map(String)); }; }); return keys.filter((k) => k.startsWith(`pg:${id}:`)).length; }, id);
-  check('…and the deleted page\'s record is gone (one record per page)', recs === 199, `${recs} records`);
+  const recs = await p.evaluate(async (id) => { const keys = await new Promise((ok) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => ok(q.result.map(String)); }; }); return [keys.filter((k) => k.startsWith(`pg:${id}:`) && !k.includes('\u0001')).length, keys.filter((k) => k.startsWith(`pg:${id}:pg9`) && !/^pg9\d/.test(k.split(':')[2])).length]; }, id);
+  check('…and the deleted page\'s record is gone (one record per page)', recs.join() === '199,0', `${recs} records`);
   // an older notebook (pages stored inside the notebook) still opens, and is converted when saved
   const old = await p.evaluate(async () => {
     const { library, store, autosave } = window.__teachly;

@@ -268,9 +268,10 @@ function getPath(el: PathEl): Path2D {
 // Images
 
 const images = new Map<string, HTMLImageElement>();
-let onAssetLoad: () => void = () => {};
+let onAssetLoad: (src?: string) => void = () => {};
 
-export function setAssetLoadCallback(fn: () => void): void {
+/** `fn` gets the picture that has come in (none: several may have). */
+export function setAssetLoadCallback(fn: (src?: string) => void): void {
   onAssetLoad = fn;
 }
 
@@ -338,7 +339,7 @@ export function getImage(src: string): HTMLImageElement {
     img.decoding = 'async';
     img.onload = () => {
       lows.delete(src);
-      onAssetLoad();
+      onAssetLoad(src);
     };
     images.set(src, img);
     if (src.startsWith('pdfp:') || src.startsWith('asset:')) {
@@ -347,7 +348,7 @@ export function getImage(src: string): HTMLImageElement {
         if (images.get(src) !== mine || (mine.complete && mine.naturalWidth)) return;
         const lo = new Image();
         lo.decoding = 'async';
-        lo.onload = () => images.get(src) === mine && !mine.naturalWidth && onAssetLoad();
+        lo.onload = () => images.get(src) === mine && !mine.naturalWidth && onAssetLoad(src);
         lo.src = url;
         lows.set(src, lo);
       };

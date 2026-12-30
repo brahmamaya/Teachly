@@ -1,4 +1,5 @@
 import { bbox } from './geometry';
+import { picturesOn } from './io/assets';
 import { Instruments } from './instruments';
 import { PAGE, setPageSize } from './page';
 import { drawBackground, drawEls, setAssetLoadCallback, setLazyImageLoader } from './renderer';
@@ -237,7 +238,9 @@ export class Board {
     this.resize();
     // Pages of a kept PDF are drawn when first shown (pdf.js loads only then).
     setLazyImageLoader((src, early) => (src.startsWith('asset:') ? import('./io/assets').then((m) => m.assetURL(src)) : import('./io/pdfpages').then((m) => m.pageURL(src, early))));
-    setAssetLoadCallback(() => {
+    setAssetLoadCallback((src) => {
+      // (one of another notebook, for its cover: a full page is not drawn again for that)
+      if (src && !store.doc.pages.some((p) => picturesOn(p).some((e) => e.src === src))) return;
       this.inkState = null;
       this.invalidate('ink');
     });

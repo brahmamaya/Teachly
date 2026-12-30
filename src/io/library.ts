@@ -1,10 +1,10 @@
 import { uid } from '../geometry';
-import { dataPictures, storePictures, withKeys } from './assets';
-import { allKeys, atomic, db, get, put, serial, STORE } from './idb';
+import { dataPictures, picturesOn, storePictures, withKeys } from './assets';
+import { atomic, get, getMany, getUnder, has, keysUnder, look, put, serial, under } from './idb';
 import { migrateDoc, SCHEMA } from './migrate';
-import { imagesReady, pageRegion, renderRegion } from '../renderer';
+import { forgetImage, imagesReady, pageRegion, renderRegion } from '../renderer';
 import { PAGE } from '../page';
-import { newPage, pageRect } from '../store';
+import { newPage, pageRect, store } from '../store';
 import { IS_PANE, paneKey, splitHost } from '../pane';
 
 /** A split screen is open (or comes back on start). */
@@ -16,12 +16,18 @@ const readSplitOpen = (): boolean => {
   }
 };
 import type { KeptPdf } from './bundle';
-import type { Doc, ImageEl, Page } from '../types';
+import type { Doc, El, ImageEl, Page } from '../types';
 import { doing } from '../hangs';
 
 // On-device notebook library (IndexedDB). Unlimited notebooks, each saved
-// on its own, plus a small index with titles and cover pictures so the
-// library opens instantly even with hundreds of notebooks.
+// on its own, with a small entry (title, cover picture) so the library opens
+// instantly even with hundreds of notebooks.
+//
+// No record a save writes is shared by two notebooks, and none is bigger than about 60 KB. The browser keeps a bigger
+// one in a file of its own, and a power cut at the wrong moment takes that file: the record can never be read again, and
+// every transaction that touches it fails. The list of all notebooks with their covers was one such record, written at
+// every save: once its file was gone nothing could be saved any more ("Not saved") and all notebooks seemed deleted
+// (owner's board, 19 and 21 December).
 
 export interface NotebookMeta {
   id: string;
@@ -40,6 +46,8 @@ export interface NotebookMeta {
   portrait?: boolean;
   /** Starred by the teacher (shows in Favorites). */
   fav?: boolean;
+  /** The stored pictures and PDFs its pages use. Missing = last saved before 30 December: the one list of then (SRCREFS) tells it. '?' among them = not known. */
+  uses?: string[];
 }
 
 export interface Folder {
@@ -48,21 +56,125 @@ export interface Folder {
   created: number;
 }
 
-const INDEX = 'library';
+/** A notebook's entry in My notebooks. */
+const ENTRY = 'nm:';
+/** The list of all entries in one record, as it was kept until 30 December. */
+const OLD_LIST = 'library';
 // (the second side of a split screen remembers its own last notebook)
 const LAST = paneKey('teachly.lastNotebook');
 const FOLDERS = 'folders';
-/** Original PDF files kept for exports: key → ids of the notebooks using it. */
+/** Which notebooks use a stored picture or PDF (key → ids), kept in one record for all of them until 30 December. */
 const SRCREFS = 'srcrefs';
 
 /** Notebooks, newest first. Ones in the trash only when asked for. */
 export async function listNotebooks(withTrash = false): Promise<NotebookMeta[]> {
   try {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    return list.filter((m) => withTrash || !m.trashed).sort((a, b) => b.updated - a.updated);
+    return (await entries()).filter((m) => withTrash || !m.trashed).sort((a, b) => b.updated - a.updated);
   } catch {
     return [];
   }
+}
+
+/** Every notebook's entry. */
+async function entries(): Promise<NotebookMeta[]> {
+  const left = await oneEach();
+  const list = await getUnder<NotebookMeta>(ENTRY).catch(async () => {
+    const { broken } = await getMany(await keysUnder(ENTRY));
+    left.push(...(await bringBack(broken)));
+    return (await getMany<NotebookMeta>(await keysUnder(ENTRY))).got.filter((m): m is NotebookMeta => !!m);
+  });
+  const ids = new Set(list.map((m) => m.id));
+  return [...list, ...left.filter((m) => !ids.has(m.id))];
+}
+/**
+ * An entry for each notebook in the one list of all notebooks, if there is one (from before 30 December, or a window that
+ * still runs that version). Returns the ones that could not be written (a full device): they are still only in that list.
+ */
+const oneEach = (): Promise<NotebookMeta[]> => (parting ??= takeOver().finally(() => (parting = null)));
+/** (whoever asks meanwhile waits for the same one: making the list anew reads every notebook) */
+let parting: Promise<NotebookMeta[]> | null = null;
+async function takeOver(): Promise<NotebookMeta[]> {
+  if (!(await has(OLD_LIST))) return [];
+  const { got: [old], broken } = await getMany<NotebookMeta[]>([OLD_LIST]);
+  if (broken.length) return bringBack(broken);
+  const list = Array.isArray(old) ? old : [];
+  try {
+    await atomic<void>((os) => {
+      for (const m of list) {
+        const nb = os.getKey(`nb:${m.id}`), r = os.get(ENTRY + m.id);
+        r.onsuccess = () => {
+          const mine = r.result as NotebookMeta | undefined;
+          // (what it uses is not taken over: that version may have saved it with other pictures since)
+          if (nb.result !== undefined && (!mine || mine.updated < m.updated)) os.put({ ...m, thumb: m.thumb || mine?.thumb || '', folder: m.folder || mine?.folder || '' }, ENTRY + m.id);
+        };
+      }
+      os.delete(OLD_LIST);
+    });
+    return [];
+  } catch {
+    return list;
+  }
+}
+/** When an id was made (ids begin with the time), 0 if it does not say. */
+const madeAt = (id: string): number => {
+  const t = parseInt(id.slice(0, 8), 36);
+  return t > 1.6e12 && t < Date.now() + 86_400_000 ? t : 0;
+};
+/**
+ * Every notebook on the device that has no entry gets one, made from the notebook itself: title, pages and time are right,
+ * its folder, star and cover were only in the entry. `broken`: entries, or the one list, that cannot be read any more; they
+ * go in the same step. Returns the ones that could not be written (a full device).
+ */
+async function bringBack(broken: string[] = []): Promise<NotebookMeta[]> {
+  for (const k of broken) unreadable.add(k);
+  const have = new Set((await keysUnder(ENTRY)).filter((k) => !broken.includes(k)));
+  const ids = (await keysUnder('nb:')).map((k) => k.slice(3)).filter((id) => !have.has(ENTRY + id));
+  if (!ids.length && !broken.length) return [];
+  const back: NotebookMeta[] = [], again: string[] = [];
+  const add = async (id: string, head?: StoredHead) => {
+    const pages = head?.pageKeys ?? (head ? [] : await pagesOf(id));
+    const n = pages.length || head?.pages?.length;
+    if (!n) return;
+    const updated = Math.max(madeAt(id), ...(head?.pages ?? []).map((p) => madeAt(p.id ?? '')), ...pages.map((k) => madeAt(k.slice(4 + id.length)))) || Date.now();
+    // (what it uses: seen here if it holds its pages itself; else the old record of all notebooks knows, as long as today's version has never saved on this device)
+    const uses = head?.pages?.length && head.pages.every((p) => Array.isArray(p.els)) ? usedKeys(head) : broken.includes(OLD_LIST) && !have.size ? undefined : ['?'];
+    back.push({ id, title: head?.title || 'Recovered notebook', updated, pages: n, thumb: '', folder: '', ...(uses && { uses }) });
+  };
+  // (one at a time: a notebook not saved since November holds all of its pages itself, and a board has little memory)
+  for (const id of ids) {
+    const { got: [head], broken: lost } = await getMany<StoredHead>([`nb:${id}`], []);
+    if (lost.length) again.push(id);
+    else await add(id, head);
+  }
+  const { got } = await getMany<StoredHead>(again.map((id) => `nb:${id}`));
+  for (const [i, id] of again.entries()) await add(id, got[i]);
+  try {
+    let n = 0;
+    await atomic<void>((os) => {
+      for (const k of broken) os.delete(k);
+      for (const m of back) {
+        const r = os.getKey(ENTRY + m.id);
+        r.onsuccess = () => r.result === undefined && (n++, os.put(m, ENTRY + m.id));
+      }
+    });
+    if (n) listNotes.push(`${n} notebook${n === 1 ? ' was' : 's were'} missing from My notebooks (a power cut can damage the list) and ${n === 1 ? 'is' : 'are'} back.`);
+    return [];
+  } catch {
+    return back;
+  }
+}
+/** Change the entries of these notebooks (nothing in the notebooks themselves). */
+async function change(ids: string[], to: (m: NotebookMeta) => NotebookMeta): Promise<void> {
+  const left = await oneEach();
+  await atomic<void>((os) => {
+    for (const id of ids) {
+      const r = os.get(ENTRY + id);
+      r.onsuccess = () => {
+        const m = (r.result as NotebookMeta | undefined) ?? left.find((x) => x.id === id);
+        if (m) os.put(to(m), ENTRY + id);
+      };
+    }
+  });
 }
 
 // Covers are only redrawn when the first page actually changed.
@@ -73,16 +185,16 @@ export const coverMode = { final: false };
 export function coverStale(doc: Doc): boolean {
   return !covers.has(doc.pages[0]);
 }
-async function coverThumb(doc: Doc): Promise<string> {
+async function coverThumb(doc: Doc, now = coverMode.final, wait = 2500): Promise<string> {
   const first = doc.pages[0];
   const known = covers.get(first);
   if (known !== undefined) return known;
   // never while the teacher works (a whole page drawn and encoded at once was a jolt every half minute while
   // writing on a full page); the old cover stays until the app is left, hidden or the notebook list is opened
-  if (!coverMode.final) return '';
+  if (!now) return '';
   try {
     // Pictures come from the device when first drawn: wait for them, or the cover would be blank.
-    const ready = await imagesReady(first, 2500);
+    const ready = await imagesReady(first, wait);
     // In the page's own shape (a tall A4 notebook gets a tall cover), at most 240 × 180.
     const r = pageRegion(first.els, pageRect(first, doc));
     const k = Math.min(240 / r.w, 180 / r.h);
@@ -94,13 +206,28 @@ async function coverThumb(doc: Doc): Promise<string> {
   }
 }
 
+/** A notebook that has no picture in the list (it came back from a backup, or its entry was lost) gets one from its first page. */
+export async function drawCover(id: string): Promise<{ thumb: string; portrait: boolean } | null> {
+  const raw = (await readDoc(id, 1).catch(() => undefined))?.doc;
+  if (!raw?.pages?.length) return null;
+  const { doc } = migrateDoc(raw);
+  const thumb = await coverThumb(doc, true, 8000), portrait = isPortrait(doc);
+  // (its pictures are let go of again: a page of a book takes 20 MB)
+  const open = new Set(store.doc.pages.flatMap((p) => picturesOn(p).map((e) => e.src)));
+  for (const e of picturesOn(doc.pages[0])) if (!open.has(e.src)) forgetImage(e.src);
+  if (!thumb) return null;
+  // (a picture that did not come in time: shown without it for now, and drawn again the next time)
+  if (!coverStale(doc)) await serial(() => change([id], (m) => ({ ...m, thumb: m.thumb || thumb, portrait }))).catch(() => undefined);
+  return { thumb, portrait };
+}
+
 /** Notebooks that still have to be written although nothing was changed in them: repaired / converted when opened, or just opened from a file. */
 export const pendingMigration = new Set<string>();
-const migrationNotes = new Map<string, string[]>();
-/** What happened to an old notebook when it was opened (shown once). */
-export function takeMigrationNotes(id: string): string[] {
-  const n = migrationNotes.get(id) ?? [];
-  migrationNotes.delete(id);
+const openNotes = new Map<string, string[]>(), listNotes: string[] = [];
+/** What had to be repaired: in the list of notebooks, and in this notebook when it was opened (told once). */
+export function takeNotes(id = ''): string[] {
+  const n = [...listNotes.splice(0), ...(openNotes.get(id) ?? [])];
+  openNotes.delete(id);
   return n;
 }
 
@@ -109,9 +236,75 @@ export function takeMigrationNotes(id: string): string[] {
 // pages that changed since the last save: writing the whole notebook every time took the app away for up to a second
 // on a board once a lesson had grown to hundreds of pages, and the board began to hang during long lessons.
 // A page also has a second place (the same key with "@" at its end), used when a save has to go in small parts.
+// The lines of a full page (often 200 to 500 KB) are in parts: each part is written once and then stays as it is; the page
+// record lists them and holds only the last lines itself. So the next line written costs one small record, however full
+// the page, and nothing is ever big enough for a file of its own (see the top).
 
 /** The stored notebook: everything but the pages, which are listed by key. */
 type StoredHead = Doc & { pageKeys?: string[] };
+/** A stored page: the pieces in its parts come first, then its own. */
+type StoredPage = Page & { parts?: string[] };
+/** Between a page's key and the name of a part. */
+const PART = '\u0001';
+/** A part, or what the page record holds itself, is at most about this many bytes (the browser's limit is 65,536). */
+const BIG = 52_000;
+/** The most bytes a piece takes when it is stored (a number of a line: up to 13). */
+const weight = (e: El): number =>
+  e.type === 'path' ? 300 + e.pts.length * 13 + (e.rings || e.graph ? JSON.stringify([e.rings, e.graph]).length * 2 : 0) : e.type === 'image' ? 900 + (e.tex?.s.length ?? 0) * 2 : 400 + JSON.stringify(e).length * 2;
+/** The page a page record or a part belongs to. */
+const baseOf = (key: string): string => key.split(PART)[0].replace(/@$/, '');
+/** A page's other place. */
+const otherPlace = (key: string): string => (key.endsWith('@') ? key.slice(0, -1) : `${key}@`);
+/** The pages of a notebook that are on the device, in the order they were made (one that is in both places: the later one). */
+const pagesOf = async (id: string): Promise<string[]> => [...new Map((await keysUnder(`pg:${id}:`)).filter((k) => !k.includes(PART)).map((k) => [baseOf(k), k])).values()];
+
+interface Part {
+  key: string;
+  els: El[];
+  size: number;
+}
+/** The parts on the device, found by their first piece. Pieces never change (a changed one is a new object), so a part is still right as long as its pieces follow each other on the page. */
+const partOf = new WeakMap<El, Part>();
+/** How a page was cut last (a save that failed is tried again with the same parts). */
+const cuts = new WeakMap<Page, { base: string; parts: Part[] }>();
+/** Cut a page into parts, from its first piece on; the pieces after the last part stay in the page record. The parts already on the device are used again wherever they are still right. */
+function cut(base: string, page: Page): Part[] {
+  const last = cuts.get(page);
+  if (last?.base === base) return last.parts;
+  const { els } = page, parts: Part[] = [];
+  /** The part on the device that begins with piece i, if all of it is still on the page like that. */
+  const there = (i: number): Part | undefined => {
+    const p = partOf.get(els[i]);
+    return p?.key.startsWith(base + PART) && p.els.every((e, k) => e === els[i + k]) ? p : undefined;
+  };
+  let from = 0, size = 0;
+  const end = (to: number) => {
+    if (to > from) {
+      const p = there(from);
+      parts.push(p?.els.length === to - from ? p : { key: `${base}${PART}${uid()}`, els: els.slice(from, to), size });
+    }
+    from = to;
+    size = 0;
+  };
+  for (let i = 0; i < els.length; ) {
+    const p = there(i);
+    // (what fits together goes into one part, or a page rubbed out here and there would end in crumbs)
+    if (p && p.size > BIG / 4 && (!size || size + p.size > BIG)) {
+      end(i);
+      size = p.size;
+      end((i += p.els.length));
+      continue;
+    }
+    const w = weight(els[i]);
+    if (size && size + w > BIG) end(i);
+    size += w;
+    i++;
+  }
+  if (size > BIG) end(els.length); // (one very long line: the page record itself stays small)
+  cuts.set(page, { base, parts });
+  return parts;
+}
+
 /**
  * Pages of each notebook that are on the device exactly as they are now (page object → the key it is stored under): only
  * those of the last save. A page as it was before (Undo brings back that very object) is not there any more, and is written again.
@@ -126,32 +319,82 @@ function pageKeys(id: string, pages: Page[]): string[] {
     return `pg:${id}:${p.id}${n ? `~${n}` : ''}`;
   });
 }
-/** Read several keys in one go. */
-async function getMany<T>(keys: string[]): Promise<(T | undefined)[]> {
-  const out: (T | undefined)[] = new Array(keys.length);
-  await atomic<void>((os) => {
-    keys.forEach((k, i) => {
-      const r = os.get(k);
-      r.onsuccess = () => (out[i] = r.result as T | undefined);
+/** Pages shown in the place of one that could not be read. Its record stays as it is until something is written on the page (the device may only have been slow). */
+const standIn = new WeakSet<Page>();
+/** A stored notebook with its pages put back, and the key of each (stored either way: pages listed by key, or inside as before). `first`: only so many pages. */
+async function readDoc(id: string, first = Infinity): Promise<{ doc: Doc; keys?: string[] } | undefined> {
+  const got = new Map<string, unknown>();
+  const partsIn = (k: string) => (got.get(k) as StoredPage | undefined)?.parts ?? [];
+  let head: StoredHead | undefined, keys: string[] = [];
+  try {
+    await look<void>((os) => {
+      const read = (k: string, then?: () => void) => {
+        const r = os.get(k);
+        r.onsuccess = () => (got.set(k, r.result), then?.());
+      };
+      read(`nb:${id}`, () => {
+        head = got.get(`nb:${id}`) as StoredHead | undefined;
+        keys = head?.pageKeys?.slice(0, first) ?? [];
+        for (const k of keys) read(k, () => partsIn(k).forEach((x) => read(x)));
+      });
     });
-  });
-  return out;
-}
-/** A stored notebook with its pages put back (stored either way: pages listed by key, or inside as before). */
-async function readDoc(key: string): Promise<{ doc: Doc; keys?: string[] } | undefined> {
-  const head = await get<StoredHead>(key);
+  } catch {
+    // one of them cannot be read (see getMany): the others, one by one
+    const some = async (list: string[]) => {
+      const { got: values, broken } = await getMany(list);
+      list.forEach((k, i) => got.set(k, values[i]));
+      for (const k of broken) unreadable.add(k);
+      return broken.length > 0;
+    };
+    const noHead = await some([`nb:${id}`]);
+    head = got.get(`nb:${id}`) as StoredHead | undefined;
+    // (the notebook's own record is gone: its pages are still there)
+    keys = (head?.pageKeys ?? (noHead ? await pagesOf(id) : [])).slice(0, first);
+    await some(keys);
+    await some(keys.flatMap(partsIn));
+    if (noHead && keys.length) {
+      await some([ENTRY + id, `rv:${id}`]);
+      head = { version: 1, title: (got.get(ENTRY + id) as NotebookMeta | undefined)?.title ?? 'Recovered notebook', schema: SCHEMA, rev: got.get(`rv:${id}`) as number | undefined, pages: [], pageKeys: keys };
+    }
+  }
   if (!head) return undefined;
   if (!Array.isArray(head.pageKeys)) return { doc: head };
-  const got = await getMany<Page>(head.pageKeys);
-  const keys = head.pageKeys.filter((_, i) => !!got[i]);
-  const { pageKeys: _k, ...doc } = head;
-  return { doc: { ...doc, pages: got.filter((p): p is Page => !!p) }, keys };
+  const pages = keys.map((k): Page | undefined => {
+    const p = got.get(k) as StoredPage | undefined;
+    if (!p?.parts) return p;
+    const { parts, ...page } = p;
+    const mine = parts.map((key) => ({ key, els: got.get(key) })).filter((x): x is Part => !!(x.els as El[] | undefined)?.length);
+    for (const x of mine) partOf.set(x.els[0], { ...x, size: x.els.reduce((n, e) => n + weight(e), 0) });
+    const whole: Page = { ...page, els: [...mine.flatMap((x) => x.els), ...page.els] };
+    if (mine.length < parts.length) standIn.add(whole);
+    return whole;
+  });
+  const { pageKeys: _k, ...rest } = head;
+  return { doc: { ...rest, pages: fillGaps(pages, keys) }, keys };
 }
-/** All page records of these notebooks (to remove them with the notebook). */
-async function pageRecords(ids: string[]): Promise<string[]> {
-  if (!ids.length) return [];
-  return (await allKeys()).filter((k) => ids.some((id) => k.startsWith(`pg:${id}:`)));
+/**
+ * An empty page in the place of each one that could not be read, so every other page keeps its number. Between two pages
+ * of one PDF it is certain which of its pages was there: that one is shown again (only the writing on it is gone).
+ */
+function fillGaps(pages: (Page | undefined)[], keys: string[]): Page[] {
+  const sheet = (p?: Page) => p && picturesOn(p).find((e) => e.pdf);
+  return pages.map((p, i) => {
+    if (p) return p;
+    let a = i, b = i;
+    while (a > 0 && !pages[a]) a--;
+    while (b < pages.length - 1 && !pages[b]) b++;
+    const near = pages[a] ?? pages[b], before = sheet(pages[a]), after = sheet(pages[b]);
+    const page: Page = { id: baseOf(keys[i]).replace(/^pg:[^:]*:|~\d+$/g, ''), bg: near?.bg ?? '#000000', pattern: near?.pattern ?? 'none', els: [], ...(near?.shape ? { shape: near.shape } : {}) };
+    if (before?.pdf && after?.pdf && before.pdf.src === after.pdf.src && after.pdf.page - before.pdf.page === b - a) {
+      const pdf = { src: before.pdf.src, page: before.pdf.page + i - a };
+      page.els.push({ ...before, id: uid(), src: `pdfp:${pdf.src}:${pdf.page}`, pdf });
+    }
+    standIn.add(page);
+    return page;
+  });
 }
+/** Everything of a notebook but what others may use too (pictures, PDFs). */
+const recordsOf = (id: string): (string | IDBKeyRange)[] => [ENTRY + id, `nb:${id}`, `rv:${id}`, under(`pg:${id}:`), under(`bak:${id}:`)];
 
 /** Original notebook data of every notebook that was converted: bak:<id>:v<format>. */
 const backupKey = (id: string, v: number) => `bak:${id}:v${v}`;
@@ -178,106 +421,119 @@ export function newest(doc: Doc): void {
 /** A notebook deleted for good: nothing of it waits any more. */
 const forget = (id: string) => [unsaved, theirs()].forEach((m) => m?.delete(id));
 
-/** Records found unreadable while saving (shown in the save error, so a photo of it says what is wrong). */
+/** Records found unreadable (shown in the save error, so a photo of it says what is wrong). */
 export const unreadable = new Set<string>();
+/** A save the device has not answered after so long is given up and tried again (ms). */
+const PATIENCE = 30_000;
 
 /**
  * One notebook write, all or nothing:
  *  1. its pictures are stored (own transaction; if that fails nothing else is touched),
- *  2. then the notebook, the library list and the list of what it uses are written in ONE
+ *  2. then the notebook, its changed pages and its entry in the list are written in ONE
  *     transaction, and only if no newer revision of the notebook is already stored.
  * Writes run one after another, so an older save can never finish after a newer one.
  */
 async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; saved: boolean }> {
   const doc = input.id ? input : { ...input, id: uid() };
   const id = doc.id!;
-  const keys = await storePictures(dataPictures(doc));
-  const stored: Doc = { ...withKeys(doc, keys), schema: SCHEMA, rev: doc.rev ?? 0 };
+  const pics = await storePictures(dataPictures(doc));
+  const stored: Doc = { ...withKeys(doc, pics), schema: SCHEMA, rev: doc.rev ?? 0 };
   const thumb = await coverThumb(doc);
   const uses = usedKeys(stored);
+  for (const k of uses) mayReturn.add(k);
+  const left = await oneEach();
   // only the pages that changed since the last save are written; the notebook lists its pages by key
   const known = onDevice.get(id);
-  const keysNow = pageKeys(id, stored.pages).map((k, i) => (known?.get(doc.pages[i]) === `${k}@` ? `${k}@` : k));
-  const changed = stored.pages.map((p, i): [string, Page, Page] => [keysNow[i], p, doc.pages[i]]).filter(([k, , original]) => known?.get(original) !== k);
+  const bases = pageKeys(id, stored.pages);
+  const keys = bases.map((k, i) => (known?.get(doc.pages[i]) === `${k}@` ? `${k}@` : k));
+  const changed = doc.pages.flatMap((p, i) => {
+    if (known?.get(p) === keys[i]) return [];
+    const { els } = stored.pages[i], parts = cut(bases[i], p);
+    let at = 0;
+    const puts = parts.map((x): [string, El[]] => [x.key, els.slice(at, (at += x.els.length))]);
+    const page: StoredPage = at ? { ...stored.pages[i], els: els.slice(at), parts: parts.map((x) => x.key) } : stored.pages[i];
+    return [{ i, page, parts, puts }];
+  });
   const { pages: _pages, ...rest } = stored;
-  const head: StoredHead = { ...rest, pages: [], pageKeys: keysNow };
-  const write = (pagesNow: [string, Page, Page][]) => atomic<boolean>((os, done, guard) => {
-    // A record the device can no longer read (seen on a classroom board: every save failed with "Storage error")
-    // must not stop the notebook from being saved: it is treated as missing, and a list that could not be read is
-    // left as it is rather than replaced by a shorter one.
-    const read = (key: string, ok: (v: unknown, readable: boolean) => void) => {
+  const head: StoredHead = { ...rest, pages: [], pageKeys: keys };
+  /** Records of this notebook that can no longer be read: they are written new without being asked for (that would end the whole write). */
+  const bad = new Set<string>();
+  const write = (withPages = true) => atomic<boolean>((os, done, guard) => {
+    const read = <T>(key: string, then: (v?: T) => void) => {
+      if (bad.has(key)) return then();
       const r = os.get(key);
-      r.onsuccess = guard(() => ok(r.result, true));
-      r.onerror = (ev) => {
-        ev.preventDefault(); // keep the write going
-        ev.stopPropagation();
-        unreadable.add(`${key} (${r.error?.name ?? 'error'})`);
-        guard(() => ok(undefined, false))();
-      };
+      r.onsuccess = guard(() => then(r.result as T | undefined));
     };
-    const proceed = (curRev: number | undefined) => {
+    const keysIn = (prefix: string, then: (keys: string[]) => void) => {
+      const r = os.getAllKeys(under(prefix));
+      r.onsuccess = guard(() => then(r.result.map(String)));
+    };
+    const proceed = (curRev?: number) => {
       // A newer revision is already stored (another window, a slow older save): keep it.
       if (curRev !== undefined && curRev > (stored.rev ?? 0)) return done(false);
-      read(INDEX, (listV, listOk) => {
-        read(SRCREFS, (refsV, refsOk) => {
-          const list = (listV as NotebookMeta[] | undefined) ?? [];
-          const prev = list.find((m) => m.id === id);
-          const meta: NotebookMeta = { id, title: doc.title, updated: Date.now(), pages: doc.pages.length, thumb: thumb || prev?.thumb || '', folder: folder ?? prev?.folder ?? '', portrait: isPortrait(doc) };
-          if (prev?.trashed) meta.trashed = prev.trashed;
-          if (prev?.cover) meta.cover = prev.cover;
-          if (prev?.fav) meta.fav = true;
-          const refs = (refsV as Record<string, string[]> | undefined) ?? {};
-          for (const k of Object.keys(refs)) refs[k] = refs[k].filter((x) => x !== id);
-          for (const k of uses) (refs[k] ??= []).push(id);
-          for (const k of Object.keys(refs)) if (!refs[k].length) {
-            delete refs[k];
-            mayReturn.add(k);
-          }
-          for (const [k, page] of pagesNow) {
-            os.put(page, k);
-            os.delete(`${k}@`); // (also one left there by a save in parts that did not get to its end)
-          }
-          // pages taken out of the notebook since the last save are removed
-          read(`nb:${id}`, (headV) => {
-            const before = (headV as StoredHead | undefined)?.pageKeys ?? [];
-            const now = new Set(keysNow);
-            for (const k of before) if (!now.has(k)) os.delete(k);
-            os.put(head, `nb:${id}`);
-          });
-          os.put(stored.rev ?? 0, `rv:${id}`);
-          if (listOk) os.put([meta, ...list.filter((m) => m.id !== id)], INDEX);
-          if (refsOk) os.put(refs, SRCREFS);
-          done(true);
-        });
+      read<NotebookMeta>(ENTRY + id, (mine) => {
+        const prev = mine ?? left.find((m) => m.id === id);
+        const meta: NotebookMeta = { id, title: doc.title, updated: Date.now(), pages: doc.pages.length, thumb: thumb || prev?.thumb || '', folder: folder ?? prev?.folder ?? '', portrait: isPortrait(doc), uses };
+        // (a page that could not be read is still listed: so is what it uses)
+        if (doc.pages.some((p) => standIn.has(p) && known?.has(p))) meta.uses = [...new Set([...uses, ...(prev?.uses ?? ['?'])])];
+        if (prev?.trashed) meta.trashed = prev.trashed;
+        if (prev?.cover) meta.cover = prev.cover;
+        if (prev?.fav) meta.fav = true;
+        os.put(meta, ENTRY + id);
       });
+      for (const { i, page, puts } of changed) {
+        if (withPages) os.put(page, keys[i]);
+        os.delete(otherPlace(keys[i])); // (also one left there by a save in small parts that did not get to its end)
+        // its parts: the new ones, and any that is not there any more (after Undo); the ones it no longer has go
+        keysIn(bases[i] + PART, (there) => {
+          const old = new Set(there);
+          for (const [k, els] of puts) if (!old.delete(k)) os.put(els, k);
+          for (const k of old) os.delete(k);
+        });
+      }
+      // pages taken out of the notebook since the last save are removed
+      read<StoredHead>(`nb:${id}`, (before) => {
+        const now = new Set(keys), pages = new Set(bases);
+        const clear = (was: string[]) => {
+          for (const k of was) if (!pages.has(baseOf(k))) os.delete(under(baseOf(k) + PART));
+          for (const k of was) if (!now.has(k) && !k.includes(PART)) os.delete(k);
+        };
+        if (before) clear(before.pageKeys ?? []);
+        else keysIn(`pg:${id}:`, clear);
+        os.put(head, `nb:${id}`);
+      });
+      os.put(stored.rev ?? 0, `rv:${id}`);
+      done(true);
     };
-    read(`rv:${id}`, (rv) => {
+    read<number>(`rv:${id}`, (rv) => {
       if (typeof rv === 'number') return proceed(rv);
       // A notebook saved before revision notes existed: read it once.
-      read(`nb:${id}`, (old) => proceed((old as Doc | undefined)?.rev === undefined ? (old ? 0 : undefined) : (old as Doc).rev));
+      read<Doc>(`nb:${id}`, (old) => proceed(old && (old.rev ?? 0)));
     });
-  });
+  }, PATIENCE);
   let saved: boolean;
   try {
-    saved = await write(changed);
+    saved = await write().catch(async (e) => {
+      const { broken } = await getMany([`rv:${id}`, `nb:${id}`, ENTRY + id]);
+      if (!broken.length) throw e;
+      for (const k of broken) unreadable.add(k), bad.add(k);
+      return write();
+    });
   } catch (e) {
     // Too much at once for this device (many new pages, e.g. a whole PDF): the pages go in small parts, each its
     // own write, then the notebook itself. A page written early is harmless: it goes beside the one it replaces, and
     // the notebook lists it only once saved. So the device always holds one whole state, also after a power cut.
-    if (changed.length < 2) throw e;
     const listed = new Set((await get<StoredHead>(`nb:${id}`).catch(() => undefined))?.pageKeys);
-    for (const c of changed) if (listed.has(c[0])) c[0] = keysNow[keysNow.indexOf(c[0])] = `${c[0]}@`;
-    for (let i = 0; i < changed.length; i += 4) {
-      const part = changed.slice(i, i + 4);
-      await atomic<void>((os) => {
-        for (const [k, page] of part) os.put(page, k);
-      });
-    }
-    saved = await write([]);
+    for (const { i } of changed) if (listed.has(keys[i])) keys[i] = otherPlace(keys[i]);
+    const puts = changed.flatMap(({ i, page, puts }): [string, unknown][] => [...puts, [keys[i], page]]);
+    if (puts.length < 2) throw e;
+    for (let i = 0; i < puts.length; i += 4) await put(puts.slice(i, i + 4));
+    saved = await write(false);
   }
   if (saved) {
     // these pages are on the device as they are now: the next save skips them while they stay unchanged
-    onDevice.set(id, new WeakMap(doc.pages.map((p, i) => [p, keysNow[i]])));
+    onDevice.set(id, new WeakMap(doc.pages.map((p, i) => [p, keys[i]])));
+    for (const { parts } of changed) for (const x of parts) partOf.set(x.els[0], x);
     pendingMigration.delete(id);
     if (unsaved.get(id) === input) unsaved.delete(id);
     try {
@@ -321,11 +577,11 @@ export async function tappedNotebook(id: string): Promise<Doc | null | undefined
 }
 async function loadNotebookNow(id: string): Promise<Doc | null> {
   try {
-    const read = await readDoc(`nb:${id}`);
+    const read = await readDoc(id);
     const raw = read?.doc;
     if (!raw || !Array.isArray(raw.pages) || !raw.pages.length) return null;
     const m = migrateDoc(raw);
-    const notes = [...m.notes];
+    const notes = m.from < SCHEMA ? [...m.notes] : []; // (a small repair in today's format needs no words)
     // An older format: keep the untouched original before anything is rewritten.
     if (m.from < SCHEMA) {
       try {
@@ -337,19 +593,29 @@ async function loadNotebookNow(id: string): Promise<Doc | null> {
       }
     }
     if (m.changed) pendingMigration.add(id);
-    if (notes.length) migrationNotes.set(id, notes);
     const doc = { ...m.doc, id };
+    if (notes.length) notes.unshift('This notebook was saved by an older version and updated safely (the original is kept).');
+    const lost = doc.pages.flatMap((p, i) => (standIn.has(p) ? [i + 1] : []));
+    if (lost.length)
+      notes.push(`${lost.length > 1 ? `${lost.length} pages (${lost.slice(0, 8).join(', ')}${lost.length > 8 ? '…' : ''})` : `Page ${lost[0]}`} could not be read from this device (a power cut can damage a page). All the other pages are here.`);
+    if (notes.length) openNotes.set(id, notes);
+    for (const k of usedKeys(doc)) mayReturn.add(k);
     // pages read exactly as stored (each on its own) need no writing until they change
-    if (!m.changed && read?.keys && read.keys.length === doc.pages.length) {
-      const { keys } = read;
-      onDevice.set(id, new WeakMap(doc.pages.map((p, i) => [p, keys[i]])));
-    } else onDevice.delete(id);
+    const keys = read.keys?.length === doc.pages.length ? read.keys : [];
+    onDevice.set(id, new WeakMap(doc.pages.flatMap((p, i): [Page, string][] => (keys[i] && (!m.changed || standIn.has(p)) ? [[p, keys[i]]] : []))));
     return doc;
   } catch {
     return null;
   }
 }
 
+/** It is on the device and not in the trash (asked at the start: not of the whole list, which may first have to be made anew). */
+async function live(id: string): Promise<boolean> {
+  const mine = await get<NotebookMeta>(ENTRY + id).catch(() => undefined);
+  if (mine) return !mine.trashed;
+  const old = await get<NotebookMeta[]>(OLD_LIST).then((l) => l ?? [], () => null);
+  return old ? old.some((m) => m.id === id && !m.trashed) : has(`nb:${id}`);
+}
 /** The notebook that was open last time (moves an old single autosave into the library). */
 export async function loadLastNotebook(): Promise<Doc | null> {
   try {
@@ -359,11 +625,11 @@ export async function loadLastNotebook(): Promise<Doc | null> {
     } catch {
       /* ignore */
     }
-    if (id && (await listNotebooks()).some((m) => m.id === id)) {
+    if (id && (await live(id))) {
       const doc = await loadNotebook(id);
       if (doc) return doc;
     }
-    const old = await get<Doc>('current');
+    const old = await get<Doc>('current').catch(() => undefined);
     if (old && Array.isArray(old.pages) && old.pages.length) {
       const doc = await saveNotebook({ ...old, title: old.title || 'My first notebook' });
       await put([], ['current']);
@@ -376,63 +642,48 @@ export async function loadLastNotebook(): Promise<Doc | null> {
     } catch {
       /* ignore */
     }
-    const m = (await listNotebooks()).find((x) => !(other && x.id === other && (IS_PANE || readSplitOpen())));
-    return m ? loadNotebook(m.id) : null;
+    // (one that does not open does not keep the next ones closed)
+    const list = (await listNotebooks()).filter((x) => x.id !== id && !(x.id === other && (IS_PANE || readSplitOpen())));
+    for (const m of list.slice(0, 5)) {
+      const doc = await loadNotebook(m.id);
+      if (doc) return doc;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 /** Delete = move to the trash (nothing is lost until the trash is emptied). */
-export async function trashNotebook(id: string): Promise<void> {
-  return serial(async () => {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    await put([[INDEX, list.map((m) => (m.id === id ? { ...m, trashed: Date.now() } : m))]]);
-  });
-}
+export const trashNotebook = (id: string): Promise<void> => serial(() => change([id], (m) => ({ ...m, trashed: Date.now() })));
 
 /** Take a notebook out of the trash (back into its folder if that still exists). */
 export async function restoreNotebook(id: string): Promise<void> {
   return serial(async () => {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    const folders = new Set(((await get<Folder[]>(FOLDERS)) ?? []).map((f) => f.id));
-    await put([
-      [
-        INDEX,
-        list.map((m) => {
-          if (m.id !== id) return m;
-          const { trashed: _t, ...rest } = m;
-          return { ...rest, folder: m.folder && folders.has(m.folder) ? m.folder : '' };
-        }),
-      ],
-    ]);
+    const folders = new Set((await listFolders()).map((f) => f.id));
+    await change([id], ({ trashed: _t, ...m }) => ({ ...m, folder: m.folder && folders.has(m.folder) ? m.folder : '' }));
   });
 }
 
 /** Remove a notebook for good. */
-export async function deleteNotebook(id: string): Promise<void> {
-  return serial(async () => {
-    forget(id);
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    await put([[INDEX, list.filter((m) => m.id !== id)]], [`nb:${id}`, `rv:${id}`, ...(await pageRecords([id]))]);
-    onDevice.delete(id);
-    await dropSources([id]);
-  });
-}
+export const deleteNotebook = (id: string): Promise<void> => serial(async () => removeForGood([(await entries()).find((m) => m.id === id) ?? { id, title: '', updated: 0, pages: 0, thumb: '', uses: [] }]));
 
 /** Empty the trash: every notebook in it is removed for good. */
 export async function emptyTrash(): Promise<number> {
   return serial(async () => {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    const gone = list.filter((m) => m.trashed);
-    await put([[INDEX, list.filter((m) => !m.trashed)]], [...gone.flatMap((m) => [`nb:${m.id}`, `rv:${m.id}`]), ...(await pageRecords(gone.map((m) => m.id)))]);
-    for (const m of gone) {
-      onDevice.delete(m.id);
-      forget(m.id);
-    }
-    await dropSources(gone.map((m) => m.id));
+    const gone = (await entries()).filter((m) => m.trashed);
+    await removeForGood(gone);
     return gone.length;
   });
+}
+async function removeForGood(gone: NotebookMeta[]): Promise<void> {
+  const ids = gone.map((m) => m.id);
+  ids.forEach(forget);
+  const mine = await usedBy(gone).catch(() => new Set<string>());
+  const left = await oneEach();
+  await put(left.length ? [[OLD_LIST, left.filter((m) => !ids.includes(m.id))]] : [], ids.flatMap(recordsOf));
+  for (const id of ids) onDevice.delete(id);
+  await dropSources(mine);
 }
 
 export async function renameNotebook(id: string, title: string): Promise<void> {
@@ -449,7 +700,6 @@ export async function duplicateNotebook(id: string): Promise<void> {
   if (cover) await setCover(copy.id!, cover);
 }
 
-/** Put a notebook into a folder ('' = out of every folder). Its pages are not touched. */
 /** A vertical notebook: its first page is a tall book page, or the screen is held upright. */
 export function isPortrait(doc: Doc): boolean {
   if (doc.shape) return doc.shape > 1.1;
@@ -461,35 +711,13 @@ export function isPortrait(doc: Doc): boolean {
 }
 
 /** Remember whether a notebook is vertical (for notebooks saved before this was known). */
-export async function setPortrait(id: string, portrait: boolean): Promise<void> {
-  return serial(async () => {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    await put([[INDEX, list.map((m) => (m.id === id ? { ...m, portrait } : m))]]);
-  });
-}
-
+export const setPortrait = (id: string, portrait: boolean): Promise<void> => serial(() => change([id], (m) => ({ ...m, portrait })));
 /** Choose a notebook's cover ('' = none: the first page is shown). */
-export async function setCover(id: string, cover: string): Promise<void> {
-  return serial(async () => {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    await put([[INDEX, list.map((m) => (m.id === id ? { ...m, cover: cover || undefined } : m))]]);
-  });
-}
-
+export const setCover = (id: string, cover: string): Promise<void> => serial(() => change([id], (m) => ({ ...m, cover: cover || undefined })));
 /** Star / un-star a notebook. */
-export async function setFavorite(id: string, fav: boolean): Promise<void> {
-  return serial(async () => {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    await put([[INDEX, list.map((m) => (m.id === id ? { ...m, fav: fav || undefined } : m))]]);
-  });
-}
-
-export async function moveNotebook(id: string, folder: string): Promise<void> {
-  return serial(async () => {
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    await put([[INDEX, list.map((m) => (m.id === id ? { ...m, folder } : m))]]);
-  });
-}
+export const setFavorite = (id: string, fav: boolean): Promise<void> => serial(() => change([id], (m) => ({ ...m, fav: fav || undefined })));
+/** Put a notebook into a folder ('' = out of every folder). Its pages are not touched. */
+export const moveNotebook = (id: string, folder: string): Promise<void> => serial(() => change([id], (m) => ({ ...m, folder })));
 
 // ---- folders -------------------------------------------------------------
 
@@ -529,12 +757,8 @@ export async function mergeFolders(add: Folder[]): Promise<void> {
 /** Remove a folder. Its notebooks are kept: they go back to My notebooks. */
 export async function deleteFolder(id: string): Promise<void> {
   return serial(async () => {
-    const all = (await get<Folder[]>(FOLDERS)) ?? [];
-    const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-    await put([
-      [FOLDERS, all.filter((f) => f.id !== id)],
-      [INDEX, list.map((m) => (m.folder === id ? { ...m, folder: '' } : m))],
-    ]);
+    await change((await entries()).filter((m) => m.folder === id).map((m) => m.id), (m) => ({ ...m, folder: '' }));
+    await put([[FOLDERS, ((await get<Folder[]>(FOLDERS)) ?? []).filter((f) => f.id !== id)]]);
   });
 }
 
@@ -549,35 +773,10 @@ export async function newNotebook(title: string, bg?: string, orient?: 'portrait
 
 /**
  * Never lose a notebook: any saved notebook that is missing from the library
- * list (for example if the list itself was damaged) is put back into it.
+ * list (for example if its entry was damaged) is put back into it.
  * Nothing is ever deleted here.
  */
-export async function recoverOrphans(): Promise<number> {
-  return serial(async () => {
-    try {
-      const d = await db();
-      const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
-        const req = d.transaction(STORE).objectStore(STORE).getAllKeys();
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      const list = (await get<NotebookMeta[]>(INDEX)) ?? [];
-      const known = new Set(list.map((m) => `nb:${m.id}`));
-      const back: NotebookMeta[] = [];
-      for (const k of keys.map(String)) {
-        if (!k.startsWith('nb:') || known.has(k)) continue;
-        const doc = await get<StoredHead>(k);
-        const pages = doc ? (Array.isArray(doc.pageKeys) ? doc.pageKeys.length : Array.isArray(doc.pages) ? doc.pages.length : 0) : 0;
-        if (!doc || !pages) continue;
-        back.push({ id: k.slice(3), title: doc.title || 'Recovered notebook', updated: Date.now(), pages, thumb: '', folder: '' });
-      }
-      if (back.length) await put([[INDEX, [...back, ...list]]]);
-      return back.length;
-    } catch {
-      return 0;
-    }
-  });
-}
+export const recoverOrphans = (): Promise<unknown> => serial(() => bringBack()).catch(() => undefined);
 
 // ---------------------------------------------------------------------------
 // Original PDF files (so a saved PDF reuses the real pages: small and sharp)
@@ -625,9 +824,7 @@ function pictureSource(k: string): string {
 
 
 function sourcesOf(doc: Doc): string[] {
-  const keys = new Set<string>();
-  for (const p of doc.pages) for (const e of p.els) if (e.type === 'image' && e.pdf) keys.add(e.pdf.src);
-  return [...keys].sort();
+  return [...new Set(doc.pages.flatMap((p) => picturesOn(p).flatMap((e) => (e.pdf ? [e.pdf.src] : []))))].sort();
 }
 
 /** The PDFs a notebook's pages come from, to go into a saved file (`skip`: already in it). One that cannot be read is left out: it must not spoil the file. */
@@ -652,7 +849,7 @@ const mayReturn = new Set<string>();
 export async function bringPdfs(pdfs: KeptPdf[]): Promise<void> {
   if (!pdfs.length) return;
   for (const { key } of pdfs) mayReturn.add(key);
-  const here = new Set(await allKeys());
+  const here = new Set(await keysUnder('src:'));
   for (const { key, file } of pdfs) if (!here.has(key)) await put([[key, file]]);
 }
 
@@ -660,50 +857,49 @@ export async function bringPdfs(pdfs: KeptPdf[]): Promise<void> {
 export async function lostPdfs(doc: Doc): Promise<string[]> {
   const keys = sourcesOf(doc);
   if (!keys.length) return [];
-  const here = new Set(await allKeys());
+  const here = new Set(await keysUnder('src:'));
   return keys.filter((k) => !here.has(k));
 }
 
 /** Everything stored apart from the notebook that it uses: opened PDFs and picture assets. */
-function usedKeys(doc: Doc): string[] {
-  const keys = new Set(sourcesOf(doc));
-  for (const p of doc.pages) for (const e of p.els) if (e.type === 'image' && e.src.startsWith('asset:')) keys.add(e.src);
-  return [...keys];
+const usedKeys = (doc: Doc): string[] => [...new Set([...sourcesOf(doc), ...doc.pages.flatMap((p) => picturesOn(p).flatMap((e) => (e.src.startsWith('asset:') ? [e.src] : [])))])];
+
+/** What these notebooks use, by their entries. '?' among it: not known for one of them. */
+async function usedBy(list: NotebookMeta[]): Promise<Set<string>> {
+  const used = new Set(list.flatMap((m) => m.uses ?? []));
+  const older = new Set(list.filter((m) => !m.uses).map((m) => m.id));
+  if (older.size) {
+    const { got: [refs], broken } = await getMany<Record<string, string[]>>([SRCREFS]);
+    if (broken.length || !refs) used.add('?');
+    for (const [k, ids] of Object.entries(refs ?? {})) if (ids.some((id) => older.has(id))) used.add(k);
+  }
+  return used;
 }
 
-/** Notebooks deleted for good: their original PDFs go too, unless another notebook uses them. */
-async function dropSources(ids: string[]): Promise<void> {
+/** Notebooks deleted for good: their original PDFs go too, with the pages drawn from them, unless another notebook uses them. (Picture assets stay until the next start-up tidy: a copied element may still point at one.) */
+async function dropSources(mine: Set<string>): Promise<void> {
   try {
-    const refs = (await get<Record<string, string[]>>(SRCREFS)) ?? {};
-    const gone: string[] = [];
-    for (const k of Object.keys(refs)) {
-      refs[k] = refs[k].filter((id) => !ids.includes(id));
-      if (!refs[k].length) {
-        delete refs[k];
-        gone.push(k);
-      }
-    }
-    // The pages drawn from those files go too. Picture assets stay until the next
-    // start-up tidy (a copied element may still point at one); the kept original
-    // copies of converted notebooks go with their notebook.
-    const keys = gone.length || ids.length ? await allKeys() : [];
-    const pics = keys.filter((k) => k.startsWith('pimg:') && gone.includes(pictureSource(k)));
-    const baks = keys.filter((k) => ids.some((id) => k.startsWith(`bak:${id}:`)));
-    await put([[SRCREFS, refs]], [...gone.filter((k) => !k.startsWith('asset:')), ...pics, ...baks]);
+    const rest = await usedBy(await entries());
+    const gone = rest.has('?') ? [] : [...mine].filter((k) => k.startsWith('src:') && !rest.has(k));
+    if (gone.length) await put([], gone.flatMap((k) => [k, under(`pimg:${k}:`)]));
   } catch {
     /* tidied up at the next start */
   }
 }
 
-/** At start: remove kept PDFs that no notebook uses (older than a day, so a fresh one is never touched). */
+/** At start: remove kept PDFs and pictures that no notebook uses (older than a day, so a fresh one is never touched). */
 export async function dropUnusedSources(): Promise<void> {
   return serial(async () => {
     try {
-      const keys = await allKeys();
-      const refs = (await get<Record<string, string[]>>(SRCREFS)) ?? {};
+      const list = await entries(), ids = new Set(list.map((m) => m.id));
+      const used = await usedBy(list);
+      // while it is not certain what every notebook on the device uses, nothing is removed
+      if (used.has('?') || (await keysUnder('nb:')).some((k) => !ids.has(k.slice(3)))) return;
       const dayAgo = Date.now() - 86_400_000;
-      const old = (src: string) => !refs[src] && !mayReturn.has(src) && parseInt(src.split(':')[1], 36) < dayAgo;
-      const unused = keys.filter((k) => ((k.startsWith('src:') || k.startsWith('asset:')) && old(k)) || (k.startsWith('pimg:') && old(pictureSource(k))));
+      const old = (src: string) => !used.has(src) && !mayReturn.has(src) && parseInt(src.split(':')[1], 36) < dayAgo;
+      const keys = (await Promise.all(['src:', 'asset:', 'pimg:'].map(keysUnder))).flat();
+      const unused = keys.filter((k) => old(k.startsWith('pimg:') ? pictureSource(k) : k));
+      if (list.every((m) => m.uses) && (await has(SRCREFS))) unused.push(SRCREFS);
       if (unused.length) await put([], unused);
     } catch {
       /* try again next start */

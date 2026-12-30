@@ -44,7 +44,7 @@ const { check, finish } = require('./lib.cjs');
   await page.fill('.nn-box input', 'Animals');
   await page.click('.dl-go');
   await page.waitForTimeout(1200);
-  const meta = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const g = r.result.transaction('docs').objectStore('docs').get('library'); g.onsuccess = () => res((g.result || []).map((m) => [m.title, m.cover])); }; }));
+  const meta = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const g = r.result.transaction('docs').objectStore('docs').getAll(IDBKeyRange.bound('nm:', 'nm;')); g.onsuccess = () => res((g.result || []).map((m) => [m.title, m.cover])); }; }));
   check('the chosen subject cover is saved with the notebook', meta.some(([t, c]) => t === 'Animals' && c === 'zoology_03'), JSON.stringify(meta));
 
   // My notebooks: change a cover from the card menu, with tabs
