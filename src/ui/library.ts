@@ -472,7 +472,8 @@ export class Library {
     this.drawing = true;
     for (const m of this.list.filter((x) => !x.thumb && !x.trashed && !coverById(x.cover) && x.id !== store.doc.id)) {
       await whenQuiet(500);
-      const got = this.el && (await drawCover(m.id).catch(() => null));
+      if (!this.el) break;
+      const got = await drawCover(m.id).catch(() => null);
       if (!got) continue;
       Object.assign(m, got);
       const card = this.el?.querySelector<HTMLElement>(`.nb-card[data-id="${m.id}"]`), cover = card?.querySelector('.nb-cover.bare');

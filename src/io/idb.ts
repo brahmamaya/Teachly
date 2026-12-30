@@ -112,9 +112,10 @@ export const keysUnder = (prefix: string): Promise<string[]> => ask<IDBValidKey[
  * Several records, each on its own. A record bigger than 64 KB is kept by the browser in a file of its own, and a power cut
  * can take that file: reading it then fails for good, and the browser ends the whole transaction with it, whatever we answer.
  * So when a read fails the rest is read without the bad ones: those come back as undefined and are named in `broken`
- * (only after two more tries: a busy device may just have been slow).
+ * (only after two more tries, after these waits: a busy device may just have been slow. One that does not answer at all is
+ * an error: that says nothing about the records).
  */
-export async function getMany<T>(keys: string[]): Promise<{ got: (T | undefined)[]; broken: string[] }> {
+export async function getMany<T>(keys: string[], waits = [250, 750]): Promise<{ got: (T | undefined)[]; broken: string[] }> {
   const got = new Map<string, T | undefined>();
   await db(); // (no database at all: that is thrown, it is not about these records)
   const read = async (some: string[]): Promise<string[]> => {
@@ -127,14 +128,15 @@ export async function getMany<T>(keys: string[]): Promise<{ got: (T | undefined)
         }
       });
       return [];
-    } catch {
+    } catch (e) {
+      if ((e as DOMException | null)?.name === 'TimeoutError') throw e;
       if (some.length === 1) return some;
       const half = some.length >> 1;
       return [...(await read(some.slice(0, half))), ...(await read(some.slice(half)))];
     }
   };
   let broken = await read(keys);
-  for (const ms of [250, 750]) if (broken.length) {
+  for (const ms of waits) if (broken.length) {
     await new Promise((ok) => setTimeout(ok, ms));
     broken = await read(broken);
   }

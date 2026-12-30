@@ -2,9 +2,9 @@ import { uid } from '../geometry';
 import { dataPictures, picturesOn, storePictures, withKeys } from './assets';
 import { atomic, get, getMany, getUnder, has, keysUnder, look, put, serial, under } from './idb';
 import { migrateDoc, SCHEMA } from './migrate';
-import { imagesReady, pageRegion, renderRegion } from '../renderer';
+import { forgetImage, imagesReady, pageRegion, renderRegion } from '../renderer';
 import { PAGE } from '../page';
-import { newPage, pageRect } from '../store';
+import { newPage, pageRect, store } from '../store';
 import { IS_PANE, paneKey, splitHost } from '../pane';
 
 /** A split screen is open (or comes back on start). */
@@ -90,7 +90,10 @@ async function entries(): Promise<NotebookMeta[]> {
  * An entry for each notebook in the one list of all notebooks, if there is one (from before 30 December, or a window that
  * still runs that version). Returns the ones that could not be written (a full device): they are still only in that list.
  */
-async function oneEach(): Promise<NotebookMeta[]> {
+const oneEach = (): Promise<NotebookMeta[]> => (parting ??= takeOver().finally(() => (parting = null)));
+/** (whoever asks meanwhile waits for the same one: making the list anew reads every notebook) */
+let parting: Promise<NotebookMeta[]> | null = null;
+async function takeOver(): Promise<NotebookMeta[]> {
   if (!(await has(OLD_LIST))) return [];
   const { got: [old], broken } = await getMany<NotebookMeta[]>([OLD_LIST]);
   if (broken.length) return bringBack(broken);
@@ -127,15 +130,24 @@ async function bringBack(broken: string[] = []): Promise<NotebookMeta[]> {
   const have = new Set((await keysUnder(ENTRY)).filter((k) => !broken.includes(k)));
   const ids = (await keysUnder('nb:')).map((k) => k.slice(3)).filter((id) => !have.has(ENTRY + id));
   if (!ids.length && !broken.length) return [];
-  const { got } = await getMany<StoredHead>(ids.map((id) => `nb:${id}`));
-  const back: NotebookMeta[] = [];
-  for (const [i, id] of ids.entries()) {
-    const head = got[i], pages = head?.pageKeys ?? (head ? [] : await pagesOf(id));
+  const back: NotebookMeta[] = [], again: string[] = [];
+  const add = async (id: string, head?: StoredHead) => {
+    const pages = head?.pageKeys ?? (head ? [] : await pagesOf(id));
     const n = pages.length || head?.pages?.length;
-    if (!n) continue;
-    const updated = Math.max(madeAt(id), ...pages.map((k) => madeAt(k.slice(4 + id.length)))) || Date.now();
-    back.push({ id, title: head?.title || 'Recovered notebook', updated, pages: n, thumb: '', folder: '', ...(broken.includes(OLD_LIST) ? {} : { uses: ['?'] }) });
+    if (!n) return;
+    const updated = Math.max(madeAt(id), ...(head?.pages ?? []).map((p) => madeAt(p.id ?? '')), ...pages.map((k) => madeAt(k.slice(4 + id.length)))) || Date.now();
+    // (what it uses: seen here if it holds its pages itself; else the old record of all notebooks knows, as long as today's version has never saved on this device)
+    const uses = head?.pages?.length && head.pages.every((p) => Array.isArray(p.els)) ? usedKeys(head) : broken.includes(OLD_LIST) && !have.size ? undefined : ['?'];
+    back.push({ id, title: head?.title || 'Recovered notebook', updated, pages: n, thumb: '', folder: '', ...(uses && { uses }) });
+  };
+  // (one at a time: a notebook not saved since November holds all of its pages itself, and a board has little memory)
+  for (const id of ids) {
+    const { got: [head], broken: lost } = await getMany<StoredHead>([`nb:${id}`], []);
+    if (lost.length) again.push(id);
+    else await add(id, head);
   }
+  const { got } = await getMany<StoredHead>(again.map((id) => `nb:${id}`));
+  for (const [i, id] of again.entries()) await add(id, got[i]);
   try {
     let n = 0;
     await atomic<void>((os) => {
@@ -173,7 +185,7 @@ export const coverMode = { final: false };
 export function coverStale(doc: Doc): boolean {
   return !covers.has(doc.pages[0]);
 }
-async function coverThumb(doc: Doc, now = coverMode.final): Promise<string> {
+async function coverThumb(doc: Doc, now = coverMode.final, wait = 2500): Promise<string> {
   const first = doc.pages[0];
   const known = covers.get(first);
   if (known !== undefined) return known;
@@ -182,7 +194,7 @@ async function coverThumb(doc: Doc, now = coverMode.final): Promise<string> {
   if (!now) return '';
   try {
     // Pictures come from the device when first drawn: wait for them, or the cover would be blank.
-    const ready = await imagesReady(first, 2500);
+    const ready = await imagesReady(first, wait);
     // In the page's own shape (a tall A4 notebook gets a tall cover), at most 240 × 180.
     const r = pageRegion(first.els, pageRect(first, doc));
     const k = Math.min(240 / r.w, 180 / r.h);
@@ -199,9 +211,13 @@ export async function drawCover(id: string): Promise<{ thumb: string; portrait: 
   const raw = (await readDoc(id, 1).catch(() => undefined))?.doc;
   if (!raw?.pages?.length) return null;
   const { doc } = migrateDoc(raw);
-  const thumb = await coverThumb(doc, true), portrait = isPortrait(doc);
+  const thumb = await coverThumb(doc, true, 8000), portrait = isPortrait(doc);
+  // (its pictures are let go of again: a page of a book takes 20 MB)
+  const open = new Set(store.doc.pages.flatMap((p) => picturesOn(p).map((e) => e.src)));
+  for (const e of picturesOn(doc.pages[0])) if (!open.has(e.src)) forgetImage(e.src);
   if (!thumb) return null;
-  await serial(() => change([id], (m) => ({ ...m, thumb: m.thumb || thumb, portrait }))).catch(() => undefined);
+  // (a picture that did not come in time: shown without it for now, and drawn again the next time)
+  if (!coverStale(doc)) await serial(() => change([id], (m) => ({ ...m, thumb: m.thumb || thumb, portrait }))).catch(() => undefined);
   return { thumb, portrait };
 }
 
@@ -593,6 +609,13 @@ async function loadNotebookNow(id: string): Promise<Doc | null> {
   }
 }
 
+/** It is on the device and not in the trash (asked at the start: not of the whole list, which may first have to be made anew). */
+async function live(id: string): Promise<boolean> {
+  const mine = await get<NotebookMeta>(ENTRY + id).catch(() => undefined);
+  if (mine) return !mine.trashed;
+  const old = await get<NotebookMeta[]>(OLD_LIST).then((l) => l ?? [], () => null);
+  return old ? old.some((m) => m.id === id && !m.trashed) : has(`nb:${id}`);
+}
 /** The notebook that was open last time (moves an old single autosave into the library). */
 export async function loadLastNotebook(): Promise<Doc | null> {
   try {
@@ -602,7 +625,7 @@ export async function loadLastNotebook(): Promise<Doc | null> {
     } catch {
       /* ignore */
     }
-    if (id && (await listNotebooks()).some((m) => m.id === id)) {
+    if (id && (await live(id))) {
       const doc = await loadNotebook(id);
       if (doc) return doc;
     }
@@ -847,7 +870,7 @@ async function usedBy(list: NotebookMeta[]): Promise<Set<string>> {
   const older = new Set(list.filter((m) => !m.uses).map((m) => m.id));
   if (older.size) {
     const { got: [refs], broken } = await getMany<Record<string, string[]>>([SRCREFS]);
-    if (broken.length) used.add('?');
+    if (broken.length || !refs) used.add('?');
     for (const [k, ids] of Object.entries(refs ?? {})) if (ids.some((id) => older.has(id))) used.add(k);
   }
   return used;

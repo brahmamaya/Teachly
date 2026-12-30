@@ -14,10 +14,10 @@ const URL = process.env.URL || 'http://localhost:5173/';
 const LESSONS = 8;
 const errs = [];
 const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(path.join(d, f.name)) : [path.join(d, f.name)])) : []);
-/** The browser's files of this address: records with a file of their own (oldest first), and the journal. */
+/** The browser's files of this address: records with a file of their own (oldest first; not the two tiny photos), and the journal. */
 const files = (prof) => {
   const all = walk(path.join(prof, 'Default', 'IndexedDB'));
-  return { own: all.filter((f) => /\.blob\//.test(f)).sort((a, b) => parseInt(path.basename(a), 16) - parseInt(path.basename(b), 16)), journal: all.filter((f) => /leveldb\/\d+\.log$/.test(f)) };
+  return { own: all.filter((f) => /\.blob\//.test(f) && fs.statSync(f).size > 1000).sort((a, b) => parseInt(path.basename(a), 16) - parseInt(path.basename(b), 16)), journal: all.filter((f) => /leveldb\/\d+\.log$/.test(f)) };
 };
 async function start(prof, notes = false) {
   const ctx = await chromium.launchPersistentContext(prof, { viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
@@ -25,39 +25,43 @@ async function start(prof, notes = false) {
   page.on('pageerror', (e) => !/reading 'update'/.test(e.message) && errs.push(e.message)); // (there is no service worker in this test)
   // (counts what is written only to make the browser begin a new journal)
   await page.addInitScript(() => { window.__fill = 0; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (String(k).startsWith('fill:')) window.__fill++; return put.call(this, v, k); }; });
+  await page.addInitScript(PHOTOS);
   await page.goto(URL);
   await page.waitForFunction(() => window.__teachly && !document.querySelector('.starting'), null, { timeout: 20000 });
   const note = notes ? await page.waitForSelector('.toast', { timeout: 6000 }).then((t) => t.textContent(), () => '') : '';
   await page.waitForTimeout(1500);
   return { ctx, page, note };
 }
-/** A device as a version before 30 December left it: every notebook has a full page (a file of its own) and a small one. */
-async function device() {
+/** A device as a version before 30 December left it: every notebook has a full page (a file of its own) and a small one. `refs`: with its record of the pictures in use. */
+async function device(refs = true) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'power-cut-'));
   const ctx = await chromium.launchPersistentContext(prof, { serviceWorkers: 'block' });
   const page = ctx.pages()[0];
   await page.route('**/empty.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
   await page.goto(`${URL}empty.html`);
-  await page.evaluate(async (n) => {
+  await page.evaluate(async ([n, refs]) => {
     const d = await new Promise((ok) => { const r = indexedDB.open('teachly', 1); r.onupgradeneeded = () => r.result.createObjectStore('docs'); r.onsuccess = () => ok(r.result); });
     const put = (v, k) => new Promise((ok, no) => { const t = d.transaction('docs', 'readwrite', { durability: 'strict' }); t.objectStore('docs').put(v, k); t.oncomplete = ok; t.onabort = () => no(t.error); });
     const line = (id, pts) => ({ id, type: 'path', pts: Array.from({ length: pts * 3 }, (_, i) => (i % 3 === 2 ? 0.5 : 100 + Math.random() * 600)), style: 'pen', color: '#ffffff', size: 4, opacity: 1 });
     const t0 = Date.now() - 30 * 86400000, meta = [];
+    // two photos: one is on the small page of Lesson 2, the other on no page any more
+    const [photo, stray] = ['a1', 'b2'].map((x) => `asset:${t0.toString(36)}:${x}`);
+    for (const k of [photo, stray]) await put(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), k);
     for (let i = 1; i <= n; i++) {
       const id = (t0 + i * 1000).toString(36) + 'nb' + i, pages = ['a', 'b'].map((x) => (t0 + i * 1000 + 500).toString(36) + x + i);
       const page = (k, els) => put({ id: pages[k], bg: '#000000', pattern: 'none', els }, `pg:${id}:${pages[k]}`);
       await page(0, Array.from({ length: 60 }, (_, k) => line(`l${i}-${k}`, 150)));
-      await page(1, [line(`s${i}-1`, 5), line(`s${i}-2`, 5)]);
+      await page(1, [line(`s${i}-1`, 5), i === 2 ? { id: 'photo', type: 'image', src: photo, x: 300, y: 300, w: 200, h: 200, rot: 0 } : line(`s${i}-2`, 5)]);
+      if (i === 2 && refs) await put({ [photo]: [id] }, 'srcrefs');
       await put({ version: 1, id, title: `Lesson ${i}`, schema: 2, rev: 5, pages: [], pageKeys: pages.map((p) => `pg:${id}:${p}`) }, `nb:${id}`);
       await put(5, `rv:${id}`);
       const pic = Array.from({ length: 12000 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[Math.floor(Math.random() * 64)]).join('');
       meta.push({ id, title: `Lesson ${i}`, updated: t0 + i * 1000, pages: 2, thumb: `data:image/jpeg;base64,${pic}`, folder: i === 2 ? 'f1' : '' });
     }
     await put([{ id: 'f1', name: 'Class 11', created: 1 }], 'folders');
-    await put({}, 'srcrefs');
     await put(meta, 'library'); // (last: its file has the highest number)
     localStorage.setItem('teachly.settings', JSON.stringify({ welcomeDone: true, newsSeen: '2099-01-01' }));
-  }, LESSONS);
+  }, [LESSONS, refs]);
   await ctx.close();
   return prof;
 }
@@ -67,6 +71,9 @@ const saved = (page) => page.waitForFunction(() => { const { autosave: a, store:
 const list = (page) => page.evaluate(async () => (await window.__teachly.library.listNotebooks()).map((m) => m.title).sort());
 const lines = (page, title) => page.evaluate(async (t) => { const { library: L } = window.__teachly, m = (await L.listNotebooks()).find((x) => x.title === t); return m ? ((await L.loadNotebook(m.id))?.pages.map((p) => p.els.length).join('+') ?? 'does not open') : 'not in the list'; }, title);
 const open = (page, title) => page.evaluate(async (t) => { const { library: L, store } = window.__teachly; store.loadDoc(await L.loadNotebook((await L.listNotebooks()).find((x) => x.title === t).id)); }, title);
+/** The photos on the device, once the tidy (8 s after the start) is over: at the latest 14 s after the start, or as soon as it is `hoped`. */
+const photos = async (page, hoped) => { for (;;) { const [k, t] = await page.evaluate(async () => [await window.__photos(), performance.now()]); if (k === hoped || t > 14000) return k; await page.waitForTimeout(500); } };
+const PHOTOS = () => { window.__photos = () => new Promise((ok) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const g = r.result.transaction('docs').objectStore('docs').getAllKeys(IDBKeyRange.bound('asset:', 'asset;')); g.onsuccess = () => ok(g.result.map((k) => k.split(':')[2]).join()); }; }); };
 const every = Array.from({ length: LESSONS }, (_, i) => `Lesson ${i + 1}`).sort().join();
 
 async function brokenList() {
@@ -83,6 +90,8 @@ async function brokenList() {
   await page.evaluate(() => window.teachly.library.show());
   const drawn = await page.waitForFunction((n) => document.querySelectorAll('.nb-card[data-id] .nb-cover img').length >= n, LESSONS, { timeout: 15000 }).then(() => true, () => false);
   check('their covers are drawn again', drawn);
+  const left = await photos(page, 'a1');
+  check('the photo on a page stays on the device, the one on no page is tidied away', left === 'a1', left);
   await ctx.close();
   ({ ctx, page } = await start(prof));
   check('all of it is there at the next start', (await list(page)).join() === every && (await lines(page, title)) === was && was !== '60+2', `${title}: ${was}`);
@@ -90,7 +99,7 @@ async function brokenList() {
   return prof;
 }
 async function brokenPage() {
-  const prof = await device();
+  const prof = await device(false);
   fs.writeFileSync(files(prof).own[2], ''); // the full page of Lesson 3
   let { ctx, page } = await start(prof);
   check('the file of a page is gone: its notebook opens with the other pages, and nothing else is hurt', (await lines(page, 'Lesson 3')) === '0+2' && (await lines(page, 'Lesson 4')) === '60+2' && (await list(page)).join() === every);
@@ -108,6 +117,8 @@ async function brokenPage() {
   await ctx.close();
   ({ ctx, page } = await start(prof));
   check('and is there at the next start', (await lines(page, 'Lesson 3')) === '1+3', await lines(page, 'Lesson 3'));
+  const left = await photos(page);
+  check('as long as it is not certain which photos are in use, none is removed', left === 'a1,b2', left);
   await ctx.close();
   return prof;
 }
