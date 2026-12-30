@@ -42,12 +42,16 @@ is only the *upload* key: if it is ever lost or leaked, ask Google for an upload
 9. **Listing**: name, short (80 chars) and full description, 512 icon, 1024x500 feature graphic, 2-8 screenshots (phone + tablet), category Education.
 10. Test the Play build on a real phone, tablet and board before upload.
 
-## Verified here (2026-12-25)
-Play build of the final code: `in.physica.notes`, targetSdk 36 / minSdk 24, **no permissions**, `Teachly.aab` 5.1 MB, `bundletool validate` passed; no updater code, no download page and no owner's name inside.
-- Browser tests: 262 of 262 runs (132 in today's browser, 130 as an old board, Chrome 83), 16 of 16 speed tests on a 4x slower CPU, and 92 random teaching days (writing, tabs, split screen, power cuts, a full device).
-- Every button (`e2e/press-all.cjs`): phone 636 buttons, board 614, laptop 494, iPad 433, board as an old browser 482; no error, nothing off the screen.
+## Verified here (2026-12-30)
+**The build of 25 December (run #38, 26122503) should be replaced by a newer one**: after a power cut in the middle of a write the
+browser could delete every notebook at the second start. Since 30 December each notebook has an entry of its own, nothing is kept in
+a file of its own, and after an unclean end the browser is made to begin a new journal (`src/io/idb.ts`, `src/io/library.ts`).
+- Real damage to the browser's files (`e2e/power-cut.cjs`, and 12 cases on the data of the 29 November app and of run #38: list, pages, a PDF, a torn or cut journal): every notebook is listed again, writing is saved, also at the next starts. A page whose own file is gone stays empty.
+- Browser tests: 262 of 262 runs (132 in today's browser, 130 as an old board, Chrome 83); the 16 speed tests on a 4x slower CPU give the same numbers as run #38, measured by turns on the same machine (writing: 95 % of the touches are on the screen within 58 to 63 ms, both; hang-sweep, soak-data and write-latency stand close to their limits and fail when the machine itself is slow); 20 random teaching days (writing, tabs, split screen, power cuts, a full device), 12 of them with every page cut into many small parts.
+- Every button (`e2e/press-all.cjs`): phone 592 buttons, laptop 469, board 448, iPad 428, board as an old browser 486; no error, nothing off the screen (which buttons are reached differs a little from run to run)
 - The real engines of Chrome 80 and 87: writing, windows, Pages panel, a PDF opened, drawn and saved.
-- Android: the Java in a simulated Android 7, 10, 13, 14 and 16 (95 of 95 checks); the files of the Play build in a simulated shell as a board, a tablet and a phone (45 of 45); put over the 18 December app every notebook, page and setting stayed.
+- The files in a simulated Android app as a board, a tablet and a phone (45 of 45); put over the 18 December app and over run #38 every notebook, page and setting stayed.
+- The Java part is the same as on 25 December: 95 of 95 checks in a simulated Android 7, 10, 13, 14 and 16; `in.physica.notes`, targetSdk 36 / minSdk 24, **no permissions**, `Teachly.aab` 5.1 MB, `bundletool validate` passed.
 
 **Not verified**: a real board, tablet or phone (try the `Teachly.apk` of the same download first), and WebViews older than Chrome 80.
 

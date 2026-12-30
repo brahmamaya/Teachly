@@ -60,7 +60,7 @@ const WRONG = async () => {
   const words = document.body.innerText.match(/.{0,30}(\bundefined\b|\bNaN\b|\[object \w+\]|\bnull\b).{0,30}/);
   if (words) bad.push(`odd words: ${words[0].trim()}`);
   // (once the opening movement is over)
-  for (let i = 0; i < 24 && document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity); i++) await new Promise((r) => setTimeout(r, 50));
+  for (const end = performance.now() + 1000; performance.now() < end && document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity); ) await new Promise((r) => setTimeout(r, 50));
   for (const e of document.querySelectorAll('.popover, [role=dialog], .sv-box, .toast, .pages-panel, .widget')) {
     if (!shown(e)) continue;
     const r = e.getBoundingClientRect(), n = [...e.classList].slice(0, 3).join('.');
