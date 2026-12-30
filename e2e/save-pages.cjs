@@ -79,6 +79,28 @@ const { check, finish } = require('./lib.cjs');
   check('a deleted page stays deleted and a moved page stays moved after a reload', s.n === 199 && s.ids === want.ids, `${s.n} pages`);
   const recs = await p.evaluate(async (id) => { const keys = await new Promise((ok) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const q = r.result.transaction('docs').objectStore('docs').getAllKeys(); q.onsuccess = () => ok(q.result.map(String)); }; }); return [keys.filter((k) => k.startsWith(`pg:${id}:`) && !k.includes('\u0001')).length, keys.filter((k) => k.startsWith(`pg:${id}:pg9`) && !/^pg9\d/.test(k.split(':')[2])).length]; }, id);
   check('…and the deleted page\'s record is gone (one record per page)', recs.join() === '199,0', `${recs} records`);
+  // every page changes at once (another paper for the whole notebook, then 40 pages rubbed out to a third): one question for all
+  // of them, not one a page (a big PDF held the board for half a second), no part of a page written again, nothing left over
+  const all = await p.evaluate(async (id) => {
+    const { store, autosave } = window.__teachly, IS = IDBObjectStore.prototype, { put, getAllKeys } = IS, n = { asked: 0, parts: 0 };
+    IS.put = function (v, k) { if (String(k).includes('\u0001')) n.parts++; return put.call(this, v, k); };
+    IS.getAllKeys = function (...a) { n.asked++; return getAllKeys.apply(this, a); };
+    const parts = () => new Promise((ok) => { const r = indexedDB.open('teachly'); r.onsuccess = () => { const q = getAllKeys.call(r.result.transaction('docs').objectStore('docs'), IDBKeyRange.bound(`pg:${id}:`, `pg:${id}:\uffff`)); q.onsuccess = () => ok([q.result.filter((k) => k.includes('\u0001')).length, q.result.filter((k) => /@($|\u0001)/.test(k)).length]); }; });
+    const [before] = await parts();
+    store.commit(store.doc.pages.map((x) => ({ ...x, bg: '#0b3d2e' })), 0);
+    await autosave.saveNow();
+    const paper = { ...n, kept: (await parts())[0] === before };
+    store.commit(store.doc.pages.map((x, i) => (i < 40 ? { ...x, els: x.els.slice(0, 100) } : x)), 0);
+    await autosave.saveNow();
+    const [after, beside] = await parts();
+    Object.assign(IS, { put, getAllKeys });
+    return { before, after, beside, paper };
+  }, id);
+  await p.reload();
+  await p.waitForTimeout(2500);
+  const green = await p.evaluate(() => { const { pages } = window.__teachly.store.doc; return [pages.every((x) => x.bg === '#0b3d2e'), pages.reduce((n, x) => n + x.els.length, 0)].join(); });
+  check('every page changed at once: one question for all of them, no part written again', all.before > 1000 && all.paper.asked <= 2 && all.paper.parts === 0 && all.paper.kept, JSON.stringify(all));
+  check('…and after a reload every page is right, the parts that were rubbed out are gone', green === `true,${159 * 300 + 40 * 100}` && all.before - all.after >= 200 && !all.beside, `${green} · parts ${all.before} -> ${all.after}`);
   // an older notebook (pages stored inside the notebook) still opens, and is converted when saved
   const old = await p.evaluate(async () => {
     const { library, store, autosave } = window.__teachly;
