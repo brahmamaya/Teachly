@@ -481,15 +481,26 @@ async function writeNotebook(input: Doc, folder?: string): Promise<{ doc: Doc; s
         if (prev?.fav) meta.fav = true;
         os.put(meta, ENTRY + id);
       });
-      for (const { i, page, puts } of changed) {
-        if (withPages) os.put(page, keys[i]);
-        os.delete(otherPlace(keys[i])); // (also one left there by a save in small parts that did not get to its end)
-        // its parts: the new ones, and any that is not there any more (after Undo); the ones it no longer has go
-        keysIn(bases[i] + PART, (there) => {
-          const old = new Set(there);
-          for (const [k, els] of puts) if (!old.delete(k)) os.put(els, k);
-          for (const k of old) os.delete(k);
+      // A page's parts: the new ones are written, and any that is not there any more (after Undo); of what else is there of the
+      // page, all goes (also a page left in its other place by a save in small parts that did not get to its end).
+      const around = ({ i, puts }: (typeof changed)[number], there: string[]) => {
+        const old = new Set(there);
+        old.delete(keys[i]);
+        for (const [k, els] of puts) if (!old.delete(k)) os.put(els, k);
+        for (const k of old) os.delete(k);
+      };
+      // (many pages at once, a whole PDF: one question for all of them, or the board stands still for a moment)
+      if (changed.length > 20)
+        keysIn(`pg:${id}:`, (all) => {
+          const of = new Map<string, string[]>(bases.map((b) => [b, []]));
+          for (const k of all) of.get(baseOf(k))?.push(k);
+          for (const c of changed) around(c, of.get(bases[c.i])!);
         });
+      for (const c of changed) {
+        if (withPages) os.put(c.page, keys[c.i]);
+        if (changed.length > 20) continue;
+        os.delete(otherPlace(keys[c.i]));
+        keysIn(bases[c.i] + PART, (there) => around(c, there));
       }
       // pages taken out of the notebook since the last save are removed
       read<StoredHead>(`nb:${id}`, (before) => {
